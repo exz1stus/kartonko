@@ -11,6 +11,7 @@ import { ImageMetadata, UserDataResponse } from "@/lib/api/generated/model";
 import AddToBoard from "@/components/Boards/AddToBoard";
 import ImageMetadataLabels from "@/components/ImageMetadataLabels";
 import EmbeddingStatus from "@/components/EmbeddingStatus";
+import ProcessingStatus from "@/components/ProcessingStatus";
 import ImageActions from "@/components/ImageActions";
 import CopyHash from "@/components/CopyHash";
 
@@ -46,7 +47,8 @@ const ImageContent: React.FC<Props> = async ({ image }) => {
         getLoggedUser(),
         getUser(image.user_id).catch(() => null),
     ]);
-    const canEdit = !!user && (isModerator(user) || user.id === image.user_id);
+    const moderator = !!user && isModerator(user);
+    const canEdit = moderator || user?.id === image.user_id;
     const tags = image.tags ?? [];
 
     // By hash, so the picture keeps working while the image is being renamed.
@@ -125,11 +127,15 @@ const ImageContent: React.FC<Props> = async ({ image }) => {
                         <dt>SHA-256</dt>
                         <dd><CopyHash hash={image.hash} /></dd>
                     </dl>
-                    <EmbeddingStatus
-                        imageId={image.id}
-                        initialStatus={image.embedding_status}
-                    />
+                    {!moderator && (
+                        <EmbeddingStatus
+                            imageId={image.id}
+                            initialStatus={image.embedding_status}
+                        />
+                    )}
                 </section>
+
+                {moderator && <ProcessingStatus imageId={image.id} />}
 
                 {user && <AddToBoard imageId={image.id} />}
                 {canEdit && <EditImage image={image} />}

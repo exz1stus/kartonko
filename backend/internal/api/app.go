@@ -41,6 +41,7 @@ type App struct {
 	EmbeddingsService embeddings.EmbeddingsService
 	BoardService      board.BoardService
 	Storage           storage.Storage
+	Processing        processing.StatusReader
 }
 
 func NewApp(
@@ -95,5 +96,6 @@ func NewApp(
 		EmbeddingsService: embeddingsService,
 		BoardService:      boardService,
 		Storage:           storage,
+		Processing:        processing.GormStatusReader{DB: db},
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"server/internal/api/helpers"
 	"server/internal/errors"
 	"server/internal/image"
+	"server/internal/processing"
 	"server/internal/tag"
 	"server/internal/user"
 	"strconv"
@@ -28,6 +29,7 @@ type Handler struct {
 	objectService image.ObjectService
 	userService   user.UserService
 	tagService    tag.TagService
+	processing    processing.StatusReader
 }
 
 func NewImageHandler(
@@ -35,12 +37,14 @@ func NewImageHandler(
 	objectService image.ObjectService,
 	userService user.UserService,
 	tagService tag.TagService,
+	processing processing.StatusReader,
 ) *Handler {
 	return &Handler{
 		imageService:  imageService,
 		objectService: objectService,
 		userService:   userService,
 		tagService:    tagService,
+		processing:    processing,
 	}
 }
 

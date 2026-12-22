@@ -1464,6 +1464,61 @@ const docTemplate = `{
                 }
             }
         },
+        "/image/{id}/processing": {
+            "get": {
+                "description": "Returns the state of the image's background job. Moderators only.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "images"
+                ],
+                "summary": "Gets the processing status of an image",
+                "operationId": "GetImageProcessing",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Image ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/ImageProcessing"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/image/{id}/raw": {
             "get": {
                 "description": "Returns the raw image file by its ID",
@@ -2184,6 +2239,9 @@ const docTemplate = `{
                 "board_name": {
                     "type": "string"
                 },
+                "board_slug": {
+                    "type": "string"
+                },
                 "count": {
                     "type": "integer"
                 },
@@ -2534,6 +2592,38 @@ const docTemplate = `{
                 },
                 "image": {
                     "$ref": "#/definitions/ImageMetadata"
+                }
+            }
+        },
+        "ImageProcessing": {
+            "type": "object",
+            "required": [
+                "attempts",
+                "last_error",
+                "status"
+            ],
+            "properties": {
+                "attempts": {
+                    "type": "integer"
+                },
+                "last_error": {
+                    "type": "string"
+                },
+                "next_attempt_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "running",
+                        "ready",
+                        "failed",
+                        "cancelled"
+                    ]
+                },
+                "updated_at": {
+                    "type": "string"
                 }
             }
         },

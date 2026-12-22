@@ -25,6 +25,7 @@ import type {
   ImageMetadata,
   ImagePatchRequest,
   ImagePostBatchResponse,
+  ImageProcessing,
   ListBoardImagesParams,
   ListBoardsParams,
   LoginResponse,
@@ -898,6 +899,31 @@ return clientMutator<ImageMetadata>(getPatchImageUrl(id),
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(imagePatchRequest)
+  }
+);}
+
+
+
+export const getGetImageProcessingUrl = (id: number,) => {
+
+
+
+
+  return `/image/${id}/processing`
+}
+
+/**
+ * Returns the state of the image's background job. Moderators only.
+ * @summary Gets the processing status of an image
+ */
+export const getImageProcessing = async (id: number, options?: Parameters<typeof clientMutator>[1]): Promise<ImageProcessing> => {
+
+  return clientMutator<ImageProcessing>(getGetImageProcessingUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

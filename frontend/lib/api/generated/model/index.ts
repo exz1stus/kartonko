@@ -38,6 +38,8 @@ export * from './imageMetadata';
 export * from './imagePatchRequest';
 export * from './imagePostBatchResponse';
 export * from './imagePostBatchResult';
+export * from './imageProcessing';
+export * from './imageProcessingStatus';
 export * from './listBoardImagesParams';
 export * from './listBoardsParams';
 export * from './loginResponse';

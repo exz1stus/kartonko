@@ -9,6 +9,7 @@ import { serverMutator } from '../serverMutator';
 export interface AuditActionSummary {
   action: string;
   board_name?: string;
+  board_slug?: string;
   count: number;
   object_type: string;
 }
@@ -116,6 +117,25 @@ export interface ImagePostBatchResponse {
   failures: ImageError[];
   results: ImagePostBatchResult[];
   successes: ImageMetadata[];
+}
+
+export type ImageProcessingStatus = typeof ImageProcessingStatus[keyof typeof ImageProcessingStatus];
+
+
+export const ImageProcessingStatus = {
+  pending: 'pending',
+  running: 'running',
+  ready: 'ready',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface ImageProcessing {
+  attempts: number;
+  last_error: string;
+  next_attempt_at?: string;
+  status: ImageProcessingStatus;
+  updated_at?: string;
 }
 
 export interface UserUserResponce {
@@ -1199,6 +1219,31 @@ return serverMutator<ImageMetadata>(getPatchImageUrl(id),
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(imagePatchRequest)
+  }
+);}
+
+
+
+export const getGetImageProcessingUrl = (id: number,) => {
+
+
+
+
+  return `/image/${id}/processing`
+}
+
+/**
+ * Returns the state of the image's background job. Moderators only.
+ * @summary Gets the processing status of an image
+ */
+export const getImageProcessing = async (id: number, options?: Parameters<typeof serverMutator>[1]): Promise<ImageProcessing> => {
+
+  return serverMutator<ImageProcessing>(getGetImageProcessingUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

@@ -17,6 +17,7 @@ func (h *Handler) RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterG
 	public.GET("/name/:name/thumb", h.GetRawThumbnailByName)
 	public.GET("/hash/:hash/thumb", h.GetRawThumbnailByHash)
 
+	protected.GET("/:id/processing", h.GetImageProcessing)
 	protected.PATCH("/:id", h.PatchImage)
 
 	protected.POST("", h.PostImage)

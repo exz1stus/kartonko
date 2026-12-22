@@ -9,6 +9,7 @@
 export interface AuditActionSummary {
   action: string;
   board_name?: string;
+  board_slug?: string;
   count: number;
   object_type: string;
 }

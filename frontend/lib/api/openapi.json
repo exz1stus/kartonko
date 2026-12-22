@@ -1770,6 +1770,80 @@
                 }
             }
         },
+        "/image/{id}/processing": {
+            "get": {
+                "description": "Returns the state of the image's background job. Moderators only.",
+                "tags": [
+                    "images"
+                ],
+                "summary": "Gets the processing status of an image",
+                "operationId": "GetImageProcessing",
+                "parameters": [
+                    {
+                        "description": "Image ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ImageProcessing"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/image/{id}/raw": {
             "get": {
                 "description": "Returns the raw image file by its ID",
@@ -2666,6 +2740,9 @@
                     "board_name": {
                         "type": "string"
                     },
+                    "board_slug": {
+                        "type": "string"
+                    },
                     "count": {
                         "type": "integer"
                     },
@@ -3016,6 +3093,38 @@
                     },
                     "image": {
                         "$ref": "#/components/schemas/ImageMetadata"
+                    }
+                }
+            },
+            "ImageProcessing": {
+                "type": "object",
+                "required": [
+                    "attempts",
+                    "last_error",
+                    "status"
+                ],
+                "properties": {
+                    "attempts": {
+                        "type": "integer"
+                    },
+                    "last_error": {
+                        "type": "string"
+                    },
+                    "next_attempt_at": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "pending",
+                            "running",
+                            "ready",
+                            "failed",
+                            "cancelled"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": "string"
                     }
                 }
             },
