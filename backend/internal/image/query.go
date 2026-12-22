@@ -66,6 +66,12 @@ func (b *QueryBuilder) Build() *Query {
 	return &b.query
 }
 
+// HasFilter reports whether the query narrows the result set at all. Cursor and
+// limit only page through results, so they do not count.
+func (q *Query) HasFilter() bool {
+	return q.Prefix != "" || len(q.Tags) > 0 || q.User != nil
+}
+
 func ApplyCursorLimit(db *gorm.DB, cursor, limit int) *gorm.DB {
 	if limit != 0 {
 		db = db.Limit(limit)

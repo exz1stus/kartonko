@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"server/internal/database"
 	embeddings "server/internal/embedding"
@@ -63,6 +64,9 @@ func MustInitApi() *Api {
 	jwtSecret := env.GetEnvString("JWT_SECRET")
 
 	app := NewApp(db, storage, embeddingsClient)
+	if err := promoteConfiguredModerator(context.Background(), app.UserService); err != nil {
+		panic(err)
+	}
 	api := NewAPI(app, jwtSecret)
 	api.InitRoutes(api.authHandler.AuthMiddleware)
 

@@ -324,6 +324,10 @@ func (s *imageService) checkUserPermissionForMany(ctx context.Context, images []
 }
 
 func (s *imageService) DeleteByQuery(ctx context.Context, userID uint, query *Query) []error {
+	if query == nil || !query.HasFilter() {
+		return []error{errors.WrapBadRequest(fmt.Errorf("at least one filter is required to delete images"))}
+	}
+
 	imgs, err := s.images.Search(ctx, query)
 	var errs []error
 	if err != nil {

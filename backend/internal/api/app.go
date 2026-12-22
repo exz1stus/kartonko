@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"server/internal/api/transaction"
 	"server/internal/board"
 	embeddings "server/internal/embedding"
@@ -11,9 +13,24 @@ import (
 	"server/internal/storage"
 	"server/internal/tag"
 	"server/internal/user"
+	"strconv"
 
 	"gorm.io/gorm"
 )
+
+// promoteConfiguredModerator makes the user in MODERATOR_USER_ID a moderator.
+// Unset or empty means nobody is promoted.
+func promoteConfiguredModerator(ctx context.Context, users user.UserService) error {
+	raw := os.Getenv("MODERATOR_USER_ID")
+	if raw == "" {
+		return nil
+	}
+	id, err := strconv.ParseUint(raw, 10, strconv.IntSize)
+	if err != nil || id == 0 {
+		return fmt.Errorf("invalid MODERATOR_USER_ID %q", raw)
+	}
+	return users.SetPrivilege(ctx, uint(id), user.Moderator)
+}
 
 type App struct {
 	ImageService      image.ImageService
@@ -61,8 +78,6 @@ func NewApp(
 	boardService := board.NewBoardService(boardRepo, userRepo, logService, runner)
 
 	userService := user.NewUserService(userRepo)
-	//TODO: temporary for dev
-	userService.SetPrivilege(context.Background(), 1, 1)
 
 	tagService := tag.NewTagService(
 		tagRepo,

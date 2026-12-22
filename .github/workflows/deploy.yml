@@ -21,9 +21,14 @@ jobs:
 
             - name: Deploy
               run: |
-                  ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }} << 'EOF'
+                  ssh -o ConnectTimeout=15 ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }} << 'EOF'
+                    set -e
                     cd /var/www/app
                     git pull
-                    docker compose down
-                    docker compose up -d --build
+                    test -f deploy/.env || { echo "deploy/.env is missing on the server"; exit 1; }
+                    # -p app: keep the project name (and its volumes) from when compose ran in /var/www/app
+                    compose="docker compose -p app -f deploy/compose.yml"
+                    $compose config -q
+                    $compose down
+                    $compose up -d --build
                   EOF

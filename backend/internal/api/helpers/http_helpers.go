@@ -95,6 +95,9 @@ func WithUserAndQuery[Q any](c *gin.Context, parseFn func(*gin.Context) (Q, erro
 	}
 }
 
+// MaxPageLimit caps how many items one list request can return.
+const MaxPageLimit = 100
+
 func GetCursorLimit(c *gin.Context) (cursor, limit int, err error) {
 	cursorStr := c.Query("cursor")
 	limitStr := c.Query("limit")
@@ -107,6 +110,9 @@ func GetCursorLimit(c *gin.Context) (cursor, limit int, err error) {
 		if err != nil {
 			return 0, 0, errors.WrapBadRequest(fmt.Errorf("invalid cursor parameter: %w", err))
 		}
+		if cursor < 0 {
+			return 0, 0, errors.WrapBadRequest(fmt.Errorf("cursor must not be negative"))
+		}
 	}
 
 	if limitStr != "" {
@@ -114,6 +120,11 @@ func GetCursorLimit(c *gin.Context) (cursor, limit int, err error) {
 		if err != nil {
 			return 0, 0, errors.WrapBadRequest(fmt.Errorf("invalid limit parameter: %w", err))
 		}
+		// Zero and negative limits would disable paging in the queries.
+		if limit < 1 {
+			return 0, 0, errors.WrapBadRequest(fmt.Errorf("limit must be at least 1"))
+		}
+		limit = min(limit, MaxPageLimit)
 	}
 	return cursor, limit, nil
 }

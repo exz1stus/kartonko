@@ -24,6 +24,7 @@ services:
             FRONTEND_ORIGIN: ${FRONTEND_URI}
             DOMAIN: ${DOMAIN}
 
+            MODERATOR_USER_ID: ${MODERATOR_USER_ID:-}
             JWT_SECRET: ${JWT_SECRET}
             JWT_COOKIE_MAX_AGE_HOURS: ${JWT_COOKIE_MAX_AGE_HOURS}
 

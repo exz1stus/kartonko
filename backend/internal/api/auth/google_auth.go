@@ -1,10 +1,12 @@
 package auth
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	stderrors "errors"
 	"log"
 	"net/http"
+	"net/url"
 	"server/internal/env"
 	apierrors "server/internal/errors"
 	userpkg "server/internal/user"
@@ -49,6 +51,39 @@ func GetGoogleAuthConfig() *oauth2.Config {
 	return googleOauthConfig
 }
 
+const (
+	oauthStateCookie    = "oauth_state"
+	oauthRedirectCookie = "oauth_redirect"
+	oauthCookieMaxAge   = 10 * 60
+)
+
+// setOauthCookie stores short-lived login state. SameSite=Lax still sends it on
+// the top-level redirect back from Google.
+func setOauthCookie(c *gin.Context, name, value string, maxAge int) {
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name:     name,
+		Value:    value,
+		Path:     "/auth/google",
+		MaxAge:   maxAge,
+		Secure:   true,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+// isAllowedRedirect accepts only absolute URLs on the frontend's own origin.
+func isAllowedRedirect(redirect, frontendOrigin string) bool {
+	target, err := url.Parse(redirect)
+	if err != nil {
+		return false
+	}
+	origin, err := url.Parse(frontendOrigin)
+	if err != nil || origin.Host == "" {
+		return false
+	}
+	return target.User == nil && target.Scheme == origin.Scheme && target.Host == origin.Host
+}
+
 // GetGoogleLogin godoc
 // @Summary Google OAuth login
 // @Description Initiates Google OAuth login flow
@@ -60,7 +95,15 @@ func GetGoogleAuthConfig() *oauth2.Config {
 // @ID GetGoogleLogin
 func (h *Handler) GetGoogleLogin(c *gin.Context) {
 	redirect := c.Query("redirect")
-	state := redirect
+	if redirect != "" && !isAllowedRedirect(redirect, env.GetEnvString("FRONTEND_ORIGIN")) {
+		c.JSON(http.StatusBadRequest, apierrors.ErrorResponse{Error: "redirect is not allowed"})
+		return
+	}
+
+	state := rand.Text()
+	setOauthCookie(c, oauthStateCookie, state, oauthCookieMaxAge)
+	setOauthCookie(c, oauthRedirectCookie, url.QueryEscape(redirect), oauthCookieMaxAge)
+
 	url := GetGoogleAuthConfig().AuthCodeURL(state)
 	c.Redirect(http.StatusTemporaryRedirect, url)
 }
@@ -87,7 +130,22 @@ type UserInfo struct {
 func (h *Handler) GetGoogleCallback(c *gin.Context) {
 	code := c.Query("code")
 	state := c.Query("state")
-	redirectURL := state
+
+	expectedState, err := c.Cookie(oauthStateCookie)
+	if err != nil || expectedState == "" || state != expectedState {
+		c.JSON(http.StatusBadRequest, apierrors.ErrorResponse{Error: "Invalid OAuth state, please log in again"})
+		return
+	}
+
+	redirectURL := ""
+	if raw, err := c.Cookie(oauthRedirectCookie); err == nil {
+		// Checked again because a cookie is client-controlled.
+		if value, err := url.QueryUnescape(raw); err == nil && isAllowedRedirect(value, env.GetEnvString("FRONTEND_ORIGIN")) {
+			redirectURL = value
+		}
+	}
+	setOauthCookie(c, oauthStateCookie, "", -1)
+	setOauthCookie(c, oauthRedirectCookie, "", -1)
 
 	config := GetGoogleAuthConfig()
 
