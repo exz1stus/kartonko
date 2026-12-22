@@ -22,8 +22,8 @@ func NewUserDataResponse(u *user.User) UserDataResponse {
 		ID:        u.ID,
 		Username:  u.Username,
 		Privilege: u.Privilege.String(),
-		JoinedAt:  u.CreatedAt.Format(time.DateOnly),
-		LastSeen:  u.LastSeen.Format(time.DateTime),
+		JoinedAt:  u.CreatedAt.Format(time.RFC3339),
+		LastSeen:  u.LastSeen.Format(time.RFC3339),
 	}
 
 	res.PictureURL = u.PictureURL
