@@ -329,8 +329,6 @@ definitions:
         type: string
       last_seen:
         type: string
-      online:
-        type: boolean
       picture_url:
         type: string
       privilege:
@@ -341,7 +339,6 @@ definitions:
     - id
     - joined_at
     - last_seen
-    - online
     - picture_url
     - privilege
     - username
@@ -361,8 +358,6 @@ definitions:
         type: string
       lastSeen:
         type: string
-      online:
-        type: boolean
       pictureURL:
         type: string
       privilege:

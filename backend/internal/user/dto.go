@@ -28,5 +28,4 @@ type UserResponce struct {
 	PictureURL string
 	JoinedAt   string
 	LastSeen   string
-	Online     bool
 }

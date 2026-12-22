@@ -1226,9 +1226,6 @@
                 "last_seen": {
                     "type": "string"
                 },
-                "online": {
-                    "type": "boolean"
-                },
                 "picture_url": {
                     "type": "string"
                 },
@@ -1251,9 +1248,6 @@
                 },
                 "last_seen": {
                     "type": "string"
-                },
-                "online": {
-                    "type": "boolean"
                 },
                 "picture_url": {
                     "type": "string"

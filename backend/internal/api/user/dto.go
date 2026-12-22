@@ -14,7 +14,6 @@ type UserDataResponse struct {
 	PictureURL string `json:"picture_url"`
 	JoinedAt   string `json:"joined_at"`
 	LastSeen   string `json:"last_seen"`
-	Online     bool   `json:"online"`
 } // @name UserDataResponse
 
 func NewUserDataResponse(u *user.User) UserDataResponse {

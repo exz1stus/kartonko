@@ -2647,7 +2647,6 @@ const docTemplate = `{
                 "id",
                 "joined_at",
                 "last_seen",
-                "online",
                 "picture_url",
                 "privilege",
                 "username"
@@ -2661,9 +2660,6 @@ const docTemplate = `{
                 },
                 "last_seen": {
                     "type": "string"
-                },
-                "online": {
-                    "type": "boolean"
                 },
                 "picture_url": {
                     "type": "string"
@@ -2698,9 +2694,6 @@ const docTemplate = `{
                 },
                 "lastSeen": {
                     "type": "string"
-                },
-                "online": {
-                    "type": "boolean"
                 },
                 "pictureURL": {
                     "type": "string"

@@ -10,7 +10,6 @@ export interface UserUserResponce {
   id?: number;
   joinedAt?: string;
   lastSeen?: string;
-  online?: boolean;
   pictureURL?: string;
   privilege?: string;
   username?: string;
