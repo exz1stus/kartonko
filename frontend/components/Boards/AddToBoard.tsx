@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, FolderPlus, Search } from "lucide-react";
+import { Check, ChevronDown, FolderPlus, Search } from "lucide-react";
 import { useDebounce } from "use-debounce";
 import { listBoardIDsForImage, listBoards, postBoardImage } from "@/lib/api/generated/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -14,8 +14,8 @@ export default function AddToBoard({ imageId }: { imageId: number }) {
     const { t } = useTranslations();
     const [open, setOpen] = useState(false);
     if (!user) return null;
-    return <div className="rounded-xl border border-surface-20 p-3">
-        <button onClick={() => setOpen(!open)} aria-expanded={open} className="inline-flex items-center gap-2"><FolderPlus size={18} /> {t("boards.addToBoard")}</button>
+    return <div className="rounded-xl border border-surface-20">
+        <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-2 rounded-xl p-3 text-sm font-medium transition-colors hover:bg-surface-20"><FolderPlus size={18} /> <span className="flex-1 text-left">{t("boards.addToBoard")}</span><ChevronDown size={16} className={`transition-transform ${open ? "rotate-180" : ""}`} /></button>
         {open && <BoardPicker imageId={imageId} />}
     </div>;
 }
@@ -69,7 +69,7 @@ function BoardPicker({ imageId }: { imageId: number }) {
     }
 
     if (!user) return null;
-    return <div className="mt-3 space-y-3">
+    return <div className="space-y-3 p-3 pt-1">
             <label className="control-shell flex items-center gap-2 px-3"><Search size={16} /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("search.findBoard")} aria-label={t("search.findBoard")} className="min-w-0 flex-1 py-3 outline-none" /></label>
             {notice && <p role="status" className="text-sm">{notice}</p>}
             {error && <p role="alert" className="text-sm text-red-500">{error}</p>}

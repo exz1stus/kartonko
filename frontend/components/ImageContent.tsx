@@ -1,86 +1,139 @@
 import Image from "next/image";
 import React from "react";
-import TagSpan from "./Tags/TagSpan";
-import UserElement from "./UserElement";
+import Link from "next/link";
+import UserPicture from "@/components/Navbar/UserPicture";
 import TimeField from "./TimeField";
 import { isModerator } from "@/lib/user/user";
 import EditImage from "./EditImage";
 import { getUser } from "@/lib/api/generated/server";
 import { getLoggedUser } from "@/lib/user/user.server";
-import { ImageMetadata } from "@/lib/api/generated/model";
+import { ImageMetadata, UserDataResponse } from "@/lib/api/generated/model";
 import AddToBoard from "@/components/Boards/AddToBoard";
 import ImageMetadataLabels from "@/components/ImageMetadataLabels";
 import EmbeddingStatus from "@/components/EmbeddingStatus";
+import ImageActions from "@/components/ImageActions";
+import CopyHash from "@/components/CopyHash";
 
 interface Props {
     image: ImageMetadata;
 }
 
-const ImageContent: React.FC<Props> = async ({ image }) => {
-    const user = await getLoggedUser();
-    const imageOwner = await getUser(image.user_id);
+const SectionTitle = ({ children }: { children: React.ReactNode }) => (
+    <h2 className="font-semibold text-sm">{children}</h2>
+);
 
-    const { filename } = image;
-
-    const tags = image.tags?.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-            <span className="text-2xl"><ImageMetadataLabels kind="tags" /></span>
-            <TagSpan
-                tags={image.tags}
-                tagStyle={"bg-surface-20 rounded-3xl px-2"}
-            />
+const Uploader = ({ user, time }: { user: UserDataResponse; time: string }) => (
+    <div className="flex items-center gap-3 min-w-0">
+        <Link href={`/user/${user.username}`} aria-hidden="true" tabIndex={-1}>
+            <UserPicture user={user} />
+        </Link>
+        <div className="min-w-0 leading-snug">
+            <Link
+                href={`/user/${user.username}`}
+                className={`block truncate font-medium hover:underline ${isModerator(user) ? "text-orange-400" : ""}`}
+            >
+                {user.username}
+            </Link>
+            <div className="text-muted-foreground text-sm">
+                <TimeField time={time} />
+            </div>
         </div>
-    );
+    </div>
+);
+
+const ImageContent: React.FC<Props> = async ({ image }) => {
+    const [user, imageOwner] = await Promise.all([
+        getLoggedUser(),
+        getUser(image.user_id).catch(() => null),
+    ]);
+    const canEdit = !!user && (isModerator(user) || user.id === image.user_id);
+    const tags = image.tags ?? [];
+
+    // By hash, so the picture keeps working while the image is being renamed.
+    const source = `/apilocal/image/hash/${image.hash}`;
 
     return (
-        <div className="content-card w-full h-full">
-            <div className="flex lg:flex-row flex-col items-stretch gap-6 mx-auto w-full h-full">
-                <div className="relative flex flex-1 justify-center items-center bg-black/5 rounded-2xl min-w-0 min-h-0">
-                    <Image
-                        src={`/apilocal/image/name/${filename}/raw`}
-                        alt={filename}
-                        width={image.width}
-                        height={image.height}
-                        className="w-full h-auto max-h-full object-contain"
-                    />
-                </div>
-                <div className="flex justify-center">
-                    <div className="flex flex-col gap-5 p-5 rounded-2xl min-w-0">
-                        <span className="text-3xl">
-                            {image.filename}.{image.format}
-                        </span>
-                        <span className="overflow- text-l text-secondary shrink-0">
-                            {image.hash}
-                        </span>
-                        <span className="text-l">
-                            <ImageMetadataLabels kind="resolution" />{" "}
-                            <span>
-                                {image.width}x{image.height}
-                            </span>
-                        </span>
-                        <div className="flex flex-row items-center gap-2">
-                            <span className="text-l"><ImageMetadataLabels kind="uploadedBy" /></span>
-                            {imageOwner && <UserElement user={imageOwner} />}
-                        </div>
-                        <div className="flex flex-row items-center gap-2">
-                            <span className="text-l"><ImageMetadataLabels kind="uploaded" /></span>
-                            <TimeField time={image.uploaded_at} />
-                        </div>
-                        <EmbeddingStatus imageId={image.id} initialStatus={image.embedding_status} />
-                        {tags}
-                        {user && <AddToBoard imageId={image.id} />}
-                        {user && (
-                            <EditImage
-                                image={image}
-                                hasPermission={
-                                    isModerator(user) ||
-                                    user.id === image.user_id
-                                }
-                            />
-                        )}
-                    </div>
-                </div>
+        <div className="flex lg:flex-row flex-col w-full h-full overflow-y-auto lg:overflow-hidden">
+            <div className="relative flex lg:flex-1 justify-center items-center p-4 lg:p-6 min-w-0 lg:min-h-0 overflow-hidden shrink-0 lg:shrink">
+                {/* The picture's own colours, blurred, fill the space around it. */}
+                <Image
+                    src={`${source}/thumb`}
+                    alt=""
+                    aria-hidden="true"
+                    fill
+                    sizes="320px"
+                    className="opacity-25 blur-3xl scale-125 object-cover pointer-events-none"
+                />
+                <Image
+                    src={`${source}/raw`}
+                    alt={image.filename}
+                    width={image.width}
+                    height={image.height}
+                    priority
+                    className="relative shadow-2xl rounded-lg w-auto max-w-full h-auto max-h-[70svh] lg:max-h-full object-contain"
+                />
             </div>
+
+            <aside className="flex flex-col gap-6 p-5 border-surface-20 border-t lg:border-t-0 lg:border-l w-full lg:w-96 lg:overflow-y-auto shrink-0 glass scrollbar-thin">
+                <header className="flex flex-col gap-4">
+                    <h1 className="font-semibold text-xl break-words leading-tight">
+                        {image.filename}
+                    </h1>
+                    {imageOwner && (
+                        <Uploader user={imageOwner} time={image.uploaded_at} />
+                    )}
+                    <ImageActions
+                        source={`${source}/raw`}
+                        filename={image.filename}
+                        format={image.format}
+                    />
+                </header>
+
+                <section className="flex flex-col gap-2">
+                    <SectionTitle>
+                        <ImageMetadataLabels kind="tags" />
+                    </SectionTitle>
+                    {tags.length > 0 ? (
+                        <ul className="flex flex-wrap gap-2">
+                            {tags.map((tag) => (
+                                <li key={tag} className="max-w-full">
+                                    <Link
+                                        href={`/?tag=${encodeURIComponent(tag)}`}
+                                        className="block bg-surface-20 hover:bg-surface-30 px-3 py-1 rounded-full text-sm truncate transition-colors"
+                                    >
+                                        {tag}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <p className="text-muted-foreground text-sm">
+                            <ImageMetadataLabels kind="noTags" />
+                        </p>
+                    )}
+                </section>
+
+                <section className="flex flex-col gap-2">
+                    <SectionTitle>
+                        <ImageMetadataLabels kind="details" />
+                    </SectionTitle>
+                    <dl className="items-center gap-x-6 gap-y-2 grid grid-cols-[auto_1fr] text-sm [&_dd]:min-w-0 [&_dd]:text-right [&_dt]:text-muted-foreground">
+                        <dt><ImageMetadataLabels kind="resolution" /></dt>
+                        <dd className="tabular-nums">{image.width} × {image.height}</dd>
+                        <dt><ImageMetadataLabels kind="format" /></dt>
+                        <dd className="uppercase">{image.format}</dd>
+                        <dt>SHA-256</dt>
+                        <dd><CopyHash hash={image.hash} /></dd>
+                    </dl>
+                    <EmbeddingStatus
+                        imageId={image.id}
+                        initialStatus={image.embedding_status}
+                    />
+                </section>
+
+                {user && <AddToBoard imageId={image.id} />}
+                {canEdit && <EditImage image={image} />}
+            </aside>
         </div>
     );
 };

@@ -10,6 +10,8 @@ import {
     postTagsBatch,
     patchImage,
 } from "@/lib/api/generated/client";
+import { Button } from "@/components/ui/button";
+import { useDialog } from "@/contexts/AlertDialogContext";
 import TagSelector from "@/components/Tags/TagSelector";
 import { sanitizeName } from "@/lib/sanitizeName";
 import ApiError from "@/lib/api/error";
@@ -17,13 +19,12 @@ import { useTranslations } from "@/contexts/LocaleContext";
 
 interface Props {
     image: ImageMetadata;
-    hasPermission: boolean;
-    onDelete?: () => void;
 }
 
-const EditImage = ({ image, hasPermission, onDelete }: Props) => {
+const EditImage = ({ image }: Props) => {
     const { t } = useTranslations();
     const router = useRouter();
+    const confirm = useDialog();
     const [editing, setEditing] = useState(false);
     const [filename, setFilename] = useState(image.filename);
     const [tags, setTags] = useState(image.tags ?? []);
@@ -41,7 +42,12 @@ const EditImage = ({ image, hasPermission, onDelete }: Props) => {
         if (pending) return;
         setPending(true);
         try {
-            const nextFilename = sanitizeName(filename.trim());
+            // Older names can contain characters sanitizing removes, so an
+            // untouched name is kept as it is.
+            const nextFilename =
+                filename === image.filename
+                    ? filename
+                    : sanitizeName(filename.trim());
             if (!nextFilename) throw new Error(t("image.nameEmpty"));
 
             if (nextFilename !== image.filename) {
@@ -101,103 +107,115 @@ const EditImage = ({ image, hasPermission, onDelete }: Props) => {
 
     const removeImage = useCallback(async () => {
         if (pending) return;
-        if (!window.confirm(t("image.deleteConfirm", { name: image.filename }))) return;
+        const confirmed = await confirm(t("image.deleteConfirm", { name: image.filename }), {
+            title: t("image.delete"),
+            confirmText: t("common.delete"),
+        });
+        if (!confirmed) return;
         toast.promise(fetchDelete, {
             loading: t("common.loading"),
             success: () => {
-                onDelete?.();
                 router.push("/");
-                return t("common.delete");
+                return t("image.deleted");
             },
             error: (error) => error.message,
         });
-    }, [fetchDelete, image.filename, onDelete, pending, router, t]);
+    }, [confirm, fetchDelete, image.filename, pending, router, t]);
 
-    if (!hasPermission) return null;
+    const cancel = () => {
+        setFilename(image.filename);
+        setTags(image.tags ?? []);
+        setNewTags([]);
+        setEditing(false);
+    };
 
-    return (
-        <div className="flex flex-col gap-2">
-            <div className="flex flex-row items-center gap-2">
-                {!editing && (
-                    <button
-                        type="button"
-                        disabled={pending}
-                        onClick={() => setEditing(true)}
-                        className="disabled:opacity-50 m-2 hover:text-primary"
-                        aria-label={t("image.edit")}
-                    >
-                        <Pencil />
-                    </button>
-                )}
-                <button
-                    type="button"
+    if (!editing) {
+        return (
+            <div className="flex gap-2 pt-5 border-surface-20 border-t">
+                <Button
+                    variant="outline"
+                    className="flex-1"
+                    disabled={pending}
+                    onClick={() => setEditing(true)}
+                >
+                    <Pencil /> {t("image.edit")}
+                </Button>
+                <Button
+                    variant="outline"
+                    className="flex-1 hover:border-destructive hover:text-destructive"
                     disabled={pending}
                     onClick={() => void removeImage()}
-                    className="disabled:opacity-50 m-2 hover:text-red-500"
-                    aria-label={t("image.delete")}
                 >
-                    <Trash2 />
-                </button>
+                    <Trash2 /> {t("image.delete")}
+                </Button>
             </div>
-            {editing && (
-                <div className="flex flex-col gap-2 min-w-64">
-                    <input
-                        className="field-fill px-2 py-1"
-                        value={filename}
-                        onChange={(event) =>
-                            setFilename(sanitizeName(event.target.value))
-                        }
-                        aria-label={t("image.name")}
-                    />
-                    <TagSelector
-                        inputStyle="flex flex-wrap gap-1 border rounded-t-md w-full h-full px-3 py-2"
-                        tags={tags}
-                        removeTag={(tag) =>
-                            setTags((current) =>
-                                current.filter((item) => item !== tag),
-                            )
-                        }
-                        onTagsUpdate={setTags}
-                        newTags={newTags}
-                        removeNewTag={(tag) =>
-                            setNewTags((current) =>
-                                current.filter((item) => item !== tag),
-                            )
-                        }
-                        onNewTagsUpdate={setNewTags}
-                    />
-                    <div className="flex gap-2">
-                        <button
-                            type="button"
-                            disabled={pending}
-                            onClick={() =>
-                                void toast.promise(save(), {
-                                    loading: t("image.saving"),
-                                    success: t("image.updated"),
-                                    error: (error) => error.message,
-                                })
-                            }
-                            className="inline-flex items-center gap-1 px-2 py-1 border hover:border-primary rounded-md"
-                        >
-                            <Save size={16} /> {t("common.save")}
-                        </button>
-                        <button
-                            type="button"
-                            disabled={pending}
-                            onClick={() => {
-                                setFilename(image.filename);
-                                setTags(image.tags ?? []);
-                                setNewTags([]);
-                                setEditing(false);
-                            }}
-                            className="inline-flex items-center gap-1 px-2 py-1 border rounded-md"
-                        >
-                            <X size={16} /> {t("common.cancel")}
-                        </button>
-                    </div>
-                </div>
-            )}
-        </div>
+        );
+    }
+
+    return (
+        <form
+            className="flex flex-col gap-4 pt-5 border-surface-20 border-t"
+            onSubmit={(event) => {
+                event.preventDefault();
+                void toast.promise(save(), {
+                    loading: t("image.saving"),
+                    success: t("image.updated"),
+                    error: (error) => error.message,
+                });
+            }}
+        >
+            <label className="flex flex-col gap-1.5 text-sm">
+                {t("image.name")}
+                <input
+                    autoFocus
+                    className="px-3 py-2 text-base field-fill"
+                    value={filename}
+                    onChange={(event) =>
+                        setFilename(sanitizeName(event.target.value))
+                    }
+                />
+            </label>
+            <div
+                className="flex flex-col gap-1.5 text-sm"
+                onKeyDown={(event) => {
+                    // Enter picks a tag here; it must not submit the form.
+                    if (event.key === "Enter") event.preventDefault();
+                }}
+            >
+                {t("image.tags")}
+                <TagSelector
+                    inputStyle="flex flex-wrap gap-1 border rounded-md w-full h-full px-3 py-2"
+                    tags={tags}
+                    removeTag={(tag) =>
+                        setTags((current) =>
+                            current.filter((item) => item !== tag),
+                        )
+                    }
+                    onTagsUpdate={setTags}
+                    newTags={newTags}
+                    removeNewTag={(tag) =>
+                        setNewTags((current) =>
+                            current.filter((item) => item !== tag),
+                        )
+                    }
+                    onNewTagsUpdate={setNewTags}
+                />
+            </div>
+            <div className="flex gap-2">
+                <Button type="submit" className="flex-1" disabled={pending}>
+                    <Save /> {t("common.save")}
+                </Button>
+                <Button
+                    type="button"
+                    variant="outline"
+                    className="flex-1"
+                    disabled={pending}
+                    onClick={cancel}
+                >
+                    <X /> {t("common.cancel")}
+                </Button>
+            </div>
+        </form>
     );
 };
 
