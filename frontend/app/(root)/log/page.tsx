@@ -435,8 +435,8 @@ export default function Log() {
                             </Button>
                         </div>
                     )}
-                    {loading && (
-                        <div className="flex justify-center py-4">
+                    {(loading || (!error && items.length > 0)) && (
+                        <div className={`flex justify-center py-4 ${loading ? "" : "invisible"}`}>
                             <Loader className="animate-spin" />
                         </div>
                     )}

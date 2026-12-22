@@ -35,7 +35,7 @@ export default function BoardSearchList({ renderBoard, emptyMessage = "No editab
                 {!reachedEnd && !error && <div ref={sentinelRef} className={tiles ? "h-1 lg:col-span-full" : "h-1"} />}
             </div>
             {error && <p role="alert">{error} <button onClick={retry} className="underline">{t("common.retry")}</button></p>}
-            {loading && <p role="status">{t("common.loading")}</p>}
+            {(loading || (!error && items.length > 0)) && <p role="status" className={loading ? undefined : "invisible"}>{t("common.loading")}</p>}
             {!loading && items.length === 0 && <p className="p-3 text-sm text-muted-foreground">{emptyMessage}</p>}
         </Scrollbar></div>
     </div>;

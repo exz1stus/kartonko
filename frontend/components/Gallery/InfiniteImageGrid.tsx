@@ -78,8 +78,8 @@ export default function InfiniteImageGrid({
                     </button>
                 </p>
             )}
-            {loading && (
-                <p role="status" className="p-3 text-muted-foreground text-center">
+            {(loading || (!error && images.length > 0)) && (
+                <p role="status" className={`p-3 text-muted-foreground text-center ${loading ? "" : "invisible"}`}>
                     {t("common.loading")}
                 </p>
             )}

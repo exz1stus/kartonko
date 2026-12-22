@@ -240,10 +240,10 @@ export default function BoardsList({
                             </button>
                         </div>
                     )}
-                    {loading && (
+                    {(loading || (!error && items.length > 0)) && (
                         <p
                             role="status"
-                            className="text-muted-foreground text-center"
+                            className={`text-muted-foreground text-center ${loading ? "" : "invisible"}`}
                         >
                             Loading boards…
                         </p>
