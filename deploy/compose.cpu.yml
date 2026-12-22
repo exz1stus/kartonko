@@ -1,0 +1,7 @@
+# Runs embeddings on the CPU, for machines without nvidia-container-toolkit:
+#   docker compose -f compose.dev.yml -f compose.cpu.yml up -d
+services:
+    embeddings:
+        gpus: !reset null
+        environment:
+            CLIP_DEVICE: cpu
