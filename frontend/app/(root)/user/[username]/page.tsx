@@ -34,7 +34,7 @@ const UserPage = async ({
                     />
                     <div className="flex flex-col px-1 py-2">
                         <span className="text-xl">{user.username}</span>
-                        <ProfileMetadata privilege={user.privilege} joinedAt={user.joined_at} lastSeen={user.last_seen} />
+                        <ProfileMetadata privilege={user.privilege} joinedAt={user.joined_at} />
                         <EditUser
                             user={user}
                             hasPermission={hasEditPermission}

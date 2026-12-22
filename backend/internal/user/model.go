@@ -1,8 +1,6 @@
 package user
 
 import (
-	"time"
-
 	"gorm.io/gorm"
 )
 
@@ -26,7 +24,6 @@ type User struct {
 	Provider       string    `gorm:"uniqueIndex:idx_provider_provider_id"`
 	ProviderID     *string   `gorm:"uniqueIndex:idx_provider_provider_id"`
 	PictureURL     string    `json:"picture_url"`
-	LastSeen       time.Time `json:"last_seen"`
 }
 
 func (user *User) IsOauth() bool {

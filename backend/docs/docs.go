@@ -2646,7 +2646,6 @@ const docTemplate = `{
             "required": [
                 "id",
                 "joined_at",
-                "last_seen",
                 "picture_url",
                 "privilege",
                 "username"
@@ -2656,9 +2655,6 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "joined_at": {
-                    "type": "string"
-                },
-                "last_seen": {
                     "type": "string"
                 },
                 "picture_url": {
@@ -2690,9 +2686,6 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "joinedAt": {
-                    "type": "string"
-                },
-                "lastSeen": {
                     "type": "string"
                 },
                 "pictureURL": {

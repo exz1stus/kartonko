@@ -172,7 +172,6 @@
   "time.days": "{count} days ago",
   "profile.privilege": "Privilege:",
   "profile.joined": "Joined at:",
-  "profile.lastSeen": "Last seen:",
   "profile.pictureAlt": "User picture",
   "profile.username": "Username",
   "profile.usernameEmpty": "Username cannot be empty",

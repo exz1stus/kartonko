@@ -13,7 +13,6 @@ func NewUserData(u *User) UserResponce {
 		Username:  u.Username,
 		Privilege: u.Privilege.String(),
 		JoinedAt:  u.CreatedAt.Format(time.DateOnly),
-		LastSeen:  u.LastSeen.Format(time.DateTime),
 	}
 
 	res.PictureURL = u.PictureURL
@@ -27,5 +26,4 @@ type UserResponce struct {
 	Privilege  string
 	PictureURL string
 	JoinedAt   string
-	LastSeen   string
 }

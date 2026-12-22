@@ -9,7 +9,6 @@
 export interface UserDataResponse {
   id: number;
   joined_at: string;
-  last_seen: string;
   picture_url: string;
   privilege: string;
   username: string;
