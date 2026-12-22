@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useInView } from "react-intersection-observer";
+import { appendUnique } from "@/lib/appendUnique";
 
 interface Props<TQuery, TItem> {
     fetchFn: (query: TQuery, cursor: number, limit: number) => Promise<TItem[]>;
@@ -11,7 +12,7 @@ interface Props<TQuery, TItem> {
     initialReachedEnd?: boolean;
 }
 
-export default function useInfiniteScroll<TQuery, TItem>({
+export default function useInfiniteScroll<TQuery, TItem extends { id: string | number }>({
     fetchFn,
     query,
     requestSize = 30,
@@ -49,7 +50,7 @@ export default function useInfiniteScroll<TQuery, TItem>({
                 if (!data) return;
                 if (myFetchId !== fetchIdRef.current) return;
                 setError(null);
-                setItems((prev) => [...prev, ...data]);
+                setItems((prev) => appendUnique(prev, data));
 
                 if (data.length < limit) {
                     reachedEndRef.current = true;

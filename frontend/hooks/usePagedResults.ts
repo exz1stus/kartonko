@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { appendUnique } from "@/lib/appendUnique";
 
-export default function usePagedResults<T>(
+export default function usePagedResults<T extends { id: string | number }>(
     query: string,
     fetchPage: (query: string, cursor: number, limit: number) => Promise<T[]>,
     pageSize = 20,
@@ -29,7 +30,7 @@ export default function usePagedResults<T>(
             const page = await fetchPage(search, cursor.current, pageSize);
             if (requestId !== generation.current) return;
             cursor.current += page.length;
-            setItems((current) => reset ? page : [...current, ...page]);
+            setItems((current) => reset ? page : appendUnique(current, page));
             setHasMore(page.length === pageSize);
         } catch (cause) {
             if (requestId !== generation.current) return;
