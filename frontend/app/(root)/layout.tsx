@@ -10,7 +10,10 @@ export default function RootLayout({
 }>) {
     return (
         <html lang="en" className="h-screen" suppressHydrationWarning>
-            <body className="grid grid-rows-[auto_1fr] bg-image bg-surface-10 h-screen overflow-hidden">
+            <body
+                className="grid grid-rows-[auto_1fr] bg-image bg-surface-10 h-screen overflow-hidden"
+                suppressHydrationWarning // browser extensions add attributes to body before React loads
+            >
                 <ClientShell>
                     <main className="h-full overflow-hidden">{children}</main>
                 </ClientShell>
