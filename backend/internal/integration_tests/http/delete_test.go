@@ -27,13 +27,13 @@ func TestDeleteImage(t *testing.T) {
 			"delete success",
 			"image.png",
 			2,
-			http.StatusOK,
+			http.StatusNoContent,
 		},
 		{
 			"delete success moderator user but not an owner",
 			"image.png",
 			1,
-			http.StatusOK,
+			http.StatusNoContent,
 		},
 		{
 			"delete forbidden user is not an owner or a moderator",
@@ -85,7 +85,7 @@ func TestDeleteImage(t *testing.T) {
 
 			ctx.AssertStatus(rec, tt.wantStatus)
 
-			if tt.wantStatus != http.StatusOK {
+			if tt.wantStatus != http.StatusNoContent {
 				ctx.AssertStorageCount(len(storeCount))
 				ctx.AssertImageCount(dbCount)
 
