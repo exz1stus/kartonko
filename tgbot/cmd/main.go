@@ -30,13 +30,16 @@ type Image struct {
 	Height   uint     `json:"height"`
 }
 
-var API_ORIGIN = env.GetEnvString("API_ORIGIN")
-var API_LOCAL = env.GetEnvString("API_LOCAL")
+// Set in main, so that tests run without them.
+var API_ORIGIN, API_LOCAL string
 
 const PAGE_SIZE = 30
 
+// Not 0: the library leaves that out, and Telegram then caches for 300 seconds.
+const INLINE_CACHE_SECONDS = 5
+
 func searchImages(query string, cursor int) ([]Image, error) {
-	url := fmt.Sprintf("%s/image?cursor=%d&limit=%d&prefix=%s", API_LOCAL, cursor, PAGE_SIZE, url.QueryEscape(query))
+	url := fmt.Sprintf("%s/image?cursor=%d&limit=%d&text=%s", API_LOCAL, cursor, PAGE_SIZE, url.QueryEscape(query))
 
 	client := http.Client{
 		Timeout: 10 * time.Second,
@@ -72,15 +75,11 @@ func handleInlineQuery(bot *tgbotapi.BotAPI, update tgbotapi.Update) {
 	fmt.Printf("Query:%s, offset: %d\n", query, offset)
 	images, err := searchImages(query, offset)
 	if err != nil {
-		println(err.Error())
-		return
+		fmt.Println("Search error:", err)
 	}
 
-	if len(images) == 0 {
-		println("No images found")
-		return
-	}
-
+	// Answer even without images: otherwise Telegram keeps showing the results
+	// of the previous query.
 	println(len(images), " images found")
 
 	results := []tgbotapi.InlineQueryResultPhoto{}
@@ -107,7 +106,7 @@ func handleInlineQuery(bot *tgbotapi.BotAPI, update tgbotapi.Update) {
 	inlineConf := tgbotapi.InlineConfig{
 		InlineQueryID: update.InlineQuery.ID,
 		Results:       make([]interface{}, len(results)),
-		CacheTime:     100,
+		CacheTime:     INLINE_CACHE_SECONDS,
 		NextOffset:    nextOffset,
 		IsPersonal:    false,
 	}
@@ -136,6 +135,9 @@ func handleMessage(bot *tgbotapi.BotAPI, update tgbotapi.Update) {
 }
 
 func main() {
+	API_ORIGIN = env.GetEnvString("API_ORIGIN")
+	API_LOCAL = env.GetEnvString("API_LOCAL")
+
 	bot, err := tgbotapi.NewBotAPI(env.GetEnvString("BOT_TOKEN"))
 	if err != nil {
 		panic(err)
