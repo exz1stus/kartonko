@@ -1227,6 +1227,44 @@ const docTemplate = `{
                 }
             }
         },
+        "/discover/telegram/link": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The link works for 15 minutes. Whoever opens it chooses a group, where the bot is added.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Create a link that connects a Telegram group",
+                "operationId": "PostDiscoverTelegramLink",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/DiscoverTelegramLink"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/health": {
             "get": {
                 "description": "Returns \"ok\" if server is up and running",
@@ -3229,7 +3267,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "url": {
-                    "description": "Address of the original post.",
+                    "description": "Address of the original post. Empty if it has none.",
                     "type": "string"
                 },
                 "version": {
@@ -3361,6 +3399,23 @@ const docTemplate = `{
                     "description": "A name or link, as the user typed it.",
                     "type": "string",
                     "example": "https://t.me/wallpapers"
+                }
+            }
+        },
+        "DiscoverTelegramLink": {
+            "type": "object",
+            "required": [
+                "needs_admin",
+                "url"
+            ],
+            "properties": {
+                "needs_admin": {
+                    "description": "The bot has to be an admin of the group to see its messages.",
+                    "type": "boolean"
+                },
+                "url": {
+                    "description": "Adds the bot to a group and connects the group to the user.",
+                    "type": "string"
                 }
             }
         },

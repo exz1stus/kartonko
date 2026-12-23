@@ -11,6 +11,7 @@ import (
 	"server/internal/api/helpers"
 	imageapi "server/internal/api/image"
 	"server/internal/discover"
+	"server/internal/discover/telegram"
 	"server/internal/errors"
 	"server/internal/image"
 	"server/internal/user"
@@ -23,13 +24,16 @@ const heartbeat = 15 * time.Second
 
 type Handler struct {
 	service *discover.Service
+	bot     *telegram.Bot // Nil if there is none.
 }
 
-func NewDiscoverHandler(service *discover.Service) *Handler {
-	return &Handler{service: service}
+func NewDiscoverHandler(service *discover.Service, bot *telegram.Bot) *Handler {
+	return &Handler{service: service, bot: bot}
 }
 
 func (h *Handler) RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterGroup) {
+	public.POST("/telegram/updates", h.PostTelegramUpdate)
+	protected.POST("/telegram/link", h.PostTelegramLink)
 	protected.GET("/events", h.StreamItems)
 	protected.GET("/sources", h.ListSources)
 	protected.POST("/sources", h.PostSource)
@@ -48,6 +52,55 @@ func withSource(c *gin.Context, fn func(userID, sourceID uint) error) {
 			return err
 		}
 		return fn(user.ID, id)
+	})
+}
+
+// PostTelegramUpdate receives what the bot got from Telegram. It is only for the
+// tgbot service, so it is not in the API docs. The answer may have a reply.
+func (h *Handler) PostTelegramUpdate(c *gin.Context) {
+	if h.bot == nil {
+		errors.RespondError(c, errors.ErrNotFound)
+		return
+	}
+	if !h.bot.Authentic(c.GetHeader("X-Bot-Secret")) {
+		errors.RespondError(c, errors.ErrUnauthorized)
+		return
+	}
+	var update telegram.Update
+	if err := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)).Decode(&update); err != nil {
+		errors.RespondError(c, errors.WrapBadRequest(err))
+		return
+	}
+	reply, err := h.bot.Handle(c, update)
+	if err != nil {
+		errors.RespondError(c, err)
+		return
+	}
+	helpers.RespondJSON(c, http.StatusOK, gin.H{"reply": reply})
+}
+
+// PostTelegramLink godoc
+// @Summary Create a link that connects a Telegram group
+// @Description The link works for 15 minutes. Whoever opens it chooses a group, where the bot is added.
+// @Tags discover
+// @Security BearerAuth
+// @Produce json
+// @Success 200 {object} TelegramLinkResponse
+// @Failure 401 {object} errors.ErrorResponse
+// @Failure 503 {object} errors.ErrorResponse
+// @Router /discover/telegram/link [post]
+// @ID PostDiscoverTelegramLink
+func (h *Handler) PostTelegramLink(c *gin.Context) {
+	helpers.WithUser(c, func(user *user.User) error {
+		if h.bot == nil {
+			return fmt.Errorf("%w: the Telegram bot is not set up", errors.ErrUnavailable)
+		}
+		link, err := h.bot.Link(c, user.ID)
+		if err != nil {
+			return err
+		}
+		helpers.RespondJSON(c, http.StatusOK, TelegramLinkResponse{URL: link.URL, NeedsAdmin: link.NeedsAdmin})
+		return nil
 	})
 }
 
@@ -207,6 +260,9 @@ func (h *Handler) StreamItems(c *gin.Context) {
 			case update := <-watch.Updates:
 				if update.Page != nil && update.Page != sent[update.SourceID] {
 					page, err := watch.WithSaved(ctx, update)
+					if err == nil && page == nil {
+						continue // The user lost access.
+					}
 					if err != nil || send("page", PageEvent{SourceID: update.SourceID, Page: newPageResponse(page)}) != nil {
 						return nil
 					}

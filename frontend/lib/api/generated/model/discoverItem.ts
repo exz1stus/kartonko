@@ -13,7 +13,7 @@ export interface DiscoverItem {
   /** The uploaded image, if the item was saved. */
   image_id?: number;
   posted_at: string;
-  /** Address of the original post. */
+  /** Address of the original post. Empty if it has none. */
   url: string;
   /** Changes when the image is replaced. */
   version: string;

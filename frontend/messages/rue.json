@@ -344,8 +344,8 @@
   "discover.addPlaceholder": "@канал або t.me одказ",
   "discover.add": "Слідовати",
   "discover.remove": "Перестати слідовати {name}",
-  "discover.empty": "Слідуйте публичный канал Telegram, жебы ту видїти його образкы.",
-  "discover.noImages": "У тім каналї ищи не найдены образкы.",
+  "discover.empty": "Слідуйте публичный канал Telegram або припойте ґрупу, жебы ту видїти їх образкы.",
+  "discover.noImages": "Ту ищи не найдены образкы.",
   "discover.delayed": "Не є актуалне, пробує ся знов: {names}",
   "discover.showNew": "Новы: {count}",
   "discover.loadOlder": "Глядати старшы образкы",
@@ -358,10 +358,14 @@
   "discover.saved": "Записано образків: {count}",
   "discover.existing": "Уж загружено образків: {count}",
   "discover.failed": "Не удалось записати {count} образків: {error}",
-  "discover.deleted": "Змазано выбраных образків з каналу: {count}",
+  "discover.deleted": "Выбраны образкы, котры уж не суть доступны: {count}",
   "discover.toBoard": "Додати і на дошку",
   "upload.open": "Отворити загрузку",
   "discover.all": "Вшыткы",
   "discover.toUpload": "Додати до загрузкы",
-  "discover.hint": "Кликните правым на образок, жебы го додати до загрузкы."
+  "discover.hint": "Кликните правым на образок, жебы го додати до загрузкы.",
+  "discover.connectGroup": "Припоїти ґрупу Telegram",
+  "discover.groupHelp": "Додайте бота kartonko до ґрупы, в котрій сьте. Образкы, послані потому, ся появлять ту. Треба мати право додавати членів, а одказ платить 15 минут.",
+  "discover.groupAdmin": "Зробте бота і адміністратором ґрупы. Інак му Telegram не вкаже повідомлїня.",
+  "discover.chooseGroup": "Выбрати ґрупу в Telegram"
 }

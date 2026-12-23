@@ -41,12 +41,15 @@ docker run --rm --network host -v /var/run/docker.sock:/var/run/docker.sock \
 docker exec frontend npx tsc --noEmit
 docker exec frontend npx --yes tsx --test lib/searchLanguage.test.ts lib/discover/feed.test.ts
 docker exec frontend npx eslint app components hooks lib
+
+# Telegram bot
+docker run --rm -v "$PWD/tgbot:/app" -w /app golang:1.26.0 sh -c 'go vet ./... && go test ./...'
 ```
 
 ESLint already reports 4 errors (2026-12-23); do not add more. If `tsc` cannot
 find `orval`, `node_modules` is outdated: run `npm ci` in `frontend/`.
 
-`embeddings/` and `tgbot/` have no tests.
+`embeddings/` has no tests.
 
 ## Generated files
 

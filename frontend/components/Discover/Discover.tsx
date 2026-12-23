@@ -1,11 +1,11 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "@/contexts/LocaleContext";
-import { deleteDiscoverSource, listDiscoverSources, postDiscoverSource } from "@/lib/api/generated/client";
-import { DiscoverSource } from "@/lib/api/generated/model";
+import { deleteDiscoverSource, listDiscoverSources, postDiscoverSource, postDiscoverTelegramLink } from "@/lib/api/generated/client";
+import { DiscoverSource, DiscoverTelegramLink } from "@/lib/api/generated/model";
 import DiscoverFeed from "./DiscoverFeed";
 import SourceIcon from "./SourceIcon";
 
@@ -23,12 +23,35 @@ export default function Discover() {
     const [activeId, setActiveId] = useState<number | null>(null);
     const [input, setInput] = useState("");
     const [adding, setAdding] = useState(false);
+    const [groupLink, setGroupLink] = useState<DiscoverTelegramLink | null>(null);
     const active = sources?.find((source) => source.id === activeId);
     const shown = active ? [active] : sources ?? [];
 
     useEffect(() => {
-        listDiscoverSources().then(setSources, (cause) => setError(message(cause)));
+        const load = () => listDiscoverSources().then((loaded) => {
+            setSources(loaded);
+            setError(null);
+        }, (cause) => setError(message(cause)));
+        void load();
+        // Groups are connected in Telegram, so look again when the user comes back.
+        const onVisibility = () => {
+            if (!document.hidden) void load();
+        };
+        document.addEventListener("visibilitychange", onVisibility);
+        return () => document.removeEventListener("visibilitychange", onVisibility);
     }, []);
+
+    const connectGroup = async () => {
+        if (groupLink) {
+            setGroupLink(null);
+            return;
+        }
+        try {
+            setGroupLink(await postDiscoverTelegramLink());
+        } catch (cause) {
+            toast.error(message(cause));
+        }
+    };
 
     const add = async (event: FormEvent) => {
         event.preventDefault();
@@ -93,6 +116,16 @@ export default function Discover() {
                         <Plus size={16} />{t("discover.add")}
                     </button>
                 </form>
+                <button type="button" aria-expanded={groupLink !== null} onClick={() => void connectGroup()} className="inline-flex items-center gap-1 hover:bg-surface-20 px-3 py-2 border border-surface-30 rounded-xl text-sm cursor-pointer">
+                    <Users size={16} />{t("discover.connectGroup")}
+                </button>
+                {groupLink && (
+                    <div className="space-y-2 bg-surface-10 p-3 border border-surface-20 rounded-xl w-full text-sm">
+                        <p>{t("discover.groupHelp")}</p>
+                        {groupLink.needs_admin && <p>{t("discover.groupAdmin")}</p>}
+                        <a href={groupLink.url} target="_blank" rel="noreferrer" className="inline-block bg-primary-0 px-3 py-2 rounded-lg font-medium text-primary-foreground">{t("discover.chooseGroup")}</a>
+                    </div>
+                )}
             </div>
             {error && <p role="alert" className="p-6 text-red-500 text-center">{error}</p>}
             {!error && sources === null && <p role="status" className="p-6 text-muted-foreground text-center">{t("common.loading")}</p>}

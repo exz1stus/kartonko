@@ -3,6 +3,11 @@ package http_integration_tests
 import (
 	"bufio"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -238,4 +243,59 @@ func TestDiscoverEvents(t *testing.T) {
 	}
 	require.Equal(t, map[uint]int{first.ID: 1, second.ID: 1}, pages)
 	require.Equal(t, map[uint]bool{first.ID: false, second.ID: false}, statuses)
+}
+
+func TestDiscoverTelegramUpdates(t *testing.T) {
+	send := func(ctx *TestContext, secret, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/discover/telegram/updates", strings.NewReader(body))
+		req.Header.Set("X-Bot-Secret", secret)
+		rec := httptest.NewRecorder()
+		ctx.Router.ServeHTTP(rec, req)
+		return rec
+	}
+	secretOf := func(token string) string {
+		// The same as in tgbot/internal/groups.
+		mac := hmac.New(sha256.New, []byte(token))
+		mac.Write([]byte("kartonko-updates"))
+		return hex.EncodeToString(mac.Sum(nil))
+	}
+
+	t.Setenv("BOT_TOKEN", "")
+	ctx, cleanup := setupContext(t)
+	ctx.AssertStatus(send(ctx, secretOf(""), "{}"), http.StatusNotFound)
+	ctx.AssertStatus(ctx.discover(http.MethodPost, "/telegram/link", "", 2), http.StatusServiceUnavailable)
+	cleanup()
+
+	t.Setenv("BOT_TOKEN", "test")
+	ctx, cleanup = setupContext(t)
+	defer cleanup()
+	for _, secret := range []string{"", "test", secretOf("other")} {
+		ctx.AssertStatus(send(ctx, secret, "{}"), http.StatusUnauthorized)
+	}
+	ctx.AssertStatus(send(ctx, secretOf("test"), "not json"), http.StatusBadRequest)
+	ctx.AssertStatus(ctx.discover(http.MethodPost, "/telegram/link", "", 0), http.StatusUnauthorized)
+
+	// An anonymous admin, so that Telegram is not asked about the member.
+	group := `"date":100,"chat":{"id":-1005,"type":"supergroup","title":"Cats"},"sender_chat":{"id":-1005}`
+	data := binary.BigEndian.AppendUint64(nil, 2)
+	data = binary.BigEndian.AppendUint64(data, uint64(time.Now().Add(time.Minute).Unix()))
+	mac := hmac.New(sha256.New, []byte("test"))
+	mac.Write([]byte("kartonko-group"))
+	mac.Write(data)
+	code := base64.RawURLEncoding.EncodeToString(append(data, mac.Sum(nil)[:16]...))
+	rec := send(ctx, secretOf("test"), fmt.Sprintf(`{"message":{"message_id":1,%s,"text":"/start %s"}}`, group, code))
+	ctx.AssertStatus(rec, http.StatusOK)
+	require.Contains(t, rec.Body.String(), "Connected")
+	for range 2 {
+		ctx.AssertStatus(send(ctx, secretOf("test"), fmt.Sprintf(`{"message":{"message_id":2,%s,"photo":[{"file_id":"a","width":10,"height":20}]}}`, group)), http.StatusOK)
+	}
+
+	var sources []discoverapi.SourceResponse
+	require.NoError(t, json.Unmarshal(ctx.discover(http.MethodGet, "/sources", "", 2).Body.Bytes(), &sources))
+	require.Len(t, sources, 1)
+	var page discoverapi.PageResponse
+	require.NoError(t, json.Unmarshal(ctx.discover(http.MethodGet, fmt.Sprintf("/sources/%d/items", sources[0].ID), "", 2).Body.Bytes(), &page))
+	require.Len(t, page.Items, 1)
+	ctx.AssertStatus(send(ctx, secretOf("test"), fmt.Sprintf(`{"message":{"message_id":3,%s,"migrate_to_chat_id":-1006}}`, group)), http.StatusOK)
+	ctx.AssertStatus(ctx.discover(http.MethodDelete, fmt.Sprintf("/sources/%d", sources[0].ID), "", 2), http.StatusNoContent)
 }

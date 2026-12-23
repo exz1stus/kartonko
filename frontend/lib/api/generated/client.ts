@@ -20,6 +20,7 @@ import type {
   DiscoverSaveResponse,
   DiscoverSource,
   DiscoverSourceRequest,
+  DiscoverTelegramLink,
   EntryResponse,
   GetAuditLogEntriesParams,
   GetAuditLogGroupsParams,
@@ -741,6 +742,31 @@ return clientMutator<DiscoverSaveResponse>(getSaveDiscoverItemUrl(id,item),
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(discoverSaveRequest)
+  }
+);}
+
+
+
+export const getPostDiscoverTelegramLinkUrl = () => {
+
+
+
+
+  return `/discover/telegram/link`
+}
+
+/**
+ * The link works for 15 minutes. Whoever opens it chooses a group, where the bot is added.
+ * @summary Create a link that connects a Telegram group
+ */
+export const postDiscoverTelegramLink = async ( options?: Parameters<typeof clientMutator>[1]): Promise<DiscoverTelegramLink> => {
+
+  return clientMutator<DiscoverTelegramLink>(getPostDiscoverTelegramLinkUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 

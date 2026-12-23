@@ -26,6 +26,15 @@ type Provider interface {
 	Download(ctx context.Context, item *Item) ([]byte, error)
 }
 
+// Private is a Provider whose sources are not for everybody.
+type Private interface {
+	Provider
+	// Allowed tells whether a user may see a source that they follow.
+	Allowed(ctx context.Context, ref string, userID uint) (bool, error)
+	// Forget is called when nobody follows a source anymore.
+	Forget(ctx context.Context, ref string) error
+}
+
 // Info is what a source says about itself.
 type Info struct {
 	Title string

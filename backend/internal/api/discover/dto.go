@@ -26,9 +26,16 @@ func newSourceResponse(source *discover.Source) SourceResponse {
 	return SourceResponse{ID: source.ID, Provider: source.Provider, Ref: source.Ref, Title: source.Title}
 }
 
+type TelegramLinkResponse struct {
+	// Adds the bot to a group and connects the group to the user.
+	URL string `json:"url"`
+	// The bot has to be an admin of the group to see its messages.
+	NeedsAdmin bool `json:"needs_admin"`
+} // @name DiscoverTelegramLink
+
 type ItemResponse struct {
 	ID string `json:"id"`
-	// Address of the original post.
+	// Address of the original post. Empty if it has none.
 	URL      string    `json:"url"`
 	Caption  string    `json:"caption"`
 	PostedAt time.Time `json:"posted_at"`

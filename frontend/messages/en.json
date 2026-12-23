@@ -344,8 +344,8 @@
   "discover.addPlaceholder": "@channel or t.me link",
   "discover.add": "Follow",
   "discover.remove": "Stop following {name}",
-  "discover.empty": "Follow a public Telegram channel to see its images here.",
-  "discover.noImages": "No images found in this channel yet.",
+  "discover.empty": "Follow a public Telegram channel or connect a group to see its images here.",
+  "discover.noImages": "No images found here yet.",
   "discover.delayed": "Not up to date, trying again: {names}",
   "discover.showNew": "{count} new",
   "discover.loadOlder": "Look for older images",
@@ -358,10 +358,14 @@
   "discover.saved": "Saved {count} image(s)",
   "discover.existing": "{count} image(s) were already uploaded",
   "discover.failed": "Could not save {count} image(s): {error}",
-  "discover.deleted": "{count} selected image(s) were deleted from the channel",
+  "discover.deleted": "{count} selected image(s) are no longer available",
   "discover.toBoard": "Also add to a board",
   "upload.open": "Open upload",
   "discover.all": "All",
   "discover.toUpload": "Add to upload",
-  "discover.hint": "Right-click an image to add it to the upload."
+  "discover.hint": "Right-click an image to add it to the upload.",
+  "discover.connectGroup": "Connect Telegram group",
+  "discover.groupHelp": "Add the kartonko bot to a group that you are in. Images that are sent after that show up here. You need the right to add members, and the link works for 15 minutes.",
+  "discover.groupAdmin": "Also make the bot an admin of the group. Otherwise Telegram does not show it the messages.",
+  "discover.chooseGroup": "Choose a group in Telegram"
 }

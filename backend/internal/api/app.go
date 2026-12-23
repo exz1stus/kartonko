@@ -43,6 +43,7 @@ type App struct {
 	EmbeddingsService embeddings.EmbeddingsService
 	BoardService      board.BoardService
 	DiscoverService   *discover.Service
+	TelegramBot       *telegram.Bot // Nil without BOT_TOKEN.
 	Storage           storage.Storage
 	Processing        processing.StatusReader
 }
@@ -51,10 +52,15 @@ func NewApp(
 	db *gorm.DB,
 	storage storage.Storage,
 	embClient embeddings.EmbeddingsClient,
-	providers ...discover.Provider, // Telegram channels if empty.
+	providers ...discover.Provider, // The real ones if empty.
 ) *App {
+	var groups *telegram.Groups
 	if len(providers) == 0 {
 		providers = []discover.Provider{telegram.NewChannels()}
+		if token := os.Getenv("BOT_TOKEN"); token != "" {
+			groups = telegram.NewGroups(db, token)
+			providers = append(providers, groups)
+		}
 	}
 
 	imageRepo := image.NewImageRepository(db)
@@ -95,6 +101,12 @@ func NewApp(
 		runner,
 	)
 
+	discoverService := discover.NewService(db, imageService, providers...)
+	var telegramBot *telegram.Bot
+	if groups != nil {
+		telegramBot = telegram.NewBot(groups, discoverService)
+	}
+
 	return &App{
 		ImageService:      imageService,
 		UserService:       userService,
@@ -103,7 +115,8 @@ func NewApp(
 		ObjectService:     objectService,
 		EmbeddingsService: embeddingsService,
 		BoardService:      boardService,
-		DiscoverService:   discover.NewService(db, imageService, providers...),
+		DiscoverService:   discoverService,
+		TelegramBot:       telegramBot,
 		Storage:           storage,
 		Processing:        processing.GormStatusReader{DB: db},
 	}

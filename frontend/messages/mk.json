@@ -344,8 +344,8 @@
   "discover.addPlaceholder": "@канал или t.me врска",
   "discover.add": "Следи",
   "discover.remove": "Престани да го следиш {name}",
-  "discover.empty": "Следи јавен Telegram-канал за да ги видиш неговите слики тука.",
-  "discover.noImages": "Сè уште нема пронајдени слики во овој канал.",
+  "discover.empty": "Следи јавен Telegram-канал или поврзи група за да ги видиш нивните слики тука.",
+  "discover.noImages": "Сè уште нема пронајдени слики тука.",
   "discover.delayed": "Не е ажурирано, се обидува повторно: {names}",
   "discover.showNew": "Нови: {count}",
   "discover.loadOlder": "Барај постари слики",
@@ -358,10 +358,14 @@
   "discover.saved": "Зачувани слики: {count}",
   "discover.existing": "Веќе поставени слики: {count}",
   "discover.failed": "Не можеа да се зачуваат {count} слики: {error}",
-  "discover.deleted": "Избришани избрани слики од каналот: {count}",
+  "discover.deleted": "Избрани слики што веќе не се достапни: {count}",
   "discover.toBoard": "Додади и на табла",
   "upload.open": "Отвори поставување",
   "discover.all": "Сите",
   "discover.toUpload": "Додади за поставување",
-  "discover.hint": "Десен клик на слика за да ја додадеш за поставување."
+  "discover.hint": "Десен клик на слика за да ја додадеш за поставување.",
+  "discover.connectGroup": "Поврзи Telegram-група",
+  "discover.groupHelp": "Додади го ботот kartonko во група во која членуваш. Сликите пратени потоа се појавуваат тука. Потребно ти е право да додаваш членови, а врската важи 15 минути.",
+  "discover.groupAdmin": "Направи го ботот и администратор на групата. Инаку Telegram не му ги покажува пораките.",
+  "discover.chooseGroup": "Избери група во Telegram"
 }

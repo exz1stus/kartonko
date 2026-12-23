@@ -85,7 +85,7 @@ export interface DiscoverItem {
   /** The uploaded image, if the item was saved. */
   image_id?: number;
   posted_at: string;
-  /** Address of the original post. */
+  /** Address of the original post. Empty if it has none. */
   url: string;
   /** Changes when the image is replaced. */
   version: string;
@@ -131,6 +131,13 @@ export interface DiscoverSourceRequest {
   provider: string;
   /** A name or link, as the user typed it. */
   ref: string;
+}
+
+export interface DiscoverTelegramLink {
+  /** The bot has to be an admin of the group to see its messages. */
+  needs_admin: boolean;
+  /** Adds the bot to a group and connects the group to the user. */
+  url: string;
 }
 
 export type EntryResponseData = { [key: string]: unknown };
@@ -1202,6 +1209,31 @@ return serverMutator<DiscoverSaveResponse>(getSaveDiscoverItemUrl(id,item),
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(discoverSaveRequest)
+  }
+);}
+
+
+
+export const getPostDiscoverTelegramLinkUrl = () => {
+
+
+
+
+  return `/discover/telegram/link`
+}
+
+/**
+ * The link works for 15 minutes. Whoever opens it chooses a group, where the bot is added.
+ * @summary Create a link that connects a Telegram group
+ */
+export const postDiscoverTelegramLink = async ( options?: Parameters<typeof serverMutator>[1]): Promise<DiscoverTelegramLink> => {
+
+  return serverMutator<DiscoverTelegramLink>(getPostDiscoverTelegramLinkUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 

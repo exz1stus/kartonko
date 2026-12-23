@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"tgbot/internal/env"
+	"tgbot/internal/groups"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 )
@@ -139,19 +141,78 @@ func main() {
 		panic(err)
 	}
 
+	forwarder := groups.NewForwarder(API_LOCAL, bot.Token)
+
 	fmt.Print("Bot is running...\n")
-	u := tgbotapi.NewUpdate(0)
-	u.Timeout = 60
-
-	updates := bot.GetUpdatesChan(u)
-
-	for update := range updates {
-		if update.Message != nil {
-			handleMessage(bot, update)
+	for offset := 0; ; {
+		updates, err := getUpdates(bot, offset)
+		if err != nil {
+			// The address in the error has the token.
+			var withAddress *url.Error
+			if errors.As(err, &withAddress) {
+				err = withAddress.Err
+			}
+			fmt.Println("Telegram updates error:", err)
+			time.Sleep(3 * time.Second)
+			continue
 		}
+		for _, raw := range updates {
+			var update tgbotapi.Update
+			if err := json.Unmarshal(raw, &update); err != nil {
+				// The ID is still needed to get past this update.
+				fmt.Println("Unexpected update:", err)
+			}
+			offset = max(offset, update.UpdateID+1)
+			handleUpdate(bot, forwarder, update, raw)
+		}
+	}
+}
 
-		if update.InlineQuery != nil {
-			handleInlineQuery(bot, update)
+// getUpdates waits for updates and returns them as Telegram sent them, because
+// the library does not know all fields.
+func getUpdates(bot *tgbotapi.BotAPI, offset int) ([]json.RawMessage, error) {
+	params := tgbotapi.Params{
+		"timeout":         "60",
+		"allowed_updates": `["message","edited_message","inline_query","my_chat_member"]`,
+	}
+	params.AddNonZero("offset", offset)
+	response, err := bot.MakeRequest("getUpdates", params)
+	if err != nil {
+		return nil, err
+	}
+	var updates []json.RawMessage
+	return updates, json.Unmarshal(response.Result, &updates)
+}
+
+func handleUpdate(bot *tgbotapi.BotAPI, forwarder *groups.Forwarder, update tgbotapi.Update, raw json.RawMessage) {
+	if update.InlineQuery != nil {
+		handleInlineQuery(bot, update)
+		return
+	}
+	message := update.Message
+	if message != nil && message.Chat.IsPrivate() {
+		handleMessage(bot, update)
+		return
+	}
+	// Images that this bot was used to post are already uploaded.
+	if message != nil && message.ViaBot != nil && message.ViaBot.ID == bot.Self.ID {
+		return
+	}
+	chat := update.FromChat()
+	if update.MyChatMember != nil {
+		chat = &update.MyChatMember.Chat
+	}
+	if chat == nil || !(chat.IsGroup() || chat.IsSuperGroup()) {
+		return
+	}
+	reply, err := forwarder.Forward(raw)
+	if err != nil {
+		fmt.Println("Group update error:", err)
+		return
+	}
+	if reply != "" {
+		if _, err := bot.Send(tgbotapi.NewMessage(chat.ID, reply)); err != nil {
+			fmt.Println("Telegram reply error:", err)
 		}
 	}
 }

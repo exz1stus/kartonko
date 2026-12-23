@@ -37,8 +37,32 @@ func NewService(db *gorm.DB, images image.ImageService, providers ...Provider) *
 	return service
 }
 
+// Sources returns what a user follows. Those they may not see anymore are removed.
 func (s *Service) Sources(ctx context.Context, userID uint) ([]Source, error) {
-	return s.sources.sources(ctx, userID)
+	sources, err := s.sources.sources(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	allowed := make([]Source, 0, len(sources))
+	for _, source := range sources {
+		ok, err := s.allowed(ctx, &source)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			allowed = append(allowed, source)
+		} else if err := s.unfollow(ctx, &source); err != nil {
+			return nil, err
+		}
+	}
+	return allowed, nil
+}
+
+func (s *Service) allowed(ctx context.Context, source *Source) (bool, error) {
+	if private, ok := s.providers[source.Provider].(Private); ok {
+		return private.Allowed(ctx, source.Ref, source.UserID)
+	}
+	return true, nil
 }
 
 // Follow adds a source to those of a user, or returns it if it is there.
@@ -51,6 +75,16 @@ func (s *Service) Follow(ctx context.Context, userID uint, kind, input string) (
 	if err != nil {
 		return nil, err
 	}
+	return s.add(ctx, userID, kind, ref, func() (string, error) {
+		info, err := provider.Describe(ctx, ref)
+		if err != nil {
+			return "", err
+		}
+		return info.Title, nil
+	})
+}
+
+func (s *Service) add(ctx context.Context, userID uint, kind, ref string, title func() (string, error)) (*Source, error) {
 	followed, err := s.sources.sources(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -63,19 +97,67 @@ func (s *Service) Follow(ctx context.Context, userID uint, kind, input string) (
 	if len(followed) >= maxSources {
 		return nil, errors.WrapBadRequest(fmt.Errorf("you can follow up to %d sources", maxSources))
 	}
-	info, err := provider.Describe(ctx, ref)
+	name, err := title()
 	if err != nil {
 		return nil, err
 	}
-	source := &Source{UserID: userID, Provider: kind, Ref: ref, Title: info.Title}
+	source := &Source{UserID: userID, Provider: kind, Ref: ref, Title: name}
 	return source, s.sources.addSource(ctx, source)
 }
 
-func (s *Service) Unfollow(ctx context.Context, userID, sourceID uint) error {
-	if _, err := s.sources.source(ctx, userID, sourceID); err != nil {
+// Connect is Follow for a source that is known to exist and to be allowed.
+func (s *Service) Connect(ctx context.Context, userID uint, kind, ref, title string) error {
+	_, err := s.add(ctx, userID, kind, ref, func() (string, error) { return title, nil })
+	return err
+}
+
+func (s *Service) Followed(ctx context.Context, kind, ref string) (bool, error) {
+	count, err := s.sources.followers(ctx, kind, ref)
+	return count > 0, err
+}
+
+// Disconnect removes a source from everybody who follows it.
+func (s *Service) Disconnect(ctx context.Context, kind, ref string) error {
+	if err := s.sources.deleteRef(ctx, kind, ref); err != nil {
 		return err
 	}
-	return s.sources.deleteSource(ctx, sourceID)
+	return s.forget(ctx, kind, ref)
+}
+
+func (s *Service) Rename(ctx context.Context, kind, ref, title string) error {
+	return s.sources.rename(ctx, kind, ref, title)
+}
+
+// Move changes the ref of a source.
+func (s *Service) Move(ctx context.Context, kind, from, to string) error {
+	return s.sources.move(ctx, kind, from, to)
+}
+
+func (s *Service) Unfollow(ctx context.Context, userID, sourceID uint) error {
+	source, err := s.sources.source(ctx, userID, sourceID)
+	if err != nil {
+		return err
+	}
+	return s.unfollow(ctx, source)
+}
+
+func (s *Service) unfollow(ctx context.Context, source *Source) error {
+	if err := s.sources.deleteSource(ctx, source.ID); err != nil {
+		return err
+	}
+	return s.forget(ctx, source.Provider, source.Ref)
+}
+
+// forget tells the provider if nobody follows a source anymore.
+func (s *Service) forget(ctx context.Context, kind, ref string) error {
+	private, ok := s.providers[kind].(Private)
+	if !ok {
+		return nil
+	}
+	if followed, err := s.Followed(ctx, kind, ref); err != nil || followed {
+		return err
+	}
+	return private.Forget(ctx, ref)
 }
 
 func (s *Service) open(ctx context.Context, userID, sourceID uint) (*Source, Provider, error) {
@@ -86,6 +168,11 @@ func (s *Service) open(ctx context.Context, userID, sourceID uint) (*Source, Pro
 	provider, ok := s.providers[source.Provider]
 	if !ok {
 		return nil, nil, fmt.Errorf("%w: provider %s is not available", errors.ErrUnavailable, source.Provider)
+	}
+	if ok, err := s.allowed(ctx, source); err != nil {
+		return nil, nil, err
+	} else if !ok {
+		return nil, nil, fmt.Errorf("%w: you are no longer a member of %s", errors.ErrPermissionDenied, source.Title)
 	}
 	return source, provider, nil
 }
@@ -129,14 +216,22 @@ type SourceUpdate struct {
 
 // Watch follows the newest posts of sources until the context ends.
 func (s *Service) Watch(ctx context.Context, userID uint, sourceIDs []uint) (*Watch, error) {
-	watch := &Watch{service: s, sources: make(map[uint]*Source, len(sourceIDs))}
+	watch := &Watch{service: s, userID: userID, sources: make(map[uint]*Source, len(sourceIDs))}
 	providers := make(map[uint]Provider, len(sourceIDs))
+	var gone error
 	for _, id := range sourceIDs {
 		source, provider, err := s.open(ctx, userID, id)
+		if isGone(err) {
+			gone = err
+			continue // The other sources still work.
+		}
 		if err != nil {
 			return nil, err
 		}
 		watch.sources[id], providers[id] = source, provider
+	}
+	if len(watch.sources) == 0 && gone != nil {
+		return nil, gone
 	}
 	merged := make(chan SourceUpdate)
 	watch.Updates = merged
@@ -164,11 +259,29 @@ func (s *Service) Watch(ctx context.Context, userID uint, sourceIDs []uint) (*Wa
 type Watch struct {
 	Updates <-chan SourceUpdate
 	service *Service
+	userID  uint
 	sources map[uint]*Source
 }
 
+// isGone tells whether a user no longer has a source.
+func isGone(err error) bool {
+	return stderrors.Is(err, errors.ErrPermissionDenied) || stderrors.Is(err, gorm.ErrRecordNotFound)
+}
+
+// WithSaved returns the page of an update, or nil if the user lost access to the
+// source since the watch began.
 func (w *Watch) WithSaved(ctx context.Context, update SourceUpdate) (*SavedPage, error) {
-	return w.service.withSaved(ctx, w.sources[update.SourceID], update.Page)
+	source, _, err := w.service.open(ctx, w.userID, update.SourceID)
+	if isGone(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if source.Ref != w.sources[update.SourceID].Ref {
+		return nil, fmt.Errorf("%w: the source has moved", errors.ErrUnavailable)
+	}
+	return w.service.withSaved(ctx, source, update.Page)
 }
 
 // Icon returns the picture of a source.

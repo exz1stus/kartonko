@@ -106,7 +106,7 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
                 if (!response.ok) throw new Error(t("discover.failed", { count: 1, error: response.statusText || response.status }));
                 const blob = await response.blob();
                 const extension = blob.type.replace("image/", "").replace("jpeg", "jpg");
-                return new File([blob], `${sourceOf(entry).ref}_${entry.item.id}.${extension}`, {
+                return new File([blob], `${sourceOf(entry).provider === "telegram_group" ? sourceOf(entry).title : sourceOf(entry).ref}_${entry.item.id}.${extension}`, {
                     type: blob.type,
                     // The upload queue recognises files that it already has by this.
                     lastModified: new Date(entry.item.posted_at).getTime(),

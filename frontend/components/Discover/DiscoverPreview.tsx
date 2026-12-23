@@ -37,7 +37,7 @@ export default function DiscoverPreview({ item, source, src, onUpload, onClose }
                 <div className="flex flex-wrap items-center gap-4 text-sm">
                     <span className="inline-flex items-center gap-2 min-w-0"><SourceIcon source={source} /><span className="truncate">{source.title}</span></span>
                     <TimeField time={item.posted_at} />
-                    <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline"><ExternalLink size={14} />{t("discover.openPost")}</a>
+                    {item.url && <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline"><ExternalLink size={14} />{t("discover.openPost")}</a>}
                     <button type="button" onClick={onUpload} className="inline-flex items-center gap-1 ml-auto"><Upload size={14} />{t("discover.toUpload")}</button>
                     <button type="button" autoFocus onClick={onClose} className="inline-flex items-center gap-1"><X size={16} />{t("discover.close")}</button>
                 </div>

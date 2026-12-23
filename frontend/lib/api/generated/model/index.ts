@@ -25,6 +25,7 @@ export * from './discoverSaveRequest';
 export * from './discoverSaveResponse';
 export * from './discoverSource';
 export * from './discoverSourceRequest';
+export * from './discoverTelegramLink';
 export * from './entryResponse';
 export * from './entryResponseData';
 export * from './errorResponse';

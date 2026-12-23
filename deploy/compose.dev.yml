@@ -31,6 +31,8 @@ services:
             GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
             GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
 
+            BOT_TOKEN: ${BOT_TOKEN:-}
+
         depends_on:
             garage:
                 condition: service_healthy

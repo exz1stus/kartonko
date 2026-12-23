@@ -24,6 +24,6 @@ browser that connects again needs nothing else.
 - The list of all sources only goes back to where every source is loaded.
 - Older pages are read again by the browser every 30 seconds while on screen.
 - The frontend proxy has to pass on that a browser left, or the loops never stop.
-- Discord fits `discover.Provider`. Telegram groups do not have a history that
-  bots can read, so that provider has to store messages itself.
+- Discord fits `discover.Provider`. Telegram groups work differently, see
+  `2026-12-24-discover-telegram-groups.md`.
 - Files are only downloaded from the hosts in `telegram.go`, also after redirects.
