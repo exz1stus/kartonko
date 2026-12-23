@@ -4,7 +4,12 @@ import Link from "next/link";
 import UserPicture from "@/components/Navbar/UserPicture";
 import TimeField from "./TimeField";
 import { isModerator } from "@/lib/user/user";
-import EditImage from "./EditImage";
+import {
+    EditableName,
+    EditableTags,
+    EditImageButtons,
+    ImageEditorProvider,
+} from "./EditImage";
 import { getUser } from "@/lib/api/generated/server";
 import { getLoggedUser } from "@/lib/user/user.server";
 import { ImageMetadata, UserDataResponse } from "@/lib/api/generated/model";
@@ -76,75 +81,81 @@ const ImageContent: React.FC<Props> = async ({ image }) => {
                 />
             </div>
 
-            <aside className="flex flex-col gap-6 p-5 border-surface-20 border-t lg:border-t-0 lg:border-l w-full lg:w-96 lg:overflow-y-auto shrink-0 glass scrollbar-thin">
-                <header className="flex flex-col gap-4">
-                    <h1 className={`font-semibold text-xl break-words leading-tight ${image.filename ? "" : "text-muted-foreground"}`}>
-                        {image.filename || <ImageMetadataLabels kind="unnamed" />}
-                    </h1>
-                    {imageOwner && (
-                        <Uploader user={imageOwner} time={image.uploaded_at} />
-                    )}
-                    <ImageActions
-                        imageId={image.id}
-                        source={`${source}/raw`}
-                        filename={image.filename || `image_${image.id}`}
-                        format={image.format}
-                        tags={tags}
-                        canUpload={!!user}
-                        canReplace={canEdit}
-                    />
-                </header>
-
-                <section className="flex flex-col gap-2">
-                    <SectionTitle>
-                        <ImageMetadataLabels kind="tags" />
-                    </SectionTitle>
-                    {tags.length > 0 ? (
-                        <ul className="flex flex-wrap gap-2">
-                            {tags.map((tag) => (
-                                <li key={tag} className="max-w-full">
-                                    <Link
-                                        href={`/?tag=${encodeURIComponent(tag)}`}
-                                        className="block bg-surface-20 hover:bg-surface-30 px-3 py-1 rounded-full text-sm truncate transition-colors"
-                                    >
-                                        {tag}
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <p className="text-muted-foreground text-sm">
-                            <ImageMetadataLabels kind="noTags" />
-                        </p>
-                    )}
-                </section>
-
-                <section className="flex flex-col gap-2">
-                    <SectionTitle>
-                        <ImageMetadataLabels kind="details" />
-                    </SectionTitle>
-                    <dl className="items-center gap-x-6 gap-y-2 grid grid-cols-[auto_1fr] text-sm [&_dd]:min-w-0 [&_dd]:text-right [&_dt]:text-muted-foreground">
-                        <dt><ImageMetadataLabels kind="resolution" /></dt>
-                        <dd className="tabular-nums">{image.width} × {image.height}</dd>
-                        <dt><ImageMetadataLabels kind="format" /></dt>
-                        <dd className="uppercase">{image.format}</dd>
-                        <dt>SHA-256</dt>
-                        <dd><CopyHash hash={image.hash} /></dd>
-                    </dl>
-                    {!moderator && (
-                        <EmbeddingStatus
-                            key={image.hash}
+            <ImageEditorProvider key={image.id} image={image}>
+                <aside className="flex flex-col gap-6 p-5 border-surface-20 border-t lg:border-t-0 lg:border-l w-full lg:w-96 lg:overflow-y-auto shrink-0 glass scrollbar-thin">
+                    <header className="flex flex-col gap-4">
+                        <EditableName>
+                            <h1 className={`font-semibold text-xl break-words leading-tight ${image.filename ? "" : "text-muted-foreground"}`}>
+                                {image.filename || <ImageMetadataLabels kind="unnamed" />}
+                            </h1>
+                        </EditableName>
+                        {imageOwner && (
+                            <Uploader user={imageOwner} time={image.uploaded_at} />
+                        )}
+                        <ImageActions
                             imageId={image.id}
-                            initialStatus={image.embedding_status}
+                            source={`${source}/raw`}
+                            filename={image.filename || `image_${image.id}`}
+                            format={image.format}
+                            tags={tags}
+                            canUpload={!!user}
+                            canReplace={canEdit}
                         />
-                    )}
-                </section>
+                    </header>
 
-                {moderator && <ProcessingStatus key={image.hash} imageId={image.id} />}
+                    <section className="flex flex-col gap-2">
+                        <SectionTitle>
+                            <ImageMetadataLabels kind="tags" />
+                        </SectionTitle>
+                        <EditableTags>
+                            {tags.length > 0 ? (
+                                <ul className="flex flex-wrap gap-2">
+                                    {tags.map((tag) => (
+                                        <li key={tag} className="max-w-full">
+                                            <Link
+                                                href={`/?tag=${encodeURIComponent(tag)}`}
+                                                className="block bg-surface-20 hover:bg-surface-30 px-3 py-1 rounded-full text-sm truncate transition-colors"
+                                            >
+                                                {tag}
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : (
+                                <p className="text-muted-foreground text-sm">
+                                    <ImageMetadataLabels kind="noTags" />
+                                </p>
+                            )}
+                        </EditableTags>
+                    </section>
 
-                {user && <AddToBoard imageId={image.id} />}
-                {canEdit && <EditImage image={image} />}
-            </aside>
+                    <section className="flex flex-col gap-2">
+                        <SectionTitle>
+                            <ImageMetadataLabels kind="details" />
+                        </SectionTitle>
+                        <dl className="items-center gap-x-6 gap-y-2 grid grid-cols-[auto_1fr] text-sm [&_dd]:min-w-0 [&_dd]:text-right [&_dt]:text-muted-foreground">
+                            <dt><ImageMetadataLabels kind="resolution" /></dt>
+                            <dd className="tabular-nums">{image.width} × {image.height}</dd>
+                            <dt><ImageMetadataLabels kind="format" /></dt>
+                            <dd className="uppercase">{image.format}</dd>
+                            <dt>SHA-256</dt>
+                            <dd><CopyHash hash={image.hash} /></dd>
+                        </dl>
+                        {!moderator && (
+                            <EmbeddingStatus
+                                key={image.hash}
+                                imageId={image.id}
+                                initialStatus={image.embedding_status}
+                            />
+                        )}
+                    </section>
+
+                    {moderator && <ProcessingStatus key={image.hash} imageId={image.id} />}
+
+                    {user && <AddToBoard imageId={image.id} />}
+                    {canEdit && <EditImageButtons />}
+                </aside>
+            </ImageEditorProvider>
         </div>
     );
 };
