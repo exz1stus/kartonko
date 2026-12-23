@@ -20,9 +20,11 @@ interface Props {
     actionClickThrough?: boolean;
     dragSourceBoardId?: number;
     selectionScope?: string;
+    /** File of an image that is not uploaded. It cannot be dragged to boards. */
+    externalSrc?: string;
 }
 
-const ImageCard: React.FC<Props> = ({ image, selectionOrder, className, style, action, onClick, actionClickThrough = false, dragSourceBoardId, selectionScope = "home" }) => {
+const ImageCard: React.FC<Props> = ({ image, selectionOrder, className, style, action, onClick, actionClickThrough = false, dragSourceBoardId, selectionScope = "home", externalSrc }) => {
     const { filename, hash, width, height } = image;
     const { t } = useTranslations();
     const label = filename || t("image.unnamed");
@@ -91,7 +93,9 @@ const ImageCard: React.FC<Props> = ({ image, selectionOrder, className, style, a
     const cardContent = (
         <div className="content-card content-card-strong flex flex-col items-center rounded-xl hover:cursor-pointer">
             <Image
-                src={`/apilocal/image/hash/${encodeURIComponent(hash)}/thumb`}
+                src={externalSrc ?? `/apilocal/image/hash/${encodeURIComponent(hash)}/thumb`}
+                // The image optimizer has no cookies to load external files with.
+                unoptimized={externalSrc !== undefined}
                 alt={label}
                 className={`w-full h-auto ${filename ? "rounded-t-xl" : "rounded-xl"}`}
                 width={width}
@@ -109,7 +113,7 @@ const ImageCard: React.FC<Props> = ({ image, selectionOrder, className, style, a
             data-gallery-image-id={image.id}
             data-gallery-selection-scope={selectionScope}
             className={`relative rounded-xl ${selected ? `gallery-selection-outline ${selectionMode ? "gallery-selection-outline-mode z-10" : ""}` : ""} ${className ?? ""}`}
-            draggable={!selectionMode}
+            draggable={!selectionMode && externalSrc === undefined}
             onMouseDown={(event) => {
                 if (!selectionMode || event.button !== 0) return;
                 event.preventDefault();

@@ -128,6 +128,113 @@ definitions:
     - slug
     - user_id
     type: object
+  DiscoverItem:
+    properties:
+      caption:
+        type: string
+      height:
+        type: integer
+      id:
+        type: string
+      image_id:
+        description: The uploaded image, if the item was saved.
+        type: integer
+      posted_at:
+        type: string
+      url:
+        description: Address of the original post.
+        type: string
+      version:
+        description: Changes when the image is replaced.
+        type: string
+      width:
+        description: Only the proportions are exact.
+        type: integer
+    required:
+    - caption
+    - height
+    - id
+    - posted_at
+    - url
+    - version
+    - width
+    type: object
+  DiscoverPage:
+    properties:
+      before:
+        description: Cursor for older posts, empty at the end.
+        type: string
+      items:
+        description: Newest first. May be empty even if there are older ones.
+        items:
+          $ref: '#/definitions/DiscoverItem'
+        type: array
+      since:
+        description: The posts in this range are complete, so other items in it were
+          deleted.
+        type: string
+      until:
+        type: string
+    required:
+    - before
+    - items
+    - since
+    - until
+    type: object
+  DiscoverSaveRequest:
+    properties:
+      not_duplicate_of:
+        description: Similar images that the user says are different.
+        items:
+          type: integer
+        type: array
+      tags:
+        items:
+          type: string
+        type: array
+    required:
+    - tags
+    type: object
+  DiscoverSaveResponse:
+    properties:
+      existing:
+        description: The same image was already uploaded, so nothing was added.
+        type: boolean
+      image:
+        $ref: '#/definitions/ImageMetadata'
+    required:
+    - existing
+    - image
+    type: object
+  DiscoverSource:
+    properties:
+      id:
+        type: integer
+      provider:
+        type: string
+      ref:
+        type: string
+      title:
+        type: string
+    required:
+    - id
+    - provider
+    - ref
+    - title
+    type: object
+  DiscoverSourceRequest:
+    properties:
+      provider:
+        example: telegram_channel
+        type: string
+      ref:
+        description: A name or link, as the user typed it.
+        example: https://t.me/wallpapers
+        type: string
+    required:
+    - provider
+    - ref
+    type: object
   EntryResponse:
     properties:
       action:
@@ -953,6 +1060,267 @@ paths:
       summary: Gets board metadata by its readable slug
       tags:
       - boards
+  /discover/sources:
+    get:
+      operationId: ListDiscoverSources
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/DiscoverSource'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List the sources that the user follows
+      tags:
+      - discover
+    post:
+      consumes:
+      - application/json
+      operationId: PostDiscoverSource
+      parameters:
+      - description: Source
+        in: body
+        name: source
+        required: true
+        schema:
+          $ref: '#/definitions/DiscoverSourceRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/DiscoverSource'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Follow a source
+      tags:
+      - discover
+  /discover/sources/{id}:
+    delete:
+      operationId: DeleteDiscoverSource
+      parameters:
+      - description: Source ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Stop following a source
+      tags:
+      - discover
+  /discover/sources/{id}/events:
+    get:
+      description: 'Server-sent events. "page" has a DiscoverPage and is sent at the
+        start and after every change. "status" has {"delayed": boolean} and tells
+        whether the source cannot be read at the moment.'
+      operationId: StreamDiscoverItems
+      parameters:
+      - description: Source ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: Events
+          schema:
+            type: string
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Stream the newest images of a source
+      tags:
+      - discover
+  /discover/sources/{id}/items:
+    get:
+      operationId: ListDiscoverItems
+      parameters:
+      - description: Source ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Cursor from an earlier page
+        in: query
+        name: before
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/DiscoverPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List images of a source as they are now
+      tags:
+      - discover
+  /discover/sources/{id}/items/{item}/raw:
+    get:
+      operationId: GetRawDiscoverItem
+      parameters:
+      - description: Source ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Item ID
+        in: path
+        name: item
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: Image file
+          schema:
+            type: file
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get the file of an image that is not saved
+      tags:
+      - discover
+  /discover/sources/{id}/items/{item}/save:
+    post:
+      consumes:
+      - application/json
+      description: Works like an upload, including the duplicate check and the upload
+        limit.
+      operationId: SaveDiscoverItem
+      parameters:
+      - description: Source ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Item ID
+        in: path
+        name: item
+        required: true
+        type: string
+      - description: Metadata
+        in: body
+        name: metadata
+        required: true
+        schema:
+          $ref: '#/definitions/DiscoverSaveRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/DiscoverSaveResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/ImageDuplicateError'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Upload an image of a source
+      tags:
+      - discover
   /health:
     get:
       description: Returns "ok" if server is up and running

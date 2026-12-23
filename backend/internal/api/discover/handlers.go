@@ -1,0 +1,288 @@
+package discover
+
+import (
+	"encoding/json"
+	goerrors "errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"server/internal/api/helpers"
+	imageapi "server/internal/api/image"
+	"server/internal/discover"
+	"server/internal/errors"
+	"server/internal/image"
+	"server/internal/user"
+
+	"github.com/gin-gonic/gin"
+)
+
+// heartbeat keeps proxies from closing a quiet event stream.
+const heartbeat = 15 * time.Second
+
+type Handler struct {
+	service *discover.Service
+}
+
+func NewDiscoverHandler(service *discover.Service) *Handler {
+	return &Handler{service: service}
+}
+
+func (h *Handler) RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterGroup) {
+	protected.GET("/sources", h.ListSources)
+	protected.POST("/sources", h.PostSource)
+	protected.DELETE("/sources/:id", h.DeleteSource)
+	protected.GET("/sources/:id/items", h.ListItems)
+	protected.GET("/sources/:id/events", h.StreamItems)
+	protected.GET("/sources/:id/items/:item/raw", h.GetRawItem)
+	protected.POST("/sources/:id/items/:item/save", h.SaveItem)
+}
+
+// withSource calls fn with the user and the ID of the source in the path.
+func withSource(c *gin.Context, fn func(userID, sourceID uint) error) {
+	helpers.WithUser(c, func(user *user.User) error {
+		id, err := helpers.ParseID(c)
+		if err != nil {
+			return err
+		}
+		return fn(user.ID, id)
+	})
+}
+
+// ListSources godoc
+// @Summary List the sources that the user follows
+// @Tags discover
+// @Security BearerAuth
+// @Produce json
+// @Success 200 {array} SourceResponse
+// @Failure 401 {object} errors.ErrorResponse
+// @Router /discover/sources [get]
+// @ID ListDiscoverSources
+func (h *Handler) ListSources(c *gin.Context) {
+	helpers.WithUser(c, func(user *user.User) error {
+		sources, err := h.service.Sources(c, user.ID)
+		if err != nil {
+			return err
+		}
+		response := make([]SourceResponse, len(sources))
+		for i := range sources {
+			response[i] = newSourceResponse(&sources[i])
+		}
+		helpers.RespondJSON(c, http.StatusOK, response)
+		return nil
+	})
+}
+
+// PostSource godoc
+// @Summary Follow a source
+// @Tags discover
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param source body SourceRequest true "Source"
+// @Success 201 {object} SourceResponse
+// @Failure 400 {object} errors.ErrorResponse
+// @Failure 401 {object} errors.ErrorResponse
+// @Failure 404 {object} errors.ErrorResponse
+// @Failure 503 {object} errors.ErrorResponse
+// @Router /discover/sources [post]
+// @ID PostDiscoverSource
+func (h *Handler) PostSource(c *gin.Context) {
+	helpers.WithUser(c, func(user *user.User) error {
+		var request SourceRequest
+		if err := helpers.GetJSON(c, &request, "Provider", "Ref"); err != nil {
+			return err
+		}
+		source, err := h.service.Follow(c, user.ID, request.Provider, request.Ref)
+		if err != nil {
+			return err
+		}
+		helpers.RespondJSON(c, http.StatusCreated, newSourceResponse(source))
+		return nil
+	})
+}
+
+// DeleteSource godoc
+// @Summary Stop following a source
+// @Tags discover
+// @Security BearerAuth
+// @Param id path uint64 true "Source ID"
+// @Success 204
+// @Failure 401 {object} errors.ErrorResponse
+// @Failure 404 {object} errors.ErrorResponse
+// @Router /discover/sources/{id} [delete]
+// @ID DeleteDiscoverSource
+func (h *Handler) DeleteSource(c *gin.Context) {
+	withSource(c, func(userID, sourceID uint) error {
+		if err := h.service.Unfollow(c, userID, sourceID); err != nil {
+			return err
+		}
+		c.Status(http.StatusNoContent)
+		return nil
+	})
+}
+
+// ListItems godoc
+// @Summary List images of a source as they are now
+// @Tags discover
+// @Security BearerAuth
+// @Produce json
+// @Param id path uint64 true "Source ID"
+// @Param before query string false "Cursor from an earlier page"
+// @Success 200 {object} PageResponse
+// @Failure 400 {object} errors.ErrorResponse
+// @Failure 401 {object} errors.ErrorResponse
+// @Failure 404 {object} errors.ErrorResponse
+// @Failure 503 {object} errors.ErrorResponse
+// @Router /discover/sources/{id}/items [get]
+// @ID ListDiscoverItems
+func (h *Handler) ListItems(c *gin.Context) {
+	withSource(c, func(userID, sourceID uint) error {
+		page, err := h.service.Page(c, userID, sourceID, c.Query("before"))
+		if err != nil {
+			return err
+		}
+		helpers.RespondJSON(c, http.StatusOK, newPageResponse(page))
+		return nil
+	})
+}
+
+// StreamItems godoc
+// @Summary Stream the newest images of a source
+// @Description Server-sent events. "page" has a DiscoverPage and is sent at the start and after every change. "status" has {"delayed": boolean} and tells whether the source cannot be read at the moment.
+// @Tags discover
+// @Security BearerAuth
+// @Produce text/event-stream
+// @Param id path uint64 true "Source ID"
+// @Success 200 {string} string "Events"
+// @Failure 401 {object} errors.ErrorResponse
+// @Failure 404 {object} errors.ErrorResponse
+// @Router /discover/sources/{id}/events [get]
+// @ID StreamDiscoverItems
+func (h *Handler) StreamItems(c *gin.Context) {
+	withSource(c, func(userID, sourceID uint) error {
+		ctx := c.Request.Context()
+		watch, stop, err := h.service.Watch(ctx, userID, sourceID)
+		if err != nil {
+			return err
+		}
+		defer stop()
+
+		c.Header("Content-Type", "text/event-stream")
+		// Next.js would compress and thereby hold back the events otherwise.
+		c.Header("Cache-Control", "no-cache, no-transform")
+		c.Header("X-Accel-Buffering", "no") // The same for nginx.
+		c.Status(http.StatusOK)
+		c.Writer.Flush()
+
+		send := func(event string, data any) error {
+			encoded, err := json.Marshal(data)
+			if err != nil {
+				return err
+			}
+			_, err = fmt.Fprintf(c.Writer, "event: %s\ndata: %s\n\n", event, encoded)
+			return err
+		}
+		ticker := time.NewTicker(heartbeat)
+		defer ticker.Stop()
+		var sent *discover.Page
+		// The response has started, so errors can only end it. The browser
+		// connects again.
+		for {
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-ticker.C:
+				if _, err := fmt.Fprint(c.Writer, ": keep-alive\n\n"); err != nil {
+					return nil
+				}
+			case update := <-watch.Updates:
+				if update.Page != nil && update.Page != sent {
+					page, err := watch.WithSaved(ctx, update.Page)
+					if err != nil || send("page", newPageResponse(page)) != nil {
+						return nil
+					}
+					sent = update.Page
+				}
+				if send("status", gin.H{"delayed": update.Delayed}) != nil {
+					return nil
+				}
+			}
+			c.Writer.Flush()
+		}
+	})
+}
+
+// GetRawItem godoc
+// @Summary Get the file of an image that is not saved
+// @Tags discover
+// @Security BearerAuth
+// @Produce application/octet-stream
+// @Param id path uint64 true "Source ID"
+// @Param item path string true "Item ID"
+// @Success 200 {file} binary "Image file"
+// @Failure 401 {object} errors.ErrorResponse
+// @Failure 404 {object} errors.ErrorResponse
+// @Failure 503 {object} errors.ErrorResponse
+// @Router /discover/sources/{id}/items/{item}/raw [get]
+// @ID GetRawDiscoverItem
+func (h *Handler) GetRawItem(c *gin.Context) {
+	withSource(c, func(userID, sourceID uint) error {
+		data, err := h.service.Raw(c, userID, sourceID, c.Param("item"))
+		if err != nil {
+			return err
+		}
+		// Files from elsewhere must never be shown as a page of this site.
+		contentType := http.DetectContentType(data)
+		if !strings.HasPrefix(contentType, "image/") {
+			return fmt.Errorf("%w: the source did not send an image", errors.ErrUnavailable)
+		}
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Header("Cache-Control", "private, max-age=3600")
+		c.Data(http.StatusOK, contentType, data)
+		return nil
+	})
+}
+
+// SaveItem godoc
+// @Summary Upload an image of a source
+// @Description Works like an upload, including the duplicate check and the upload limit.
+// @Tags discover
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param id path uint64 true "Source ID"
+// @Param item path string true "Item ID"
+// @Param metadata body SaveRequest true "Metadata"
+// @Success 200 {object} SaveResponse
+// @Failure 400 {object} errors.ErrorResponse
+// @Failure 401 {object} errors.ErrorResponse
+// @Failure 404 {object} errors.ErrorResponse
+// @Failure 409 {object} imageapi.DuplicateErrorResponse
+// @Failure 429 {object} errors.ErrorResponse
+// @Failure 503 {object} errors.ErrorResponse
+// @Router /discover/sources/{id}/items/{item}/save [post]
+// @ID SaveDiscoverItem
+func (h *Handler) SaveItem(c *gin.Context) {
+	withSource(c, func(userID, sourceID uint) error {
+		var request SaveRequest
+		if err := helpers.GetJSON(c, &request); err != nil {
+			return err
+		}
+		img, existing, err := h.service.Save(c, userID, sourceID, c.Param("item"), image.UploadRequest{
+			Tags:           request.Tags,
+			NotDuplicateOf: request.NotDuplicateOf,
+		})
+		var duplicate *image.DuplicateError
+		if goerrors.As(err, &duplicate) {
+			c.JSON(http.StatusConflict, imageapi.DuplicateErrorResponse{Error: err.Error(), Duplicates: imageapi.NewDuplicateResponses(duplicate.Duplicates)})
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		helpers.RespondJSON(c, http.StatusOK, SaveResponse{Image: imageapi.NewImageResponse(img), Existing: existing})
+		return nil
+	})
+}

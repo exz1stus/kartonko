@@ -13,12 +13,15 @@ import { addImagesToBoard } from "@/lib/image/addImagesToBoard";
 import { toast } from "sonner";
 import BoardSearchList from "@/components/Boards/BoardSearchList";
 import { useTranslations } from "@/contexts/LocaleContext";
+import { DISCOVER_SCOPE } from "@/lib/discover/selection";
 
 export default function GalleryBoardTray() {
     const { user } = useAuth();
     const scope = useActiveGalleryScope((state) => state.scope);
     const selectedIds = useGallerySelection(scope, (state) => state.selectedIds);
     const draggingIds = useGallerySelection(scope, (state) => state.draggingIds);
+    // Selected there are images that are not uploaded, so their IDs mean nothing here.
+    if (scope === DISCOVER_SCOPE) return null;
     if (!user || (selectedIds.length === 0 && draggingIds.length === 0)) return null;
     return <GalleryBoardTrayContent scope={scope} selectedIds={selectedIds} draggingIds={draggingIds} />;
 }

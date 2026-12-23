@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"server/internal/board"
+	"server/internal/discover"
 	"server/internal/image"
 	"server/internal/log"
 	"server/internal/processing"
@@ -34,6 +35,8 @@ func InitGorm(dialector gorm.Dialector, config *gorm.Config) (*gorm.DB, error) {
 		&log.AuditGroup{},
 		&board.Board{},
 		&board.BoardItem{},
+		&discover.Source{},
+		&discover.Save{},
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to auto migrate database: %w", err)

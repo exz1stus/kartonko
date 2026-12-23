@@ -46,6 +46,7 @@ func (api *Api) InitRoutes(authMiddleware gin.HandlerFunc) {
 	registerRoutes("/user", api.userHandler)
 	registerRoutes("/log", api.logHandler)
 	registerRoutes("/board", api.boardHandler)
+	registerRoutes("/discover", api.discoverHandler)
 
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 

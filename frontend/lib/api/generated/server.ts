@@ -78,6 +78,56 @@ export interface BoardResponse {
   user_id: number;
 }
 
+export interface DiscoverItem {
+  caption: string;
+  height: number;
+  id: string;
+  /** The uploaded image, if the item was saved. */
+  image_id?: number;
+  posted_at: string;
+  /** Address of the original post. */
+  url: string;
+  /** Changes when the image is replaced. */
+  version: string;
+  /** Only the proportions are exact. */
+  width: number;
+}
+
+export interface DiscoverPage {
+  /** Cursor for older posts, empty at the end. */
+  before: string;
+  /** Newest first. May be empty even if there are older ones. */
+  items: DiscoverItem[];
+  /** The posts in this range are complete, so other items in it were deleted. */
+  since: string;
+  until: string;
+}
+
+export interface DiscoverSaveRequest {
+  /** Similar images that the user says are different. */
+  not_duplicate_of?: number[];
+  tags: string[];
+}
+
+export interface DiscoverSaveResponse {
+  /** The same image was already uploaded, so nothing was added. */
+  existing: boolean;
+  image: ImageMetadata;
+}
+
+export interface DiscoverSource {
+  id: number;
+  provider: string;
+  ref: string;
+  title: string;
+}
+
+export interface DiscoverSourceRequest {
+  provider: string;
+  /** A name or link, as the user typed it. */
+  ref: string;
+}
+
 export type EntryResponseData = { [key: string]: unknown };
 
 export interface EntryResponse {
@@ -307,6 +357,13 @@ username?: string;
  * Image tags
  */
 tags?: string[];
+};
+
+export type ListDiscoverItemsParams = {
+/**
+ * Cursor from an earlier page
+ */
+before?: string;
 };
 
 export type GetHealthCheck200 = { [key: string]: unknown };
@@ -900,6 +957,202 @@ export const deleteBoardImage = async (id: number,
     method: 'DELETE'
 
 
+  }
+);}
+
+
+
+export const getListDiscoverSourcesUrl = () => {
+
+
+
+
+  return `/discover/sources`
+}
+
+/**
+ * @summary List the sources that the user follows
+ */
+export const listDiscoverSources = async ( options?: Parameters<typeof serverMutator>[1]): Promise<DiscoverSource[]> => {
+
+  return serverMutator<DiscoverSource[]>(getListDiscoverSourcesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getPostDiscoverSourceUrl = () => {
+
+
+
+
+  return `/discover/sources`
+}
+
+/**
+ * @summary Follow a source
+ */
+export const postDiscoverSource = async (discoverSourceRequest: DiscoverSourceRequest, options?: Parameters<typeof serverMutator>[1]): Promise<DiscoverSource> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return serverMutator<DiscoverSource>(getPostDiscoverSourceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(discoverSourceRequest)
+  }
+);}
+
+
+
+export const getDeleteDiscoverSourceUrl = (id: number,) => {
+
+
+
+
+  return `/discover/sources/${id}`
+}
+
+/**
+ * @summary Stop following a source
+ */
+export const deleteDiscoverSource = async (id: number, options?: Parameters<typeof serverMutator>[1]): Promise<void> => {
+
+  return serverMutator<void>(getDeleteDiscoverSourceUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getStreamDiscoverItemsUrl = (id: number,) => {
+
+
+
+
+  return `/discover/sources/${id}/events`
+}
+
+/**
+ * Server-sent events. "page" has a DiscoverPage and is sent at the start and after every change. "status" has {"delayed": boolean} and tells whether the source cannot be read at the moment.
+ * @summary Stream the newest images of a source
+ */
+export const streamDiscoverItems = async (id: number, options?: Parameters<typeof serverMutator>[1]): Promise<string> => {
+
+  return serverMutator<string>(getStreamDiscoverItemsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getListDiscoverItemsUrl = (id: number,
+    params?: ListDiscoverItemsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/discover/sources/${id}/items?${stringifiedParams}` : `/discover/sources/${id}/items`
+}
+
+/**
+ * @summary List images of a source as they are now
+ */
+export const listDiscoverItems = async (id: number,
+    params?: ListDiscoverItemsParams, options?: Parameters<typeof serverMutator>[1]): Promise<DiscoverPage> => {
+
+  return serverMutator<DiscoverPage>(getListDiscoverItemsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getGetRawDiscoverItemUrl = (id: number,
+    item: string,) => {
+
+
+
+
+  return `/discover/sources/${id}/items/${item}/raw`
+}
+
+/**
+ * @summary Get the file of an image that is not saved
+ */
+export const getRawDiscoverItem = async (id: number,
+    item: string, options?: Parameters<typeof serverMutator>[1]): Promise<Blob> => {
+
+  return serverMutator<Blob>(getGetRawDiscoverItemUrl(id,item),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getSaveDiscoverItemUrl = (id: number,
+    item: string,) => {
+
+
+
+
+  return `/discover/sources/${id}/items/${item}/save`
+}
+
+/**
+ * Works like an upload, including the duplicate check and the upload limit.
+ * @summary Upload an image of a source
+ */
+export const saveDiscoverItem = async (id: number,
+    item: string,
+    discoverSaveRequest: DiscoverSaveRequest, options?: Parameters<typeof serverMutator>[1]): Promise<DiscoverSaveResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return serverMutator<DiscoverSaveResponse>(getSaveDiscoverItemUrl(id,item),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(discoverSaveRequest)
   }
 );}
 

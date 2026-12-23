@@ -8,6 +8,7 @@ import (
 
 	"server/internal/api"
 	"server/internal/database"
+	"server/internal/discover"
 	embeddings "server/internal/embedding"
 	"server/internal/integration_tests"
 	"server/internal/storage"
@@ -17,7 +18,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func setupContext(t *testing.T) (*TestContext, func()) {
+func setupContext(t *testing.T, providers ...discover.Provider) (*TestContext, func()) {
 	t.Helper()
 
 	db, err := database.InitGorm(postgres.Open(integration_tests.SharedDSN), &gorm.Config{})
@@ -26,7 +27,7 @@ func setupContext(t *testing.T) (*TestContext, func()) {
 	}
 	testStorage := storage.NewMockTestStorage()
 	embeddingsClient := embeddings.NewMockEmbeddingsClient()
-	app := api.NewApp(db, testStorage, embeddingsClient)
+	app := api.NewApp(db, testStorage, embeddingsClient, providers...)
 	api := api.NewAPI(app, "test-secret")
 	api.InitRoutes(TestAuthMiddleware(app.UserService))
 

@@ -10,6 +10,7 @@ import (
 
 	authapi "server/internal/api/auth"
 	boardapi "server/internal/api/board"
+	discoverapi "server/internal/api/discover"
 	imageapi "server/internal/api/image"
 	logapi "server/internal/api/log"
 	tagapi "server/internal/api/tag"
@@ -30,6 +31,8 @@ type Api struct {
 	userHandler  *userapi.Handler
 	logHandler   *logapi.Handler
 	boardHandler *boardapi.Handler
+
+	discoverHandler *discoverapi.Handler
 }
 
 func NewAPI(app *App, jwtSecret string) *Api {
@@ -55,6 +58,8 @@ func NewAPI(app *App, jwtSecret string) *Api {
 		userHandler,
 		logHandler,
 		boardHandler,
+
+		discoverapi.NewDiscoverHandler(app.DiscoverService),
 	}
 }
 

@@ -1,0 +1,60 @@
+package discover
+
+import (
+	"context"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+type repository struct {
+	db *gorm.DB
+}
+
+func (r *repository) sources(ctx context.Context, userID uint) ([]Source, error) {
+	var sources []Source
+	err := r.db.WithContext(ctx).Where("user_id = ?", userID).Order("id").Find(&sources).Error
+	return sources, err
+}
+
+// source returns a source only to the user who follows it.
+func (r *repository) source(ctx context.Context, userID, id uint) (*Source, error) {
+	var source Source
+	if err := r.db.WithContext(ctx).Where("user_id = ?", userID).First(&source, id).Error; err != nil {
+		return nil, err
+	}
+	return &source, nil
+}
+
+func (r *repository) addSource(ctx context.Context, source *Source) error {
+	return r.db.WithContext(ctx).Omit("User").Create(source).Error
+}
+
+func (r *repository) deleteSource(ctx context.Context, id uint) error {
+	return r.db.WithContext(ctx).Delete(&Source{}, id).Error
+}
+
+func (r *repository) addSave(ctx context.Context, save *Save) error {
+	return r.db.WithContext(ctx).Omit("Image").Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "provider"}, {Name: "ref"}, {Name: "item_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"image_id", "created_at"}),
+	}).Create(save).Error
+}
+
+// savedImages returns the IDs of the images that items were saved as. Items
+// whose image was deleted count as not saved.
+func (r *repository) savedImages(ctx context.Context, provider, ref string, itemIDs []string) (map[string]uint, error) {
+	saved := make(map[string]uint)
+	if len(itemIDs) == 0 {
+		return saved, nil
+	}
+	var saves []Save
+	err := r.db.WithContext(ctx).
+		Joins("JOIN image_metadata ON image_metadata.id = discover_saves.image_id AND image_metadata.deleted_at IS NULL").
+		Where("discover_saves.provider = ? AND discover_saves.ref = ? AND discover_saves.item_id IN ?", provider, ref, itemIDs).
+		Find(&saves).Error
+	for _, save := range saves {
+		saved[save.ItemID] = save.ImageID
+	}
+	return saved, err
+}

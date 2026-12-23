@@ -16,9 +16,11 @@ interface Props {
     edgeToEdge?: boolean;
     dragSourceBoardId?: number;
     selectionScope?: string;
+    /** For images that are not uploaded. */
+    getExternalSrc?: (image: ImageMetadata) => string;
 }
 
-export default function GalleryImageGrid({ images, getKey, renderAction, onImageClick, actionClickThrough, edgeToEdge = false, dragSourceBoardId, selectionScope = "home" }: Props) {
+export default function GalleryImageGrid({ images, getKey, renderAction, onImageClick, actionClickThrough, edgeToEdge = false, dragSourceBoardId, selectionScope = "home", getExternalSrc }: Props) {
     const selectionMode = useGallerySelection(selectionScope, (state) => state.selectionMode);
     const beginSpatialSelection = useGallerySelection(selectionScope, (state) => state.beginSpatialSelection);
     const extendSpatialSelection = useGallerySelection(selectionScope, (state) => state.extendSpatialSelection);
@@ -29,7 +31,7 @@ export default function GalleryImageGrid({ images, getKey, renderAction, onImage
         ratio: image.height / image.width,
         // ImageCard's filename is one line with leading-6, if there is one.
         extraHeightPx: image.filename ? 24 : 0,
-        item: <ImageCard image={image} selectionOrder={selectionOrder} action={renderAction?.(image, index)} onClick={onImageClick ? () => onImageClick(image, index) : undefined} actionClickThrough={actionClickThrough} dragSourceBoardId={dragSourceBoardId} selectionScope={selectionScope} />,
+        item: <ImageCard image={image} selectionOrder={selectionOrder} action={renderAction?.(image, index)} onClick={onImageClick ? () => onImageClick(image, index) : undefined} actionClickThrough={actionClickThrough} dragSourceBoardId={dragSourceBoardId} selectionScope={selectionScope} externalSrc={getExternalSrc?.(image)} />,
     }));
 
     const startBlankSelection = (event: PointerEvent<HTMLDivElement>) => {

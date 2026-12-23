@@ -23,6 +23,7 @@ var (
 	ErrAlreadyExists     = errors.New("image is already on this board")
 	ErrConflict          = errors.New("change can no longer be reverted")
 	ErrUploadRateLimited = errors.New("upload limit reached: 50 images per hour")
+	ErrUnavailable       = errors.New("the source is not available")
 )
 
 type ErrorResponse struct {
@@ -58,6 +59,9 @@ func RespondError(c *gin.Context, err error) {
 
 	case errors.Is(err, ErrUploadRateLimited):
 		status = http.StatusTooManyRequests
+
+	case errors.Is(err, ErrUnavailable):
+		status = http.StatusServiceUnavailable
 	}
 
 	c.JSON(status, ErrorResponse{Error: msg})

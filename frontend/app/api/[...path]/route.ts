@@ -11,6 +11,8 @@ async function proxyRequest(req: NextRequest, params: { path: string[] }) {
     const options: RequestInit = {
         method: req.method,
         headers: headers,
+        // Event streams would stay open in the backend after the browser left.
+        signal: req.signal,
     };
 
     if (req.method !== "GET" && req.method !== "HEAD") {

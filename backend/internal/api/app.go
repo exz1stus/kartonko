@@ -6,6 +6,8 @@ import (
 	"os"
 	"server/internal/api/transaction"
 	"server/internal/board"
+	"server/internal/discover"
+	"server/internal/discover/telegram"
 	embeddings "server/internal/embedding"
 	"server/internal/image"
 	"server/internal/log"
@@ -40,6 +42,7 @@ type App struct {
 	ObjectService     image.ObjectService
 	EmbeddingsService embeddings.EmbeddingsService
 	BoardService      board.BoardService
+	DiscoverService   *discover.Service
 	Storage           storage.Storage
 	Processing        processing.StatusReader
 }
@@ -48,7 +51,12 @@ func NewApp(
 	db *gorm.DB,
 	storage storage.Storage,
 	embClient embeddings.EmbeddingsClient,
+	providers ...discover.Provider, // Telegram channels if empty.
 ) *App {
+	if len(providers) == 0 {
+		providers = []discover.Provider{telegram.NewChannels()}
+	}
+
 	imageRepo := image.NewImageRepository(db)
 	userRepo := user.NewUserRepository(db)
 	tagRepo := tag.NewTagRepository(db)
@@ -95,6 +103,7 @@ func NewApp(
 		ObjectService:     objectService,
 		EmbeddingsService: embeddingsService,
 		BoardService:      boardService,
+		DiscoverService:   discover.NewService(db, imageService, providers...),
 		Storage:           storage,
 		Processing:        processing.GormStatusReader{DB: db},
 	}

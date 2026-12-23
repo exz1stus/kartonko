@@ -7,7 +7,8 @@ import { ImageDuplicate } from "@/lib/api/generated/model";
 import { imagePath } from "@/lib/image/imagePath";
 
 interface Props {
-    file: File;
+    /** A file, or the address of one. */
+    image: File | string;
     /** Best match first. */
     duplicates: ImageDuplicate[];
 }
@@ -16,9 +17,9 @@ const frame = "flex justify-center items-center bg-black/20 border border-surfac
 const picture = "max-w-full max-h-full object-contain";
 
 /** Shows a new image next to the uploaded ones it looks like. */
-export default function DuplicateComparison({ file, duplicates }: Props) {
+export default function DuplicateComparison({ image, duplicates }: Props) {
     const { t } = useTranslations();
-    const url = useObjectUrl(file);
+    const url = useObjectUrl(typeof image === "string" ? undefined : image);
     const [best, ...others] = duplicates;
 
     return (
@@ -26,7 +27,10 @@ export default function DuplicateComparison({ file, duplicates }: Props) {
             <div className="gap-3 grid grid-cols-2 text-sm">
                 <figure className="space-y-1 min-w-0">
                     <div className={frame}>
-                        {url && <FilePreview file={file} url={url} alt={file.name} className={picture} />}
+                        {typeof image === "string"
+                            // eslint-disable-next-line @next/next/no-img-element
+                            ? <img src={image} alt="" className={picture} />
+                            : url && <FilePreview file={image} url={url} alt={image.name} className={picture} />}
                     </div>
                     <figcaption className="truncate">{t("upload.yourImage")}</figcaption>
                 </figure>
