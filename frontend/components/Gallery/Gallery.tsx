@@ -10,6 +10,7 @@ import useInfiniteScroll from "@/hooks/useInfiniteScroll";
 import { ImageIcon } from "lucide-react";
 import { getImagesByQuery } from "@/lib/api/generated/client";
 import GallerySelectionControls from "@/components/Gallery/GallerySelectionControls";
+import { cn } from "@/lib/utils";
 import { imagesDeletedEvent } from "@/lib/image/deletedImages";
 
 interface Props {
@@ -17,6 +18,8 @@ interface Props {
     initReachedEnd: boolean;
     initialQuery: SearchQuery;
     initialSimilar?: SimilarImage | "failed";
+    /** Scroll with the page around it instead of on its own. */
+    embedded?: boolean;
 }
 
 const Gallery: React.FC<Props> = ({
@@ -24,6 +27,7 @@ const Gallery: React.FC<Props> = ({
     initReachedEnd,
     initialQuery,
     initialSimilar,
+    embedded = false,
 }) => {
     const [searchQuery, setSearchQuery] = useState<SearchQuery>(initialQuery);
 
@@ -68,9 +72,16 @@ const Gallery: React.FC<Props> = ({
         </div>
     );
 
+    const grid = (
+        <>
+            <InfiniteImageGrid images={items} loading={loading} reachedEnd={reachedEnd} error={error} retry={retry} sentinelRef={sentinelRef} dropIntent={{ tags: searchQuery.tags }} />
+            {reachedEnd && footer}
+        </>
+    );
+
     return (
-        <div className="flex flex-col h-full">
-            <div className="flex shrink-0 items-center border-b border-surface-20">
+        <div className={cn("flex flex-col", !embedded && "h-full")}>
+            <div className={cn("flex shrink-0 items-center border-b border-surface-20", embedded && "top-0 z-20 sticky bg-background rounded-t-xl")}>
                 <ImageSearch
                     initialQuery={initialQuery}
                     initialSimilar={initialSimilar}
@@ -79,14 +90,11 @@ const Gallery: React.FC<Props> = ({
                 />
                 <GallerySelectionControls scope="home" images={items} />
             </div>
-            <div className="min-h-0 flex-1 overflow-hidden">
-                    <div className="flex flex-col h-full">
-                        <Scrollbar className="min-h-0 overflow-x-hidden overscroll-contain">
-                            <InfiniteImageGrid images={items} loading={loading} reachedEnd={reachedEnd} error={error} retry={retry} sentinelRef={sentinelRef} dropIntent={{ tags: searchQuery.tags }} />
-                            {reachedEnd && footer}
-                        </Scrollbar>
-                    </div>
-            </div>
+            {embedded ? grid : (
+                <Scrollbar className="flex-1 min-h-0 overflow-x-hidden overscroll-contain">
+                    {grid}
+                </Scrollbar>
+            )}
         </div>
     );
 };
