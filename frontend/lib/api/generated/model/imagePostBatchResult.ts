@@ -5,10 +5,13 @@
  * kartonko web server
  * OpenAPI spec version: 1.0
  */
+import type { ImageDuplicate } from './imageDuplicate';
 import type { ImageMetadata } from './imageMetadata';
 
 export interface ImagePostBatchResult {
   client_id: string;
+  /** Set if the image was rejected because it looks like these. */
+  duplicates?: ImageDuplicate[];
   error?: string;
   image?: ImageMetadata;
 }

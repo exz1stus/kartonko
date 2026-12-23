@@ -3,6 +3,7 @@ package embeddings
 import (
 	"context"
 	"io"
+	"server/internal/errors"
 	"sync"
 )
 
@@ -15,6 +16,9 @@ type MockEmbeddingsClient struct {
 
 	// Search results to return
 	searchResults []SearchResult
+
+	// Score of every candidate in Compare
+	compareScore float64
 
 	// Error to return on next call
 	err error
@@ -97,6 +101,20 @@ func (m *MockEmbeddingsClient) EmbedText(ctx context.Context, text string) (*Emb
 	return &EmbedResponse{Embedding: emb, Dimension: 512}, nil
 }
 
+func (m *MockEmbeddingsClient) GetVector(ctx context.Context, imageID int) (*EmbedResponse, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	if m.err != nil {
+		return nil, m.err
+	}
+	emb, ok := m.embeddings[imageID]
+	if !ok {
+		return nil, errors.ErrNotFound
+	}
+	return &EmbedResponse{Embedding: emb, Dimension: len(emb)}, nil
+}
+
 func (m *MockEmbeddingsClient) Upsert(ctx context.Context, imageID int, embedding []float32) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -121,6 +139,26 @@ func (m *MockEmbeddingsClient) Delete(ctx context.Context, imageID int) error {
 	delete(m.embeddings, imageID)
 	m.deleteCalls = append(m.deleteCalls, imageID)
 	return nil
+}
+
+func (m *MockEmbeddingsClient) SetCompareScore(score float64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.compareScore = score
+}
+
+func (m *MockEmbeddingsClient) Compare(ctx context.Context, image []byte, candidates []CompareCandidate) ([]float64, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	if m.err != nil {
+		return nil, m.err
+	}
+	scores := make([]float64, len(candidates))
+	for i := range scores {
+		scores[i] = m.compareScore
+	}
+	return scores, nil
 }
 
 func (m *MockEmbeddingsClient) SearchImage(ctx context.Context, file io.Reader, limit int) ([]SearchResult, error) {

@@ -2,11 +2,14 @@
 import { ImageMetadata } from "@/lib/api/generated/model";
 import Gallery from "./Gallery";
 import { SearchQuery } from "./ImageSearch";
-import { getImagesByQuery } from "@/lib/api/generated/server";
+import { getImagesByQuery, getSimilarImage } from "@/lib/api/generated/server";
+import { SimilarImage, uploadedImagePreview } from "@/lib/image/similar";
 
 interface Props {
     initialFetchSize?: number;
     initialQuery?: SearchQuery;
+    /** ID of an image to start a search by image with. */
+    similarTo?: number;
 }
 
 const INITIAL_QUERY: SearchQuery = {};
@@ -14,6 +17,7 @@ const INITIAL_QUERY: SearchQuery = {};
 const GalleryServer = async ({
     initialFetchSize = 50,
     initialQuery = INITIAL_QUERY,
+    similarTo,
 }: Props) => {
     const fetchImages = async (
         intialFetchSize: number,
@@ -33,6 +37,18 @@ const GalleryServer = async ({
         return response;
     };
 
+    let similar: SimilarImage | "failed" | undefined;
+    if (similarTo) {
+        try {
+            const { similar: vector } = await getSimilarImage(similarTo);
+            similar = { vector, preview: uploadedImagePreview(similarTo) };
+            initialQuery = { ...initialQuery, similar: vector };
+        } catch (error) {
+            console.error("Error preparing similar images:", error);
+            similar = "failed";
+        }
+    }
+
     let images: ImageMetadata[] = [];
     let initReachedEnd = false;
     if (initialFetchSize > 0) {
@@ -50,6 +66,7 @@ const GalleryServer = async ({
             initialImages={images}
             initReachedEnd={initReachedEnd}
             initialQuery={initialQuery}
+            initialSimilar={similar}
         />
     );
 };

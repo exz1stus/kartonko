@@ -76,7 +76,7 @@ func NewApp(
 		processing.GormQueue{},
 	)
 
-	boardService := board.NewBoardService(boardRepo, userRepo, logService, runner, embeddingsService)
+	boardService := board.NewBoardService(boardRepo, userRepo, logService, runner, image.NewRanker(imageRepo, embeddingsService))
 
 	userService := user.NewUserService(userRepo)
 

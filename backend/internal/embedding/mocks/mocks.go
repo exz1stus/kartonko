@@ -18,10 +18,19 @@ func NewMockEmbeddingsClient(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockEmbeddingsClient {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockEmbeddingsClient{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -37,6 +46,80 @@ type MockEmbeddingsClient_Expecter struct {
 
 func (_m *MockEmbeddingsClient) EXPECT() *MockEmbeddingsClient_Expecter {
 	return &MockEmbeddingsClient_Expecter{mock: &_m.Mock}
+}
+
+// Compare provides a mock function for the type MockEmbeddingsClient
+func (_mock *MockEmbeddingsClient) Compare(ctx context.Context, image []byte, candidates []embeddings.CompareCandidate) ([]float64, error) {
+	ret := _mock.Called(ctx, image, candidates)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Compare")
+	}
+
+	var r0 []float64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []byte, []embeddings.CompareCandidate) ([]float64, error)); ok {
+		return returnFunc(ctx, image, candidates)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []byte, []embeddings.CompareCandidate) []float64); ok {
+		r0 = returnFunc(ctx, image, candidates)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]float64)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []byte, []embeddings.CompareCandidate) error); ok {
+		r1 = returnFunc(ctx, image, candidates)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockEmbeddingsClient_Compare_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Compare'
+type MockEmbeddingsClient_Compare_Call struct {
+	*mock.Call
+}
+
+// Compare is a helper method to define mock.On call
+//   - ctx context.Context
+//   - image []byte
+//   - candidates []embeddings.CompareCandidate
+func (_e *MockEmbeddingsClient_Expecter) Compare(ctx any, image any, candidates any) *MockEmbeddingsClient_Compare_Call {
+	return &MockEmbeddingsClient_Compare_Call{Call: _e.mock.On("Compare", ctx, image, candidates)}
+}
+
+func (_c *MockEmbeddingsClient_Compare_Call) Run(run func(ctx context.Context, image []byte, candidates []embeddings.CompareCandidate)) *MockEmbeddingsClient_Compare_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []byte
+		if args[1] != nil {
+			arg1 = args[1].([]byte)
+		}
+		var arg2 []embeddings.CompareCandidate
+		if args[2] != nil {
+			arg2 = args[2].([]embeddings.CompareCandidate)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockEmbeddingsClient_Compare_Call) Return(float64s []float64, err error) *MockEmbeddingsClient_Compare_Call {
+	_c.Call.Return(float64s, err)
+	return _c
+}
+
+func (_c *MockEmbeddingsClient_Compare_Call) RunAndReturn(run func(ctx context.Context, image []byte, candidates []embeddings.CompareCandidate) ([]float64, error)) *MockEmbeddingsClient_Compare_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // Delete provides a mock function for the type MockEmbeddingsClient
@@ -64,7 +147,7 @@ type MockEmbeddingsClient_Delete_Call struct {
 // Delete is a helper method to define mock.On call
 //   - ctx context.Context
 //   - imageID int
-func (_e *MockEmbeddingsClient_Expecter) Delete(ctx interface{}, imageID interface{}) *MockEmbeddingsClient_Delete_Call {
+func (_e *MockEmbeddingsClient_Expecter) Delete(ctx any, imageID any) *MockEmbeddingsClient_Delete_Call {
 	return &MockEmbeddingsClient_Delete_Call{Call: _e.mock.On("Delete", ctx, imageID)}
 }
 
@@ -132,7 +215,7 @@ type MockEmbeddingsClient_Embed_Call struct {
 // Embed is a helper method to define mock.On call
 //   - ctx context.Context
 //   - file io.Reader
-func (_e *MockEmbeddingsClient_Expecter) Embed(ctx interface{}, file interface{}) *MockEmbeddingsClient_Embed_Call {
+func (_e *MockEmbeddingsClient_Expecter) Embed(ctx any, file any) *MockEmbeddingsClient_Embed_Call {
 	return &MockEmbeddingsClient_Embed_Call{Call: _e.mock.On("Embed", ctx, file)}
 }
 
@@ -200,7 +283,7 @@ type MockEmbeddingsClient_EmbedBatch_Call struct {
 // EmbedBatch is a helper method to define mock.On call
 //   - ctx context.Context
 //   - files []io.Reader
-func (_e *MockEmbeddingsClient_Expecter) EmbedBatch(ctx interface{}, files interface{}) *MockEmbeddingsClient_EmbedBatch_Call {
+func (_e *MockEmbeddingsClient_Expecter) EmbedBatch(ctx any, files any) *MockEmbeddingsClient_EmbedBatch_Call {
 	return &MockEmbeddingsClient_EmbedBatch_Call{Call: _e.mock.On("EmbedBatch", ctx, files)}
 }
 
@@ -268,7 +351,7 @@ type MockEmbeddingsClient_EmbedText_Call struct {
 // EmbedText is a helper method to define mock.On call
 //   - ctx context.Context
 //   - text string
-func (_e *MockEmbeddingsClient_Expecter) EmbedText(ctx interface{}, text interface{}) *MockEmbeddingsClient_EmbedText_Call {
+func (_e *MockEmbeddingsClient_Expecter) EmbedText(ctx any, text any) *MockEmbeddingsClient_EmbedText_Call {
 	return &MockEmbeddingsClient_EmbedText_Call{Call: _e.mock.On("EmbedText", ctx, text)}
 }
 
@@ -296,6 +379,74 @@ func (_c *MockEmbeddingsClient_EmbedText_Call) Return(embedResponse *embeddings.
 }
 
 func (_c *MockEmbeddingsClient_EmbedText_Call) RunAndReturn(run func(ctx context.Context, text string) (*embeddings.EmbedResponse, error)) *MockEmbeddingsClient_EmbedText_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetVector provides a mock function for the type MockEmbeddingsClient
+func (_mock *MockEmbeddingsClient) GetVector(ctx context.Context, imageID int) (*embeddings.EmbedResponse, error) {
+	ret := _mock.Called(ctx, imageID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetVector")
+	}
+
+	var r0 *embeddings.EmbedResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) (*embeddings.EmbedResponse, error)); ok {
+		return returnFunc(ctx, imageID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) *embeddings.EmbedResponse); ok {
+		r0 = returnFunc(ctx, imageID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*embeddings.EmbedResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int) error); ok {
+		r1 = returnFunc(ctx, imageID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockEmbeddingsClient_GetVector_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetVector'
+type MockEmbeddingsClient_GetVector_Call struct {
+	*mock.Call
+}
+
+// GetVector is a helper method to define mock.On call
+//   - ctx context.Context
+//   - imageID int
+func (_e *MockEmbeddingsClient_Expecter) GetVector(ctx any, imageID any) *MockEmbeddingsClient_GetVector_Call {
+	return &MockEmbeddingsClient_GetVector_Call{Call: _e.mock.On("GetVector", ctx, imageID)}
+}
+
+func (_c *MockEmbeddingsClient_GetVector_Call) Run(run func(ctx context.Context, imageID int)) *MockEmbeddingsClient_GetVector_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int
+		if args[1] != nil {
+			arg1 = args[1].(int)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockEmbeddingsClient_GetVector_Call) Return(embedResponse *embeddings.EmbedResponse, err error) *MockEmbeddingsClient_GetVector_Call {
+	_c.Call.Return(embedResponse, err)
+	return _c
+}
+
+func (_c *MockEmbeddingsClient_GetVector_Call) RunAndReturn(run func(ctx context.Context, imageID int) (*embeddings.EmbedResponse, error)) *MockEmbeddingsClient_GetVector_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -337,7 +488,7 @@ type MockEmbeddingsClient_SearchImage_Call struct {
 //   - ctx context.Context
 //   - file io.Reader
 //   - limit int
-func (_e *MockEmbeddingsClient_Expecter) SearchImage(ctx interface{}, file interface{}, limit interface{}) *MockEmbeddingsClient_SearchImage_Call {
+func (_e *MockEmbeddingsClient_Expecter) SearchImage(ctx any, file any, limit any) *MockEmbeddingsClient_SearchImage_Call {
 	return &MockEmbeddingsClient_SearchImage_Call{Call: _e.mock.On("SearchImage", ctx, file, limit)}
 }
 
@@ -411,7 +562,7 @@ type MockEmbeddingsClient_SearchVector_Call struct {
 //   - ctx context.Context
 //   - embedding []float32
 //   - limit int
-func (_e *MockEmbeddingsClient_Expecter) SearchVector(ctx interface{}, embedding interface{}, limit interface{}) *MockEmbeddingsClient_SearchVector_Call {
+func (_e *MockEmbeddingsClient_Expecter) SearchVector(ctx any, embedding any, limit any) *MockEmbeddingsClient_SearchVector_Call {
 	return &MockEmbeddingsClient_SearchVector_Call{Call: _e.mock.On("SearchVector", ctx, embedding, limit)}
 }
 
@@ -474,7 +625,7 @@ type MockEmbeddingsClient_Upsert_Call struct {
 //   - ctx context.Context
 //   - imageID int
 //   - embedding []float32
-func (_e *MockEmbeddingsClient_Expecter) Upsert(ctx interface{}, imageID interface{}, embedding interface{}) *MockEmbeddingsClient_Upsert_Call {
+func (_e *MockEmbeddingsClient_Expecter) Upsert(ctx any, imageID any, embedding any) *MockEmbeddingsClient_Upsert_Call {
 	return &MockEmbeddingsClient_Upsert_Call{Call: _e.mock.On("Upsert", ctx, imageID, embedding)}
 }
 
@@ -517,10 +668,19 @@ func NewMockObjectService(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockObjectService {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockObjectService{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -574,7 +734,7 @@ type MockObjectService_GetRawImageData_Call struct {
 // GetRawImageData is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id uint
-func (_e *MockObjectService_Expecter) GetRawImageData(ctx interface{}, id interface{}) *MockObjectService_GetRawImageData_Call {
+func (_e *MockObjectService_Expecter) GetRawImageData(ctx any, id any) *MockObjectService_GetRawImageData_Call {
 	return &MockObjectService_GetRawImageData_Call{Call: _e.mock.On("GetRawImageData", ctx, id)}
 }
 
@@ -612,10 +772,19 @@ func NewMockEmbeddingsService(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockEmbeddingsService {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockEmbeddingsService{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -631,6 +800,80 @@ type MockEmbeddingsService_Expecter struct {
 
 func (_m *MockEmbeddingsService) EXPECT() *MockEmbeddingsService_Expecter {
 	return &MockEmbeddingsService_Expecter{mock: &_m.Mock}
+}
+
+// CompareImages provides a mock function for the type MockEmbeddingsService
+func (_mock *MockEmbeddingsService) CompareImages(ctx context.Context, image []byte, candidates []embeddings.CompareCandidate) ([]float64, error) {
+	ret := _mock.Called(ctx, image, candidates)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CompareImages")
+	}
+
+	var r0 []float64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []byte, []embeddings.CompareCandidate) ([]float64, error)); ok {
+		return returnFunc(ctx, image, candidates)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []byte, []embeddings.CompareCandidate) []float64); ok {
+		r0 = returnFunc(ctx, image, candidates)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]float64)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []byte, []embeddings.CompareCandidate) error); ok {
+		r1 = returnFunc(ctx, image, candidates)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockEmbeddingsService_CompareImages_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CompareImages'
+type MockEmbeddingsService_CompareImages_Call struct {
+	*mock.Call
+}
+
+// CompareImages is a helper method to define mock.On call
+//   - ctx context.Context
+//   - image []byte
+//   - candidates []embeddings.CompareCandidate
+func (_e *MockEmbeddingsService_Expecter) CompareImages(ctx any, image any, candidates any) *MockEmbeddingsService_CompareImages_Call {
+	return &MockEmbeddingsService_CompareImages_Call{Call: _e.mock.On("CompareImages", ctx, image, candidates)}
+}
+
+func (_c *MockEmbeddingsService_CompareImages_Call) Run(run func(ctx context.Context, image []byte, candidates []embeddings.CompareCandidate)) *MockEmbeddingsService_CompareImages_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []byte
+		if args[1] != nil {
+			arg1 = args[1].([]byte)
+		}
+		var arg2 []embeddings.CompareCandidate
+		if args[2] != nil {
+			arg2 = args[2].([]embeddings.CompareCandidate)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockEmbeddingsService_CompareImages_Call) Return(float64s []float64, err error) *MockEmbeddingsService_CompareImages_Call {
+	_c.Call.Return(float64s, err)
+	return _c
+}
+
+func (_c *MockEmbeddingsService_CompareImages_Call) RunAndReturn(run func(ctx context.Context, image []byte, candidates []embeddings.CompareCandidate) ([]float64, error)) *MockEmbeddingsService_CompareImages_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // Delete provides a mock function for the type MockEmbeddingsService
@@ -658,7 +901,7 @@ type MockEmbeddingsService_Delete_Call struct {
 // Delete is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id uint
-func (_e *MockEmbeddingsService_Expecter) Delete(ctx interface{}, id interface{}) *MockEmbeddingsService_Delete_Call {
+func (_e *MockEmbeddingsService_Expecter) Delete(ctx any, id any) *MockEmbeddingsService_Delete_Call {
 	return &MockEmbeddingsService_Delete_Call{Call: _e.mock.On("Delete", ctx, id)}
 }
 
@@ -686,6 +929,148 @@ func (_c *MockEmbeddingsService_Delete_Call) Return(err error) *MockEmbeddingsSe
 }
 
 func (_c *MockEmbeddingsService_Delete_Call) RunAndReturn(run func(ctx context.Context, id uint) error) *MockEmbeddingsService_Delete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// EmbedImage provides a mock function for the type MockEmbeddingsService
+func (_mock *MockEmbeddingsService) EmbedImage(ctx context.Context, data []byte) ([]float32, error) {
+	ret := _mock.Called(ctx, data)
+
+	if len(ret) == 0 {
+		panic("no return value specified for EmbedImage")
+	}
+
+	var r0 []float32
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []byte) ([]float32, error)); ok {
+		return returnFunc(ctx, data)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []byte) []float32); ok {
+		r0 = returnFunc(ctx, data)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]float32)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []byte) error); ok {
+		r1 = returnFunc(ctx, data)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockEmbeddingsService_EmbedImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'EmbedImage'
+type MockEmbeddingsService_EmbedImage_Call struct {
+	*mock.Call
+}
+
+// EmbedImage is a helper method to define mock.On call
+//   - ctx context.Context
+//   - data []byte
+func (_e *MockEmbeddingsService_Expecter) EmbedImage(ctx any, data any) *MockEmbeddingsService_EmbedImage_Call {
+	return &MockEmbeddingsService_EmbedImage_Call{Call: _e.mock.On("EmbedImage", ctx, data)}
+}
+
+func (_c *MockEmbeddingsService_EmbedImage_Call) Run(run func(ctx context.Context, data []byte)) *MockEmbeddingsService_EmbedImage_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []byte
+		if args[1] != nil {
+			arg1 = args[1].([]byte)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockEmbeddingsService_EmbedImage_Call) Return(float32s []float32, err error) *MockEmbeddingsService_EmbedImage_Call {
+	_c.Call.Return(float32s, err)
+	return _c
+}
+
+func (_c *MockEmbeddingsService_EmbedImage_Call) RunAndReturn(run func(ctx context.Context, data []byte) ([]float32, error)) *MockEmbeddingsService_EmbedImage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// NearestImages provides a mock function for the type MockEmbeddingsService
+func (_mock *MockEmbeddingsService) NearestImages(ctx context.Context, data []byte, limit int) ([]uint, error) {
+	ret := _mock.Called(ctx, data, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for NearestImages")
+	}
+
+	var r0 []uint
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []byte, int) ([]uint, error)); ok {
+		return returnFunc(ctx, data, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []byte, int) []uint); ok {
+		r0 = returnFunc(ctx, data, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uint)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []byte, int) error); ok {
+		r1 = returnFunc(ctx, data, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockEmbeddingsService_NearestImages_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'NearestImages'
+type MockEmbeddingsService_NearestImages_Call struct {
+	*mock.Call
+}
+
+// NearestImages is a helper method to define mock.On call
+//   - ctx context.Context
+//   - data []byte
+//   - limit int
+func (_e *MockEmbeddingsService_Expecter) NearestImages(ctx any, data any, limit any) *MockEmbeddingsService_NearestImages_Call {
+	return &MockEmbeddingsService_NearestImages_Call{Call: _e.mock.On("NearestImages", ctx, data, limit)}
+}
+
+func (_c *MockEmbeddingsService_NearestImages_Call) Run(run func(ctx context.Context, data []byte, limit int)) *MockEmbeddingsService_NearestImages_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []byte
+		if args[1] != nil {
+			arg1 = args[1].([]byte)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockEmbeddingsService_NearestImages_Call) Return(uints []uint, err error) *MockEmbeddingsService_NearestImages_Call {
+	_c.Call.Return(uints, err)
+	return _c
+}
+
+func (_c *MockEmbeddingsService_NearestImages_Call) RunAndReturn(run func(ctx context.Context, data []byte, limit int) ([]uint, error)) *MockEmbeddingsService_NearestImages_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -727,7 +1112,7 @@ type MockEmbeddingsService_Search_Call struct {
 //   - ctx context.Context
 //   - query string
 //   - limit uint
-func (_e *MockEmbeddingsService_Expecter) Search(ctx interface{}, query interface{}, limit interface{}) *MockEmbeddingsService_Search_Call {
+func (_e *MockEmbeddingsService_Expecter) Search(ctx any, query any, limit any) *MockEmbeddingsService_Search_Call {
 	return &MockEmbeddingsService_Search_Call{Call: _e.mock.On("Search", ctx, query, limit)}
 }
 
@@ -801,7 +1186,7 @@ type MockEmbeddingsService_SearchByBytes_Call struct {
 //   - ctx context.Context
 //   - data []byte
 //   - limit uint
-func (_e *MockEmbeddingsService_Expecter) SearchByBytes(ctx interface{}, data interface{}, limit interface{}) *MockEmbeddingsService_SearchByBytes_Call {
+func (_e *MockEmbeddingsService_Expecter) SearchByBytes(ctx any, data any, limit any) *MockEmbeddingsService_SearchByBytes_Call {
 	return &MockEmbeddingsService_SearchByBytes_Call{Call: _e.mock.On("SearchByBytes", ctx, data, limit)}
 }
 
@@ -875,7 +1260,7 @@ type MockEmbeddingsService_SearchByImage_Call struct {
 //   - ctx context.Context
 //   - id uint
 //   - limit uint
-func (_e *MockEmbeddingsService_Expecter) SearchByImage(ctx interface{}, id interface{}, limit interface{}) *MockEmbeddingsService_SearchByImage_Call {
+func (_e *MockEmbeddingsService_Expecter) SearchByImage(ctx any, id any, limit any) *MockEmbeddingsService_SearchByImage_Call {
 	return &MockEmbeddingsService_SearchByImage_Call{Call: _e.mock.On("SearchByImage", ctx, id, limit)}
 }
 
@@ -948,7 +1333,7 @@ type MockEmbeddingsService_SearchIDs_Call struct {
 // SearchIDs is a helper method to define mock.On call
 //   - ctx context.Context
 //   - text string
-func (_e *MockEmbeddingsService_Expecter) SearchIDs(ctx interface{}, text interface{}) *MockEmbeddingsService_SearchIDs_Call {
+func (_e *MockEmbeddingsService_Expecter) SearchIDs(ctx any, text any) *MockEmbeddingsService_SearchIDs_Call {
 	return &MockEmbeddingsService_SearchIDs_Call{Call: _e.mock.On("SearchIDs", ctx, text)}
 }
 
@@ -980,6 +1365,210 @@ func (_c *MockEmbeddingsService_SearchIDs_Call) RunAndReturn(run func(ctx contex
 	return _c
 }
 
+// SearchScores provides a mock function for the type MockEmbeddingsService
+func (_mock *MockEmbeddingsService) SearchScores(ctx context.Context, text string) (map[uint]float64, error) {
+	ret := _mock.Called(ctx, text)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SearchScores")
+	}
+
+	var r0 map[uint]float64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (map[uint]float64, error)); ok {
+		return returnFunc(ctx, text)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) map[uint]float64); ok {
+		r0 = returnFunc(ctx, text)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uint]float64)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, text)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockEmbeddingsService_SearchScores_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SearchScores'
+type MockEmbeddingsService_SearchScores_Call struct {
+	*mock.Call
+}
+
+// SearchScores is a helper method to define mock.On call
+//   - ctx context.Context
+//   - text string
+func (_e *MockEmbeddingsService_Expecter) SearchScores(ctx any, text any) *MockEmbeddingsService_SearchScores_Call {
+	return &MockEmbeddingsService_SearchScores_Call{Call: _e.mock.On("SearchScores", ctx, text)}
+}
+
+func (_c *MockEmbeddingsService_SearchScores_Call) Run(run func(ctx context.Context, text string)) *MockEmbeddingsService_SearchScores_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockEmbeddingsService_SearchScores_Call) Return(uintToFloat64 map[uint]float64, err error) *MockEmbeddingsService_SearchScores_Call {
+	_c.Call.Return(uintToFloat64, err)
+	return _c
+}
+
+func (_c *MockEmbeddingsService_SearchScores_Call) RunAndReturn(run func(ctx context.Context, text string) (map[uint]float64, error)) *MockEmbeddingsService_SearchScores_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SearchScoresByVector provides a mock function for the type MockEmbeddingsService
+func (_mock *MockEmbeddingsService) SearchScoresByVector(ctx context.Context, vector []float32) (map[uint]float64, error) {
+	ret := _mock.Called(ctx, vector)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SearchScoresByVector")
+	}
+
+	var r0 map[uint]float64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []float32) (map[uint]float64, error)); ok {
+		return returnFunc(ctx, vector)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []float32) map[uint]float64); ok {
+		r0 = returnFunc(ctx, vector)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uint]float64)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []float32) error); ok {
+		r1 = returnFunc(ctx, vector)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockEmbeddingsService_SearchScoresByVector_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SearchScoresByVector'
+type MockEmbeddingsService_SearchScoresByVector_Call struct {
+	*mock.Call
+}
+
+// SearchScoresByVector is a helper method to define mock.On call
+//   - ctx context.Context
+//   - vector []float32
+func (_e *MockEmbeddingsService_Expecter) SearchScoresByVector(ctx any, vector any) *MockEmbeddingsService_SearchScoresByVector_Call {
+	return &MockEmbeddingsService_SearchScoresByVector_Call{Call: _e.mock.On("SearchScoresByVector", ctx, vector)}
+}
+
+func (_c *MockEmbeddingsService_SearchScoresByVector_Call) Run(run func(ctx context.Context, vector []float32)) *MockEmbeddingsService_SearchScoresByVector_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []float32
+		if args[1] != nil {
+			arg1 = args[1].([]float32)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockEmbeddingsService_SearchScoresByVector_Call) Return(uintToFloat64 map[uint]float64, err error) *MockEmbeddingsService_SearchScoresByVector_Call {
+	_c.Call.Return(uintToFloat64, err)
+	return _c
+}
+
+func (_c *MockEmbeddingsService_SearchScoresByVector_Call) RunAndReturn(run func(ctx context.Context, vector []float32) (map[uint]float64, error)) *MockEmbeddingsService_SearchScoresByVector_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// StoredVector provides a mock function for the type MockEmbeddingsService
+func (_mock *MockEmbeddingsService) StoredVector(ctx context.Context, id uint) ([]float32, error) {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for StoredVector")
+	}
+
+	var r0 []float32
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uint) ([]float32, error)); ok {
+		return returnFunc(ctx, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uint) []float32); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]float32)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uint) error); ok {
+		r1 = returnFunc(ctx, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockEmbeddingsService_StoredVector_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'StoredVector'
+type MockEmbeddingsService_StoredVector_Call struct {
+	*mock.Call
+}
+
+// StoredVector is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uint
+func (_e *MockEmbeddingsService_Expecter) StoredVector(ctx any, id any) *MockEmbeddingsService_StoredVector_Call {
+	return &MockEmbeddingsService_StoredVector_Call{Call: _e.mock.On("StoredVector", ctx, id)}
+}
+
+func (_c *MockEmbeddingsService_StoredVector_Call) Run(run func(ctx context.Context, id uint)) *MockEmbeddingsService_StoredVector_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uint
+		if args[1] != nil {
+			arg1 = args[1].(uint)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockEmbeddingsService_StoredVector_Call) Return(float32s []float32, err error) *MockEmbeddingsService_StoredVector_Call {
+	_c.Call.Return(float32s, err)
+	return _c
+}
+
+func (_c *MockEmbeddingsService_StoredVector_Call) RunAndReturn(run func(ctx context.Context, id uint) ([]float32, error)) *MockEmbeddingsService_StoredVector_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Upsert provides a mock function for the type MockEmbeddingsService
 func (_mock *MockEmbeddingsService) Upsert(ctx context.Context, id uint, data []byte) error {
 	ret := _mock.Called(ctx, id, data)
@@ -1006,7 +1595,7 @@ type MockEmbeddingsService_Upsert_Call struct {
 //   - ctx context.Context
 //   - id uint
 //   - data []byte
-func (_e *MockEmbeddingsService_Expecter) Upsert(ctx interface{}, id interface{}, data interface{}) *MockEmbeddingsService_Upsert_Call {
+func (_e *MockEmbeddingsService_Expecter) Upsert(ctx any, id any, data any) *MockEmbeddingsService_Upsert_Call {
 	return &MockEmbeddingsService_Upsert_Call{Call: _e.mock.On("Upsert", ctx, id, data)}
 }
 
@@ -1071,7 +1660,7 @@ type MockEmbeddingsService_UpsertBatch_Call struct {
 //   - ctx context.Context
 //   - id uint
 //   - data [][]byte
-func (_e *MockEmbeddingsService_Expecter) UpsertBatch(ctx interface{}, id interface{}, data interface{}) *MockEmbeddingsService_UpsertBatch_Call {
+func (_e *MockEmbeddingsService_Expecter) UpsertBatch(ctx any, id any, data any) *MockEmbeddingsService_UpsertBatch_Call {
 	return &MockEmbeddingsService_UpsertBatch_Call{Call: _e.mock.On("UpsertBatch", ctx, id, data)}
 }
 

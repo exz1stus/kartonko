@@ -585,8 +585,32 @@
                         }
                     },
                     {
-                        "description": "Natural-language semantic query, results are ordered by similarity",
+                        "description": "Matches names, tags and image content, allowing typos and transliteration. Best match first",
                         "name": "text",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Description of the image content only. Best match first",
+                        "name": "semantic",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Vector of an image from POST /image/similar. Most similar first",
+                        "name": "similar",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Expression of prefix:, tag:, user:, board:, format:, resolution: and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_",
+                        "name": "filter",
                         "in": "query",
                         "schema": {
                             "type": "string"
@@ -927,8 +951,32 @@
                         }
                     },
                     {
-                        "description": "Natural-language semantic query, results are ordered by similarity",
+                        "description": "Matches names, tags and image content, allowing typos and transliteration. Best match first",
                         "name": "text",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Description of the image content only. Best match first",
+                        "name": "semantic",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Vector of an image from POST /image/similar. Most similar first",
+                        "name": "similar",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Expression of prefix:, tag:, user:, board:, format:, resolution: and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_",
+                        "name": "filter",
                         "in": "query",
                         "schema": {
                             "type": "string"
@@ -1031,7 +1079,7 @@
                                         "format": "binary"
                                     },
                                     "name": {
-                                        "description": "Image name",
+                                        "description": "Image name, unique if given",
                                         "type": "string"
                                     },
                                     "tags": {
@@ -1040,11 +1088,17 @@
                                         "items": {
                                             "type": "string"
                                         }
+                                    },
+                                    "not_duplicate_of": {
+                                        "description": "IDs of similar images that are known to be different",
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        }
                                     }
                                 },
                                 "required": [
-                                    "file",
-                                    "name"
+                                    "file"
                                 ]
                             }
                         }
@@ -1078,6 +1132,16 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ImageDuplicateError"
                                 }
                             }
                         }
@@ -1269,6 +1333,59 @@
                     },
                     "500": {
                         "description": "Internal Server Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/image/duplicates": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns uploaded images that this one may be a copy of, even if it was recompressed, cropped or edited. Best match first. The image is not stored",
+                "tags": [
+                    "images"
+                ],
+                "summary": "Find existing copies of an image",
+                "operationId": "PostImageDuplicates",
+                "requestBody": {
+                    "$ref": "#/components/requestBodies/PostImageDuplicates"
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/ImageDuplicate"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1601,6 +1718,41 @@
                 }
             }
         },
+        "/image/similar": {
+            "post": {
+                "description": "Returns the vector of an image to search with. The image is not stored",
+                "tags": [
+                    "images"
+                ],
+                "summary": "Prepare a search by image",
+                "operationId": "PostSimilarImage",
+                "requestBody": {
+                    "$ref": "#/components/requestBodies/PostImageDuplicates"
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SimilarImageResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/image/{id}": {
             "get": {
                 "description": "Returns image metadata by its numeric ID",
@@ -1786,6 +1938,115 @@
                 }
             }
         },
+        "/image/{id}/file": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Keeps the ID, name, tags and boards. The old file is deleted. Allowed for the uploader and moderators.",
+                "tags": [
+                    "images"
+                ],
+                "summary": "Replaces the file of an image",
+                "operationId": "PutImageFile",
+                "parameters": [
+                    {
+                        "description": "Image ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "file": {
+                                        "description": "Image file",
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "required": [
+                                    "file"
+                                ]
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ImageMetadata"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/image/{id}/processing": {
             "get": {
                 "description": "Returns the state of the image's background job. Moderators only.",
@@ -1896,6 +2157,60 @@
                         "description": "Not Found",
                         "content": {
                             "application/octet-stream": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/image/{id}/similar": {
+            "get": {
+                "description": "Returns the vector of an uploaded image to search with. Not found while the image is still being processed",
+                "tags": [
+                    "images"
+                ],
+                "summary": "Prepare a search by an uploaded image",
+                "operationId": "GetSimilarImage",
+                "parameters": [
+                    {
+                        "description": "Image ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SimilarImageResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 }
@@ -2458,6 +2773,68 @@
                 }
             }
         },
+        "/user": {
+            "get": {
+                "description": "Returns users whose name starts with prefix, those with the most images first",
+                "tags": [
+                    "users"
+                ],
+                "summary": "List users who uploaded images",
+                "operationId": "ListUploaders",
+                "parameters": [
+                    {
+                        "description": "Username prefix, case-insensitive",
+                        "name": "prefix",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Pagination cursor",
+                        "name": "cursor",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Limit results",
+                        "name": "limit",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "default": 20
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/UploaderResponse"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/user/me": {
             "get": {
                 "security": [
@@ -2731,6 +3108,26 @@
                 },
                 "description": "username and password",
                 "required": true
+            },
+            "PostImageDuplicates": {
+                "content": {
+                    "multipart/form-data": {
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "file": {
+                                    "description": "JPEG, PNG or GIF image",
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "required": [
+                                "file"
+                            ]
+                        }
+                    }
+                },
+                "required": true
             }
         },
         "securitySchemes": {
@@ -2988,6 +3385,45 @@
                     }
                 }
             },
+            "ImageDuplicate": {
+                "type": "object",
+                "required": [
+                    "certain",
+                    "image",
+                    "score"
+                ],
+                "properties": {
+                    "certain": {
+                        "description": "The image cannot be uploaded. Otherwise the user can say it is different.",
+                        "type": "boolean"
+                    },
+                    "image": {
+                        "$ref": "#/components/schemas/ImageMetadata"
+                    },
+                    "score": {
+                        "description": "How much of the image is the same, from 0 to 1.",
+                        "type": "number"
+                    }
+                }
+            },
+            "ImageDuplicateError": {
+                "type": "object",
+                "required": [
+                    "duplicates",
+                    "error"
+                ],
+                "properties": {
+                    "duplicates": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ImageDuplicate"
+                        }
+                    },
+                    "error": {
+                        "type": "string"
+                    }
+                }
+            },
             "ImageError": {
                 "type": "object",
                 "required": [
@@ -3104,6 +3540,13 @@
                     "client_id": {
                         "type": "string"
                     },
+                    "duplicates": {
+                        "description": "Set if the image was rejected because it looks like these.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ImageDuplicate"
+                        }
+                    },
                     "error": {
                         "type": "string"
                     },
@@ -3156,6 +3599,18 @@
                     },
                     "user": {
                         "$ref": "#/components/schemas/user.UserResponce"
+                    }
+                }
+            },
+            "SimilarImageResponse": {
+                "type": "object",
+                "required": [
+                    "similar"
+                ],
+                "properties": {
+                    "similar": {
+                        "description": "Similar is the value for the parameter of the same name.",
+                        "type": "string"
                     }
                 }
             },
@@ -3245,6 +3700,29 @@
                     },
                     "user_id": {
                         "type": "integer"
+                    }
+                }
+            },
+            "UploaderResponse": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "image_count",
+                    "picture_url",
+                    "username"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "image_count": {
+                        "type": "integer"
+                    },
+                    "picture_url": {
+                        "type": "string"
+                    },
+                    "username": {
+                        "type": "string"
                     }
                 }
             },

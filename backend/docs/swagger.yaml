@@ -169,6 +169,34 @@ definitions:
     required:
     - error
     type: object
+  ImageDuplicate:
+    properties:
+      certain:
+        description: The image cannot be uploaded. Otherwise the user can say it is
+          different.
+        type: boolean
+      image:
+        $ref: '#/definitions/ImageMetadata'
+      score:
+        description: How much of the image is the same, from 0 to 1.
+        type: number
+    required:
+    - certain
+    - image
+    - score
+    type: object
+  ImageDuplicateError:
+    properties:
+      duplicates:
+        items:
+          $ref: '#/definitions/ImageDuplicate'
+        type: array
+      error:
+        type: string
+    required:
+    - duplicates
+    - error
+    type: object
   ImageError:
     properties:
       error:
@@ -247,6 +275,11 @@ definitions:
     properties:
       client_id:
         type: string
+      duplicates:
+        description: Set if the image was rejected because it looks like these.
+        items:
+          $ref: '#/definitions/ImageDuplicate'
+        type: array
       error:
         type: string
       image:
@@ -286,6 +319,14 @@ definitions:
     required:
     - token
     - user
+    type: object
+  SimilarImageResponse:
+    properties:
+      similar:
+        description: Similar is the value for the parameter of the same name.
+        type: string
+    required:
+    - similar
     type: object
   TagBatchResponse:
     properties:
@@ -345,6 +386,22 @@ definitions:
     - image_count
     - name
     - user_id
+    type: object
+  UploaderResponse:
+    properties:
+      id:
+        type: integer
+      image_count:
+        type: integer
+      picture_url:
+        type: string
+      username:
+        type: string
+    required:
+    - id
+    - image_count
+    - picture_url
+    - username
     type: object
   UserDataResponse:
     properties:
@@ -677,9 +734,24 @@ paths:
         in: query
         name: prefix
         type: string
-      - description: Natural-language semantic query, results are ordered by similarity
+      - description: Matches names, tags and image content, allowing typos and transliteration.
+          Best match first
         in: query
         name: text
+        type: string
+      - description: Description of the image content only. Best match first
+        in: query
+        name: semantic
+        type: string
+      - description: Vector of an image from POST /image/similar. Most similar first
+        in: query
+        name: similar
+        type: string
+      - description: 'Expression of prefix:, tag:, user:, board:, format:, resolution:
+          and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob)
+          !prefix:pin_'
+        in: query
+        name: filter
         type: string
       - description: Filter by uploader username
         in: query
@@ -952,9 +1024,24 @@ paths:
         in: query
         name: prefix
         type: string
-      - description: Natural-language semantic query, results are ordered by similarity
+      - description: Matches names, tags and image content, allowing typos and transliteration.
+          Best match first
         in: query
         name: text
+        type: string
+      - description: Description of the image content only. Best match first
+        in: query
+        name: semantic
+        type: string
+      - description: Vector of an image from POST /image/similar. Most similar first
+        in: query
+        name: similar
+        type: string
+      - description: 'Expression of prefix:, tag:, user:, board:, format:, resolution:
+          and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob)
+          !prefix:pin_'
+        in: query
+        name: filter
         type: string
       - collectionFormat: csv
         description: Comma separated or array
@@ -1007,10 +1094,9 @@ paths:
         name: file
         required: true
         type: file
-      - description: Image name
+      - description: Image name, unique if given
         in: formData
         name: name
-        required: true
         type: string
       - collectionFormat: csv
         description: Array of tags
@@ -1018,6 +1104,13 @@ paths:
         items:
           type: string
         name: tags
+        type: array
+      - collectionFormat: csv
+        description: IDs of similar images that are known to be different
+        in: formData
+        items:
+          type: integer
+        name: not_duplicate_of
         type: array
       produces:
       - application/json
@@ -1034,6 +1127,10 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/ImageDuplicateError'
         "429":
           description: Too Many Requests
           schema:
@@ -1144,6 +1241,57 @@ paths:
       summary: Patches existing image metadata by ID
       tags:
       - images
+  /image/{id}/file:
+    put:
+      consumes:
+      - multipart/form-data
+      description: Keeps the ID, name, tags and boards. The old file is deleted. Allowed
+        for the uploader and moderators.
+      operationId: PutImageFile
+      parameters:
+      - description: Image ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Image file
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ImageMetadata'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Replaces the file of an image
+      tags:
+      - images
   /image/{id}/processing:
     get:
       description: Returns the state of the image's background job. Moderators only.
@@ -1204,6 +1352,36 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
       summary: Gets raw image by ID
+      tags:
+      - images
+  /image/{id}/similar:
+    get:
+      description: Returns the vector of an uploaded image to search with. Not found
+        while the image is still being processed
+      operationId: GetSimilarImage
+      parameters:
+      - description: Image ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/SimilarImageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      summary: Prepare a search by an uploaded image
       tags:
       - images
   /image/{id}/thumb:
@@ -1278,6 +1456,42 @@ paths:
       security:
       - BearerAuth: []
       summary: Uploads multiple images in batch
+      tags:
+      - images
+  /image/duplicates:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Returns uploaded images that this one may be a copy of, even if
+        it was recompressed, cropped or edited. Best match first. The image is not
+        stored
+      operationId: PostImageDuplicates
+      parameters:
+      - description: JPEG, PNG or GIF image
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/ImageDuplicate'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Find existing copies of an image
       tags:
       - images
   /image/hash/{hash}:
@@ -1453,6 +1667,33 @@ paths:
           schema:
             $ref: '#/definitions/ErrorResponse'
       summary: Gets raw image thumbnail by name
+      tags:
+      - images
+  /image/similar:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Returns the vector of an image to search with. The image is not
+        stored
+      operationId: PostSimilarImage
+      parameters:
+      - description: JPEG, PNG or GIF image
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/SimilarImageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      summary: Prepare a search by image
       tags:
       - images
   /log:
@@ -1732,6 +1973,41 @@ paths:
       summary: Creates multiple tags in batch
       tags:
       - tags
+  /user:
+    get:
+      description: Returns users whose name starts with prefix, those with the most
+        images first
+      operationId: ListUploaders
+      parameters:
+      - description: Username prefix, case-insensitive
+        in: query
+        name: prefix
+        type: string
+      - description: Pagination cursor
+        in: query
+        name: cursor
+        type: integer
+      - default: 20
+        description: Limit results
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/UploaderResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      summary: List users who uploaded images
+      tags:
+      - users
   /user/{id}:
     delete:
       operationId: DeleteUser

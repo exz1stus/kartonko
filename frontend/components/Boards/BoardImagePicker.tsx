@@ -117,7 +117,7 @@ export default function BoardImagePicker({ boardId, boardName, initialImageIds, 
             <InfiniteImageGrid selectionScope={selectionScope} images={visibleItems} loading={results.loading} reachedEnd={results.reachedEnd} error={results.error} retry={results.retry} sentinelRef={results.sentinelRef} dropIntent={{ tags: (JSON.parse(query) as SearchQuery).tags, actions: [{ kind: "add_to_board", boardId, boardName }] }} onImagesDropped={handleImagesDropped} onImageClick={(image) => void add(image)} actionClickThrough renderAction={(image) => {
                 const alreadyAdded = addedIds.has(image.id);
                 const pending = pendingIds.has(image.id);
-                return <span className={`inline-flex items-center gap-1 rounded-full bg-surface-0/90 px-2 py-1 text-sm ${alreadyAdded ? "text-green-600" : ""}`} aria-label={alreadyAdded ? `${image.filename} is on this board` : undefined}>
+                return <span className={`inline-flex items-center gap-1 rounded-full bg-surface-0/90 px-2 py-1 text-sm ${alreadyAdded ? "text-green-600" : ""}`} aria-label={alreadyAdded ? `${image.filename || t("image.unnamed")} is on this board` : undefined}>
                     {alreadyAdded ? <><Check size={16} /> {t("boards.addedOne")}</> : pending ? t("boards.adding") : <><Plus size={16} /> {t("boards.add")}</>}
                 </span>;
             }} />

@@ -1,5 +1,6 @@
 "use client";
 import { create } from "zustand";
+import { ImageMetadata } from "@/lib/api/generated/model";
 import { UploadAction, UploadIntent, mergeUploadActions } from "@/lib/image/uploadIntent";
 
 export interface UploadItem {
@@ -12,6 +13,10 @@ export interface UploadItem {
     completedActions: string[];
     uploadedImageId?: number;
     error?: string;
+    /** Similar images that the user says are different. */
+    notDuplicateOf?: number[];
+    /** The uploaded image that this one is a copy of. */
+    duplicateOf?: ImageMetadata;
 }
 
 interface UploadStore {
@@ -21,7 +26,7 @@ interface UploadStore {
     setHydrated: (hydrated: boolean) => void;
     setCommonActions: (actions: UploadAction[]) => void;
     hasFile: (file: File) => boolean;
-    addFiles: (files: File[], intent?: UploadIntent) => void;
+    addFiles: (files: File[], intent?: UploadIntent, notDuplicateOf?: Map<File, number[]>) => void;
 
     setItems: (items: UploadItem[]) => void;
     updateMetadata: (
@@ -31,7 +36,8 @@ interface UploadStore {
     removeItems: (ids: string[]) => void;
     markUploaded: (id: string, imageId: number) => void;
     markActionComplete: (id: string, actionKey: string) => void;
-    setItemError: (id: string, error?: string) => void;
+    setItemError: (id: string, error?: string, duplicateOf?: ImageMetadata) => void;
+    allowSimilar: (id: string, imageIds: number[]) => void;
     clearStore: () => void;
 }
 
@@ -61,7 +67,7 @@ const useUploadStore = create<UploadStore>((set, get) => ({
         );
     },
     setItems: (items) => set({ items }),
-    addFiles: (files, intent = {}) =>
+    addFiles: (files, intent = {}, notDuplicateOf) =>
         set((state) => {
             const commonActions = mergeUploadActions(state.commonActions, intent.actions ?? []);
             const items = [...state.items];
@@ -89,6 +95,7 @@ const useUploadStore = create<UploadStore>((set, get) => ({
                     newTags: [],
                     actions: commonActions,
                     completedActions: [],
+                    notDuplicateOf: notDuplicateOf?.get(file),
                 });
             });
             return { items: items.map((item) => ({ ...item, actions: commonActions })), commonActions };
@@ -105,7 +112,8 @@ const useUploadStore = create<UploadStore>((set, get) => ({
     }),
     markUploaded: (id, imageId) => set((state) => ({ items: state.items.map((item) => item.id === id ? { ...item, uploadedImageId: imageId, error: undefined } : item) })),
     markActionComplete: (id, actionKey) => set((state) => ({ items: state.items.map((item) => item.id === id ? { ...item, completedActions: [...new Set([...item.completedActions, actionKey])], error: undefined } : item) })),
-    setItemError: (id, error) => set((state) => ({ items: state.items.map((item) => item.id === id ? { ...item, error } : item) })),
+    setItemError: (id, error, duplicateOf) => set((state) => ({ items: state.items.map((item) => item.id === id ? { ...item, error, duplicateOf } : item) })),
+    allowSimilar: (id, imageIds) => set((state) => ({ items: state.items.map((item) => item.id === id ? { ...item, notDuplicateOf: [...new Set([...(item.notDuplicateOf ?? []), ...imageIds])] } : item) })),
     clearStore: () => set({ items: [] }),
 }));
 

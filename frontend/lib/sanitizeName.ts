@@ -1,3 +1,4 @@
+// Keep in sync with backend/internal/ranking/normalize.go.
 const cyrillicToLatinMap: Record<string, string> = {
     а: "a",
     б: "b",
@@ -36,6 +37,16 @@ const cyrillicToLatinMap: Record<string, string> = {
     і: "i",
     ї: "i",
     ў: "w",
+    ы: "y",
+    э: "e",
+
+    ј: "j",
+    ѓ: "gj",
+    ќ: "kj",
+    љ: "lj",
+    њ: "nj",
+    џ: "dz",
+    ѕ: "dz",
 };
 
 export function sanitizeName(value: string): string {

@@ -97,6 +97,19 @@ export interface ErrorResponse {
   error: string;
 }
 
+export interface ImageDuplicate {
+  /** The image cannot be uploaded. Otherwise the user can say it is different. */
+  certain: boolean;
+  image: ImageMetadata;
+  /** How much of the image is the same, from 0 to 1. */
+  score: number;
+}
+
+export interface ImageDuplicateError {
+  duplicates: ImageDuplicate[];
+  error: string;
+}
+
 export interface ImageError {
   error: string;
   name: string;
@@ -109,6 +122,8 @@ export interface ImagePatchRequest {
 
 export interface ImagePostBatchResult {
   client_id: string;
+  /** Set if the image was rejected because it looks like these. */
+  duplicates?: ImageDuplicate[];
   error?: string;
   image?: ImageMetadata;
 }
@@ -151,6 +166,11 @@ export interface LoginResponse {
   user: UserUserResponce;
 }
 
+export interface SimilarImageResponse {
+  /** Similar is the value for the parameter of the same name. */
+  similar: string;
+}
+
 export type TagBatchResponseFailuresItem = {
   error: string;
   name: string;
@@ -181,6 +201,13 @@ export interface TagPostRequest {
   name: string;
 }
 
+export interface UploaderResponse {
+  id: number;
+  image_count: number;
+  picture_url: string;
+  username: string;
+}
+
 export interface UserDataResponse {
   id: number;
   joined_at: string;
@@ -198,6 +225,11 @@ export interface UserUserPatchRequest {
  * username and password
  */
 export type AuthRequestBody = AuthRequest;
+
+export type PostImageDuplicatesBody = {
+  /** JPEG, PNG or GIF image */
+  file: Blob;
+};
 
 export type GetGoogleLoginParams = {
 /**
@@ -252,9 +284,21 @@ limit?: number;
  */
 prefix?: string;
 /**
- * Natural-language semantic query, results are ordered by similarity
+ * Matches names, tags and image content, allowing typos and transliteration. Best match first
  */
 text?: string;
+/**
+ * Description of the image content only. Best match first
+ */
+semantic?: string;
+/**
+ * Vector of an image from POST /image/similar. Most similar first
+ */
+similar?: string;
+/**
+ * Expression of prefix:, tag:, user:, board:, format:, resolution: and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_
+ */
+filter?: string;
 /**
  * Filter by uploader username
  */
@@ -273,9 +317,21 @@ export type GetImagesByQueryParams = {
  */
 prefix?: string;
 /**
- * Natural-language semantic query, results are ordered by similarity
+ * Matches names, tags and image content, allowing typos and transliteration. Best match first
  */
 text?: string;
+/**
+ * Description of the image content only. Best match first
+ */
+semantic?: string;
+/**
+ * Vector of an image from POST /image/similar. Most similar first
+ */
+similar?: string;
+/**
+ * Expression of prefix:, tag:, user:, board:, format:, resolution: and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_
+ */
+filter?: string;
 /**
  * Comma separated or array
  */
@@ -301,10 +357,12 @@ limit?: number;
 export type PostImageBody = {
   /** Image file */
   file: Blob;
-  /** Image name */
-  name: string;
+  /** Image name, unique if given */
+  name?: string;
   /** Array of tags */
   tags?: string[];
+  /** IDs of similar images that are known to be different */
+  not_duplicate_of?: number[];
 };
 
 export type DeleteImagesByQueryParams = {
@@ -333,6 +391,11 @@ export type PostImagesBatchBody = {
   files: Blob;
 };
 
+export type PutImageFileBody = {
+  /** Image file */
+  file: Blob;
+};
+
 export type GetAuditLogEntriesParams = {
 /**
  * Pagination cursor
@@ -358,6 +421,21 @@ limit?: number;
 export type GetTagsParams = {
 /**
  * Tag name prefix
+ */
+prefix?: string;
+/**
+ * Pagination cursor
+ */
+cursor?: number;
+/**
+ * Limit results
+ */
+limit?: number;
+};
+
+export type ListUploadersParams = {
+/**
+ * Username prefix, case-insensitive
  */
 prefix?: string;
 /**
@@ -899,9 +977,14 @@ export const getPostImageUrl = () => {
 export const postImage = async (postImageBody: PostImageBody, options?: Parameters<typeof serverMutator>[1]): Promise<ImageMetadata> => {
     const formData = new FormData();
 formData.append(`file`, postImageBody.file);
-formData.append(`name`, postImageBody.name);
+if(postImageBody.name !== undefined) {
+ formData.append(`name`, postImageBody.name);
+ }
 if(postImageBody.tags !== undefined) {
  postImageBody.tags.forEach(value => formData.append(`tags`, value));
+ }
+if(postImageBody.not_duplicate_of !== undefined) {
+ postImageBody.not_duplicate_of.forEach(value => formData.append(`not_duplicate_of`, value.toString()));
  }
 
   return serverMutator<ImageMetadata>(getPostImageUrl(),
@@ -966,6 +1049,33 @@ formData.append(`metadata`, postImagesBatchBody.metadata);
 formData.append(`files`, postImagesBatchBody.files);
 
   return serverMutator<ImagePostBatchResponse>(getPostImagesBatchUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+export const getPostImageDuplicatesUrl = () => {
+
+
+
+
+  return `/image/duplicates`
+}
+
+/**
+ * Returns uploaded images that this one may be a copy of, even if it was recompressed, cropped or edited. Best match first. The image is not stored
+ * @summary Find existing copies of an image
+ */
+export const postImageDuplicates = async (postImageDuplicatesBody: PostImageDuplicatesBody, options?: Parameters<typeof serverMutator>[1]): Promise<ImageDuplicate[]> => {
+    const formData = new FormData();
+formData.append(`file`, postImageDuplicatesBody.file);
+
+  return serverMutator<ImageDuplicate[]>(getPostImageDuplicatesUrl(),
   {
     ...options,
     method: 'POST'
@@ -1151,6 +1261,33 @@ export const getRawThumbnailByName = async (name: string, options?: Parameters<t
 
 
 
+export const getPostSimilarImageUrl = () => {
+
+
+
+
+  return `/image/similar`
+}
+
+/**
+ * Returns the vector of an image to search with. The image is not stored
+ * @summary Prepare a search by image
+ */
+export const postSimilarImage = async (postImageDuplicatesBody: PostImageDuplicatesBody, options?: Parameters<typeof serverMutator>[1]): Promise<SimilarImageResponse> => {
+    const formData = new FormData();
+formData.append(`file`, postImageDuplicatesBody.file);
+
+  return serverMutator<SimilarImageResponse>(getPostSimilarImageUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
 export const getGetImageUrl = (id: number,) => {
 
 
@@ -1232,6 +1369,34 @@ return serverMutator<ImageMetadata>(getPatchImageUrl(id),
 
 
 
+export const getPutImageFileUrl = (id: number,) => {
+
+
+
+
+  return `/image/${id}/file`
+}
+
+/**
+ * Keeps the ID, name, tags and boards. The old file is deleted. Allowed for the uploader and moderators.
+ * @summary Replaces the file of an image
+ */
+export const putImageFile = async (id: number,
+    putImageFileBody: PutImageFileBody, options?: Parameters<typeof serverMutator>[1]): Promise<ImageMetadata> => {
+    const formData = new FormData();
+formData.append(`file`, putImageFileBody.file);
+
+  return serverMutator<ImageMetadata>(getPutImageFileUrl(id),
+  {
+    ...options,
+    method: 'PUT'
+    ,
+    body: formData
+  }
+);}
+
+
+
 export const getGetImageProcessingUrl = (id: number,) => {
 
 
@@ -1272,6 +1437,31 @@ export const getGetRawImageUrl = (id: number,) => {
 export const getRawImage = async (id: number, options?: Parameters<typeof serverMutator>[1]): Promise<Blob> => {
 
   return serverMutator<Blob>(getGetRawImageUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getGetSimilarImageUrl = (id: number,) => {
+
+
+
+
+  return `/image/${id}/similar`
+}
+
+/**
+ * Returns the vector of an uploaded image to search with. Not found while the image is still being processed
+ * @summary Prepare a search by an uploaded image
+ */
+export const getSimilarImage = async (id: number, options?: Parameters<typeof serverMutator>[1]): Promise<SimilarImageResponse> => {
+
+  return serverMutator<SimilarImageResponse>(getGetSimilarImageUrl(id),
   {
     ...options,
     method: 'GET'
@@ -1562,6 +1752,38 @@ return serverMutator<TagResponse>(getPatchTagUrl(id),
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(tagPatchRequest)
+  }
+);}
+
+
+
+export const getListUploadersUrl = (params?: ListUploadersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/user?${stringifiedParams}` : `/user`
+}
+
+/**
+ * Returns users whose name starts with prefix, those with the most images first
+ * @summary List users who uploaded images
+ */
+export const listUploaders = async (params?: ListUploadersParams, options?: Parameters<typeof serverMutator>[1]): Promise<UploaderResponse[]> => {
+
+  return serverMutator<UploaderResponse[]>(getListUploadersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

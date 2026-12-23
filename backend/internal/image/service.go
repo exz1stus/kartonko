@@ -27,6 +27,8 @@ type ImageService interface {
 	GetByHash(ctx context.Context, hash string) (*ImageMetadata, error)
 
 	Update(ctx context.Context, userID uint, imageID uint, image *ImagePatchRequest) (*ImageMetadata, error)
+	// Replace swaps the file of an image and keeps everything else.
+	Replace(ctx context.Context, userID, imageID uint, format Format, data []byte) (*ImageMetadata, error)
 
 	Delete(ctx context.Context, userID uint, id uint) error
 	DeleteByName(ctx context.Context, userID uint, name string) error
@@ -34,6 +36,13 @@ type ImageService interface {
 
 	Search(ctx context.Context, query *Query) ([]ImageMetadata, error)
 	Count(ctx context.Context, query *Query) (int64, error)
+	// Vector returns what Query.Similar needs to find images like this one.
+	Vector(ctx context.Context, data []byte) ([]float32, error)
+	// StoredVector is Vector for an uploaded image.
+	StoredVector(ctx context.Context, id uint) ([]float32, error)
+
+	// FindDuplicates returns the images that data may be a copy of, best match first.
+	FindDuplicates(ctx context.Context, data []byte) ([]Duplicate, error)
 
 	ExistsByHash(ctx context.Context, hash string) (bool, error)
 	ExistsByName(ctx context.Context, name string) (bool, error)
@@ -46,6 +55,8 @@ type imageService struct {
 	objects    ObjectService
 	embeddings embeddingspkg.EmbeddingsService
 	jobs       processing.Queue
+	ranker     Ranker
+	duplicates DuplicateFinder
 
 	transactions transaction.Runner
 }
@@ -66,6 +77,8 @@ func NewImageService(
 		objects,
 		embeddings,
 		jobs,
+		NewRanker(images, embeddings),
+		NewDuplicateFinder(images, objects, embeddings),
 		transactions,
 	}
 }
@@ -93,10 +106,7 @@ func (s *imageService) Update(ctx context.Context, userID uint, imageID uint, re
 
 	if req.Filename != nil {
 		filename := strings.TrimSpace(*req.Filename)
-		if filename == "" {
-			return nil, errors.ErrBadRequest
-		}
-		if filename != img.Filename {
+		if filename != "" && filename != img.Filename {
 			existing, lookupErr := s.images.GetByName(ctx, filename)
 			switch {
 			case lookupErr == nil && existing.ID != img.ID:
@@ -140,7 +150,11 @@ func (s *imageService) Update(ctx context.Context, userID uint, imageID uint, re
 }
 
 func (s *imageService) Search(ctx context.Context, query *Query) ([]ImageMetadata, error) {
-	if query.Text == "" {
+	query, err := s.ranker.Resolve(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	if !query.IsRanked() {
 		return s.images.Search(ctx, query)
 	}
 
@@ -148,9 +162,9 @@ func (s *imageService) Search(ctx context.Context, query *Query) ([]ImageMetadat
 	if limit <= 0 {
 		limit = 20
 	}
-	ranked, err := s.embeddings.SearchIDs(ctx, query.Text)
+	ranked, err := s.ranker.Rank(ctx, query)
 	if err != nil {
-		return nil, fmt.Errorf("failed to search embeddings: %w", err)
+		return nil, err
 	}
 	if len(ranked) == 0 {
 		return []ImageMetadata{}, nil
@@ -177,6 +191,44 @@ func (s *imageService) Search(ctx context.Context, query *Query) ([]ImageMetadat
 	}
 	slices.SortFunc(found, func(a, b ImageMetadata) int { return rank[a.ID] - rank[b.ID] })
 	return found, nil
+}
+
+func (s *imageService) Vector(ctx context.Context, data []byte) ([]float32, error) {
+	return s.embeddings.EmbedImage(ctx, data)
+}
+
+func (s *imageService) StoredVector(ctx context.Context, id uint) ([]float32, error) {
+	if _, err := s.images.Get(ctx, id); err != nil {
+		return nil, err
+	}
+	return s.embeddings.StoredVector(ctx, id)
+}
+
+func (s *imageService) FindDuplicates(ctx context.Context, data []byte) ([]Duplicate, error) {
+	existing, err := s.images.GetByHash(ctx, HashBytes(data))
+	if err == nil {
+		return []Duplicate{{Image: existing, Score: 1}}, nil
+	}
+	if !stderrors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+	return s.duplicates.Find(ctx, data)
+}
+
+// rejectDuplicates fails with a DuplicateError unless the image is new, or only
+// resembles images that the user says are different.
+func (s *imageService) rejectDuplicates(ctx context.Context, data []byte, notDuplicateOf []uint) error {
+	found, err := s.duplicates.Find(ctx, data)
+	if err != nil {
+		return fmt.Errorf("check for duplicates: %w", err)
+	}
+	found = slices.DeleteFunc(found, func(duplicate Duplicate) bool {
+		return !duplicate.Certain() && slices.Contains(notDuplicateOf, duplicate.Image.ID)
+	})
+	if len(found) > 0 {
+		return &DuplicateError{Duplicates: found}
+	}
+	return nil
 }
 
 func (s *imageService) Count(ctx context.Context, query *Query) (int64, error) {
@@ -265,8 +317,8 @@ func (s *imageService) checkUserPermissionForMany(ctx context.Context, images []
 }
 
 func (s *imageService) DeleteByQuery(ctx context.Context, userID uint, query *Query) []error {
-	if query != nil && query.Text != "" {
-		return []error{errors.WrapBadRequest(fmt.Errorf("images cannot be deleted by a text query"))}
+	if query != nil && (query.IsRanked() || len(query.Filters) > 0) {
+		return []error{errors.WrapBadRequest(fmt.Errorf("images cannot be deleted by text or filter"))}
 	}
 	if query == nil || !query.HasFilter() {
 		return []error{errors.WrapBadRequest(fmt.Errorf("at least one filter is required to delete images"))}
@@ -348,6 +400,9 @@ func (s *imageService) validateNewImage(ctx context.Context, img *ImageMetadata)
 		return fmt.Errorf("duplicate hash: %w", errors.ErrDuplicateHash)
 	}
 
+	if img.Filename == "" {
+		return nil
+	}
 	exists, err = s.images.ExistsByName(ctx, img.Filename)
 	if err != nil {
 		return fmt.Errorf("check duplicate name: %w", err)
@@ -365,11 +420,20 @@ func (s *imageService) Upload(ctx context.Context, userID uint, req UploadReques
 		return nil, fmt.Errorf("error getting image dimensions: %w", err)
 	}
 
-	img := ConstructImageMetadata(req.Name, HashBytes(data), req.Tags, format, imgWidth, imgHeight, userID)
+	img := ConstructImageMetadata(strings.TrimSpace(req.Name), HashBytes(data), req.Tags, format, imgWidth, imgHeight, userID)
 
 	if err := s.validateNewImage(ctx, img); err != nil {
 		return nil, err
 	}
+
+	if err := s.rejectDuplicates(ctx, data, req.NotDuplicateOf); err != nil {
+		return nil, err
+	}
+	perceptualHash, err := PerceptualHash(data)
+	if err != nil {
+		return nil, fmt.Errorf("error hashing image: %w", err)
+	}
+	img.PerceptualHash = &perceptualHash
 
 	if err := s.objects.UploadImage(ctx, img.Hash, format, data); err != nil {
 		return nil, fmt.Errorf("error uploading image: %w", err)

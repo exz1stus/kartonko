@@ -78,16 +78,20 @@ const ImageContent: React.FC<Props> = async ({ image }) => {
 
             <aside className="flex flex-col gap-6 p-5 border-surface-20 border-t lg:border-t-0 lg:border-l w-full lg:w-96 lg:overflow-y-auto shrink-0 glass scrollbar-thin">
                 <header className="flex flex-col gap-4">
-                    <h1 className="font-semibold text-xl break-words leading-tight">
-                        {image.filename}
+                    <h1 className={`font-semibold text-xl break-words leading-tight ${image.filename ? "" : "text-muted-foreground"}`}>
+                        {image.filename || <ImageMetadataLabels kind="unnamed" />}
                     </h1>
                     {imageOwner && (
                         <Uploader user={imageOwner} time={image.uploaded_at} />
                     )}
                     <ImageActions
+                        imageId={image.id}
                         source={`${source}/raw`}
-                        filename={image.filename}
+                        filename={image.filename || `image_${image.id}`}
                         format={image.format}
+                        tags={tags}
+                        canUpload={!!user}
+                        canReplace={canEdit}
                     />
                 </header>
 
@@ -129,13 +133,14 @@ const ImageContent: React.FC<Props> = async ({ image }) => {
                     </dl>
                     {!moderator && (
                         <EmbeddingStatus
+                            key={image.hash}
                             imageId={image.id}
                             initialStatus={image.embedding_status}
                         />
                     )}
                 </section>
 
-                {moderator && <ProcessingStatus imageId={image.id} />}
+                {moderator && <ProcessingStatus key={image.hash} imageId={image.id} />}
 
                 {user && <AddToBoard imageId={image.id} />}
                 {canEdit && <EditImage image={image} />}

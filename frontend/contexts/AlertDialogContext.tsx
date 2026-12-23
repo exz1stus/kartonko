@@ -17,6 +17,8 @@ type DialogOptions = {
     title?: string;
     confirmText?: string;
     cancelText?: string;
+    /** Shown below the message. */
+    content?: React.ReactNode;
 };
 
 type DialogContextType = {
@@ -56,7 +58,7 @@ export const AlertDialogProvider: React.FC<{ children: React.ReactNode }> = ({
                 open={state.open}
                 onOpenChange={() => handleClose(false)}
             >
-                <AlertDialogContent>
+                <AlertDialogContent className={state.options.content ? "sm:max-w-2xl" : undefined}>
                     <AlertDialogHeader>
                         <AlertDialogTitle>
                             {state.options.title || t("confirm.title")}
@@ -65,6 +67,7 @@ export const AlertDialogProvider: React.FC<{ children: React.ReactNode }> = ({
                             {state.message}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
+                    {state.options.content}
                     <AlertDialogFooter className="flex gap-2">
                         <AlertDialogCancel onClick={() => handleClose(false)}>
                             {state.options.cancelText || t("confirm.cancel")}

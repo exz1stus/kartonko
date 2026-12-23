@@ -5,7 +5,6 @@ import (
 	stderrors "errors"
 	"fmt"
 	"server/internal/api/transaction"
-	embeddings "server/internal/embedding"
 	"server/internal/errors"
 	"server/internal/image"
 	"server/internal/log"
@@ -43,11 +42,11 @@ type boardService struct {
 	users        userpkg.UserRepository
 	logs         log.LogService
 	transactions transaction.Runner
-	embeddings   embeddings.EmbeddingsService
+	ranker       image.Ranker
 }
 
-func NewBoardService(boards BoardRepository, users userpkg.UserRepository, logs log.LogService, transactions transaction.Runner, embeddings embeddings.EmbeddingsService) BoardService {
-	return &boardService{boards: boards, users: users, logs: logs, transactions: transactions, embeddings: embeddings}
+func NewBoardService(boards BoardRepository, users userpkg.UserRepository, logs log.LogService, transactions transaction.Runner, ranker image.Ranker) BoardService {
+	return &boardService{boards: boards, users: users, logs: logs, transactions: transactions, ranker: ranker}
 }
 
 func (s *boardService) List(ctx context.Context, name string, userID uint, cursor, limit int) ([]Board, error) {
@@ -196,13 +195,17 @@ func (s *boardService) ListImages(ctx context.Context, boardID uint, query *imag
 		}
 		query.User = uploader
 	}
-	if query.Text == "" {
+	query, err := s.ranker.Resolve(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	if !query.IsRanked() {
 		return s.boards.ListItems(ctx, boardID, query)
 	}
 
-	ranked, err := s.embeddings.SearchIDs(ctx, query.Text)
+	ranked, err := s.ranker.Rank(ctx, query)
 	if err != nil {
-		return nil, fmt.Errorf("failed to search embeddings: %w", err)
+		return nil, err
 	}
 	if len(ranked) == 0 {
 		return nil, nil

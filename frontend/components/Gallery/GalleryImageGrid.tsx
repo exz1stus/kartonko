@@ -27,8 +27,8 @@ export default function GalleryImageGrid({ images, getKey, renderAction, onImage
     const masonryItems: MasonryItem[] = images.map((image, index) => ({
         key: getKey?.(image, index) ?? (image.id > 0 ? String(image.id) : `${image.filename}-${index}`),
         ratio: image.height / image.width,
-        // ImageCard's filename is one line with leading-6.
-        extraHeightPx: 24,
+        // ImageCard's filename is one line with leading-6, if there is one.
+        extraHeightPx: image.filename ? 24 : 0,
         item: <ImageCard image={image} selectionOrder={selectionOrder} action={renderAction?.(image, index)} onClick={onImageClick ? () => onImageClick(image, index) : undefined} actionClickThrough={actionClickThrough} dragSourceBoardId={dragSourceBoardId} selectionScope={selectionScope} />,
     }));
 

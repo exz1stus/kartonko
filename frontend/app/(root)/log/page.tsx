@@ -9,6 +9,7 @@ import useInfiniteScroll from "@/hooks/useInfiniteScroll";
 import { getAuditLogGroupEntries, getAuditLogGroups, revertAuditLogEntry } from "@/lib/api/generated/client";
 import type { AuditActor, AuditActionSummary, AuditGroup } from "@/lib/api/generated/model";
 import { ChevronDown, Loader, RotateCcw } from "lucide-react";
+import { imageIdPath } from "@/lib/image/imagePath";
 import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -26,10 +27,15 @@ type Entry = {
     reverted_at?: string | null;
 };
 
+function imageActionKey(action: string) {
+    if (action === "create") return "log.action.create";
+    return action === "replace" ? "log.action.replace" : "log.action.delete";
+}
+
 function details(entry: Entry, t: ReturnType<typeof useTranslations>["t"]) {
     const data = entry.data || {};
     const name =
-        typeof data.name === "string" ? data.name : `#${entry.affected_obj_id}`;
+        typeof data.name === "string" && data.name ? data.name : `#${entry.affected_obj_id}`;
     const before =
         typeof data.before === "string" ? data.before : "previous name";
     const after = typeof data.after === "string" ? data.after : name;
@@ -51,13 +57,13 @@ function details(entry: Entry, t: ReturnType<typeof useTranslations>["t"]) {
                 ? data.board_name
                 : `#${entry.affected_obj_id}`;
         const imageName =
-            typeof data.image_name === "string"
+            typeof data.image_name === "string" && data.image_name
                 ? data.image_name
                 : `#${data.image_id ?? "?"}`;
         return t(entry.action === "add_image" ? "log.action.boardAdd" : "log.action.boardRemove", { image: imageName, board: boardName });
     }
     if (entry.object_type === "image")
-        return t(entry.action === "create" ? "log.action.create" : "log.action.delete", { name });
+        return t(imageActionKey(entry.action), { name });
     if (entry.object_type === "tag") {
         if (entry.action === "update")
             return t("log.action.tagRename", { before, after });
@@ -69,7 +75,7 @@ function details(entry: Entry, t: ReturnType<typeof useTranslations>["t"]) {
 function subject(entry: Entry) {
     const data = entry.data || {};
     if (entry.object_type === "board" && entry.action !== "revert") {
-        return typeof data.image_name === "string"
+        return typeof data.image_name === "string" && data.image_name
             ? data.image_name
             : `#${data.image_id ?? "?"}`;
     }
@@ -80,7 +86,7 @@ function subject(entry: Entry) {
         return data.board_name;
     if (entry.action === "revert" && typeof data.after === "string")
         return data.after;
-    return typeof data.name === "string"
+    return typeof data.name === "string" && data.name
         ? data.name
         : `#${entry.affected_obj_id}`;
 }
@@ -109,7 +115,7 @@ function Subject({ entry }: { entry: Entry }) {
         return <s className="font-semibold text-muted-foreground">{name}</s>;
     if (removedReference) return <s className="text-muted-foreground">{name}</s>;
     if (entry.object_type === "image" && entry.action !== "revert")
-        return <Link href={`/image/${encodeURIComponent(name)}`} className="font-semibold hover:underline">{name}</Link>;
+        return <Link href={imageIdPath(entry.affected_obj_id)} className="font-semibold hover:underline">{name}</Link>;
     if (entry.object_type === "tag") {
         return <TagLink name={name} />;
     }
@@ -130,7 +136,7 @@ function ActionDescription({ entry }: { entry: Entry }) {
         return <>{parts[0]}<Subject entry={entry} />{parts[1]}</>;
     }
     if (entry.object_type === "image") {
-        const parts = t(entry.action === "create" ? "log.action.create" : "log.action.delete", { name: "{name}" }).split("{name}");
+        const parts = t(imageActionKey(entry.action), { name: "{name}" }).split("{name}");
         return <>{parts[0]}<Subject entry={entry} />{parts[1]}</>;
     }
     if (entry.object_type === "tag") {
@@ -147,8 +153,8 @@ function ActionDescription({ entry }: { entry: Entry }) {
         return <>{parts[0]}<Subject entry={entry} />{parts[1]}</>;
     }
     if (entry.object_type === "board" && (entry.action === "add_image" || entry.action === "remove_image")) {
-        const imageName = typeof entry.data?.image_name === "string" ? entry.data.image_name : `#${entry.data?.image_id ?? "?"}`;
-        const image = <Link href={`/image/${encodeURIComponent(imageName)}`} className="font-semibold hover:underline">{imageName}</Link>;
+        const imageName = typeof entry.data?.image_name === "string" && entry.data.image_name ? entry.data.image_name : `#${entry.data?.image_id ?? "?"}`;
+        const image = <Link href={imageIdPath(Number(entry.data?.image_id))} className="font-semibold hover:underline">{imageName}</Link>;
         const template = t(entry.action === "add_image" ? "log.action.boardAdd" : "log.action.boardRemove", { image: "{image}", board: "{board}" });
         const [first, remainder] = template.split("{image}");
         const [middle, last] = remainder.split("{board}");
@@ -182,6 +188,7 @@ function summaryLabel(summary: AuditActionSummary, t: ReturnType<typeof useTrans
     if (summary.object_type === "image") {
         if (summary.action === "create") return t("log.uploaded", { count });
         if (summary.action === "delete") return t("log.deleted", { count });
+        if (summary.action === "replace") return t("log.replaced", { count });
     }
     if (summary.object_type === "tag") {
         if (summary.action === "create") return t("log.createdTag", { count });

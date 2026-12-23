@@ -2,6 +2,7 @@ package image
 
 import (
 	"server/internal/user"
+	"slices"
 	"strings"
 
 	"gorm.io/gorm"
@@ -11,10 +12,19 @@ import (
 type Query struct {
 	// Prefix matches the start of the filename.
 	Prefix string
-	// Text is a natural-language query ranked by similarity.
+	// Text ranks images by name, tags and similarity to a description.
 	Text string
-	Tags []string
-	User *user.User
+	// Semantic ranks images only by similarity to a description.
+	Semantic string
+	// Similar ranks images by similarity to the image with this vector.
+	Similar []float32
+	Tags    []string
+	User    *user.User
+	// Filters are conditions that all have to match, see ParseFilters.
+	Filters []Filter
+	// semanticMatches holds the images that clearly show a description, set by
+	// Ranker.Resolve.
+	semanticMatches map[string][]uint
 	// IDs restricts the result to these images. Nil means no restriction.
 	IDs    []uint
 	Cursor int
@@ -40,10 +50,22 @@ func (b *QueryBuilder) Prefix(prefix string) *QueryBuilder {
 	return b
 }
 
-// Text ranks results by similarity to a natural-language query. It combines
-// with every other filter.
+// Text ranks results by how well their name, tags and content match. It
+// combines with every other filter.
 func (b *QueryBuilder) Text(text string) *QueryBuilder {
 	b.query.Text = text
+	return b
+}
+
+// Semantic ranks results only by similarity to a description.
+func (b *QueryBuilder) Semantic(description string) *QueryBuilder {
+	b.query.Semantic = description
+	return b
+}
+
+// Similar ranks results by similarity to the image with this vector.
+func (b *QueryBuilder) Similar(vector []float32) *QueryBuilder {
+	b.query.Similar = vector
 	return b
 }
 
@@ -54,6 +76,11 @@ func (b *QueryBuilder) Tags(tags []string) *QueryBuilder {
 
 func (b *QueryBuilder) User(user *user.User) *QueryBuilder {
 	b.query.User = user
+	return b
+}
+
+func (b *QueryBuilder) Filters(filters []Filter) *QueryBuilder {
+	b.query.Filters = filters
 	return b
 }
 
@@ -71,9 +98,18 @@ func (b *QueryBuilder) Build() *Query {
 	return &b.query
 }
 
+// IsRanked reports whether results are ordered by relevance.
+func (q *Query) IsRanked() bool {
+	return q.Text != "" || q.Semantic != "" || len(q.Similar) > 0 || q.describes()
+}
+
+func (q *Query) describes() bool {
+	return slices.ContainsFunc(q.Filters, Filter.describes)
+}
+
 // HasFilter reports whether the query narrows the result set at all. Cursor and
-// limit only page through results, so they do not count. Text does not count
-// either: it ranks images rather than selecting them.
+// limit only page through results, so they do not count. Text and Semantic do
+// not count either: they rank images rather than selecting them.
 func (q *Query) HasFilter() bool {
 	return q.Prefix != "" || len(q.Tags) > 0 || q.User != nil
 }

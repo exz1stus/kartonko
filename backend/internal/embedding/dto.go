@@ -1,5 +1,7 @@
 package embeddings
 
+import "context"
+
 type UpsertRequest struct {
 	ImageID   string    `json:"image_id"`
 	Embedding []float32 `json:"embedding"`
@@ -25,4 +27,17 @@ type EmbedResponse struct {
 }
 type SearchResponse struct {
 	Results []SearchResult `json:"results"`
+}
+
+// CompareCandidate is an uploaded image to compare a new one with.
+type CompareCandidate struct {
+	Hash string // SHA-256 of the file.
+	// Load reads the file. It is only called if the embedding service has not
+	// seen the image lately.
+	Load func(ctx context.Context) ([]byte, error)
+}
+
+type CompareResponse struct {
+	Scores  map[string]float64 `json:"scores"`  // By hash.
+	Missing []string           `json:"missing"` // Hashes whose file is needed.
 }

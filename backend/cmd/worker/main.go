@@ -19,8 +19,14 @@ func main() {
 	defer stop()
 
 	db := database.MustInitPostgreDB()
-	objects := image.NewObjectService(storage.MustInitGarageClient(), image.NewImageRepository(db))
+	images := image.NewImageRepository(db)
+	objects := image.NewObjectService(storage.MustInitGarageClient(), images)
 	embedder := embedding.NewEmbeddingsService(objects, embedding.NewHTTPEmbeddingClientWithTimeout(2*time.Minute))
+	go func() {
+		if err := image.BackfillPerceptualHashes(ctx, images, objects); err != nil && ctx.Err() == nil {
+			log.Printf("backfill perceptual hashes: %v", err)
+		}
+	}()
 	log.Println("embedding worker started")
 	if err := processing.NewWorker(db, objects, embedder).Run(ctx); err != nil {
 		log.Fatal(err)

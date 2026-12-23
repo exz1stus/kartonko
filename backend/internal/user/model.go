@@ -33,3 +33,9 @@ func (user *User) IsOauth() bool {
 func (user *User) IsModerator() bool {
 	return user.Privilege == Moderator
 }
+
+// Uploader is a user together with the number of images they uploaded.
+type Uploader struct {
+	User
+	ImageCount int64
+}

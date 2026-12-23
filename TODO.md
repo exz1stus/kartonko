@@ -18,7 +18,7 @@ FRONTEND:
 - Saucenao
 - Rework log loading
 - Log grouping
-- Single upload if hash matches, route to image page
+- ~~Single upload if hash matches, route to image page~~
 - Profile page
 - Single error handling system
 - Tags mouse tooltip overlay
@@ -29,7 +29,7 @@ FRONTEND:
 - Image surfing page, add image sources
 - Image UPDATE method
 - Image editing page
-- Photopea edit image integration
+- ~~Photopea edit image integration~~
 - Uploading update webhook
 - ~~Fix captcha not reloading on error upload~~
 - Add Last seen on webhooks
@@ -60,8 +60,8 @@ BACKEND:
 - Last seen webhook
 - Upload image creates tags that doesn't exist
 - ~~DB transactions, prevent upload abort errors~~
-- hashing on pHash
-- comparing for duplicates with CLIP
+- ~~hashing on pHash~~
+- ~~comparing for duplicates with CLIP~~
 - searching pipeline
 - suggest similar images for boards
 

@@ -140,6 +140,9 @@ export default function BoardDetail({
         const matchingAdded = addedItems.filter(
             (item) =>
                 !query.text &&
+                !query.semantic &&
+                !query.filter &&
+                !query.similar &&
                 !query.username &&
                 item.image_metadata.filename
                     .toLowerCase()
@@ -436,7 +439,7 @@ export default function BoardDetail({
                           <button
                               disabled={busy}
                               onClick={() => removeImage(image.id)}
-                              aria-label={`Remove ${image.filename} from board`}
+                              aria-label={`Remove ${image.filename || t("image.unnamed")} from board`}
                               className="bg-surface-0/90 hover:bg-surface-0 disabled:opacity-50 p-2 rounded-full text-red-500"
                           >
                               <Trash2 size={16} />

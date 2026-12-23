@@ -6,10 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"mime/multipart"
 	"net/http"
 	"net/url"
 	"os"
+	"server/internal/errors"
+	"slices"
 	"time"
 )
 
@@ -25,6 +28,9 @@ func (e *httpEmbeddingClient) do(req *http.Request, out any) error {
 	}
 	defer res.Body.Close()
 
+	if res.StatusCode == http.StatusNotFound {
+		return fmt.Errorf("embedding %w", errors.ErrNotFound)
+	}
 	if res.StatusCode >= http.StatusBadRequest {
 		body, _ := io.ReadAll(res.Body)
 		return fmt.Errorf(
@@ -118,6 +124,88 @@ func (h *httpEmbeddingClient) EmbedBatch(ctx context.Context, files []io.Reader)
 	return out, err
 }
 
+func (h *httpEmbeddingClient) Compare(ctx context.Context, image []byte, candidates []CompareCandidate) ([]float64, error) {
+	if len(candidates) == 0 {
+		return nil, nil
+	}
+	hashes := make([]string, len(candidates))
+	for i, candidate := range candidates {
+		hashes[i] = candidate.Hash
+	}
+	compared, err := h.compare(ctx, image, hashes, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(compared.Missing) > 0 {
+		files := make(map[string][]byte, len(compared.Missing))
+		for _, candidate := range candidates {
+			if !slices.Contains(compared.Missing, candidate.Hash) {
+				continue
+			}
+			if files[candidate.Hash], err = candidate.Load(ctx); err != nil {
+				return nil, err
+			}
+		}
+		rest, err := h.compare(ctx, image, compared.Missing, files)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(compared.Scores, rest.Scores)
+	}
+
+	scores := make([]float64, len(candidates))
+	for i, hash := range hashes {
+		score, ok := compared.Scores[hash]
+		if !ok {
+			return nil, fmt.Errorf("embedding service returned no score for %s", hash)
+		}
+		scores[i] = score
+	}
+	return scores, nil
+}
+
+func (h *httpEmbeddingClient) compare(ctx context.Context, image []byte, hashes []string, files map[string][]byte) (*CompareResponse, error) {
+	body := &bytes.Buffer{}
+	w := multipart.NewWriter(body)
+	write := func(field, name string, data []byte) error {
+		part, err := w.CreateFormFile(field, name)
+		if err != nil {
+			return err
+		}
+		_, err = part.Write(data)
+		return err
+	}
+	if err := write("file", "file", image); err != nil {
+		return nil, err
+	}
+	for _, hash := range hashes {
+		if err := w.WriteField("keys", hash); err != nil {
+			return nil, err
+		}
+	}
+	for hash, data := range files {
+		if err := write("candidates", hash, data); err != nil {
+			return nil, err
+		}
+	}
+	if err := w.Close(); err != nil {
+		return nil, fmt.Errorf("failed to close multipart writer: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.baseURL+"/images/compare", body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", w.FormDataContentType())
+
+	out := &CompareResponse{Scores: map[string]float64{}}
+	if err := h.do(req, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (h *httpEmbeddingClient) SearchImage(ctx context.Context, file io.Reader, limit int) ([]SearchResult, error) {
 	body := &bytes.Buffer{}
 	w := multipart.NewWriter(body)
@@ -184,6 +272,19 @@ func (h *httpEmbeddingClient) SearchVector(ctx context.Context, embedding []floa
 	}
 
 	return out.Results, nil
+}
+
+func (h *httpEmbeddingClient) GetVector(ctx context.Context, imageID int) (*EmbedResponse, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/vectors/%d", h.baseURL, imageID), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	out := &EmbedResponse{}
+	if err := h.do(req, out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (h *httpEmbeddingClient) Upsert(ctx context.Context, imageID int, embedding []float32) error {

@@ -1,19 +1,28 @@
 "use client";
 
-import { Download, ExternalLink, Link2 } from "lucide-react";
+import { Brush, Download, ExternalLink, Images, Link2 } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
 import { toast } from "sonner";
+import PhotopeaEditor from "@/components/PhotopeaEditor";
 import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/contexts/LocaleContext";
+import { similarImagesPath } from "@/lib/image/similar";
 import { copyText } from "@/lib/copyText";
 
 interface Props {
+    imageId: number;
     source: string;
     filename: string;
     format: string;
+    tags: string[];
+    canUpload: boolean;
+    canReplace: boolean;
 }
 
-export default function ImageActions({ source, filename, format }: Props) {
+export default function ImageActions({ imageId, source, filename, format, tags, canUpload, canReplace }: Props) {
     const { t } = useTranslations();
+    const [editing, setEditing] = useState(false);
     const downloadName = filename.toLowerCase().endsWith(`.${format}`)
         ? filename
         : `${filename}.${format}`;
@@ -24,7 +33,7 @@ export default function ImageActions({ source, filename, format }: Props) {
     };
 
     return (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
             <Button asChild className="flex-1">
                 <a href={source} download={downloadName}>
                     <Download /> {t("image.download")}
@@ -50,6 +59,31 @@ export default function ImageActions({ source, filename, format }: Props) {
                     <ExternalLink />
                 </a>
             </Button>
+            <Button asChild variant="outline" className="w-full">
+                <Link href={similarImagesPath(imageId)}>
+                    <Images /> {t("search.similar")}
+                </Link>
+            </Button>
+            {/* Edits are saved as PNG, which would drop a GIF's animation. */}
+            {canUpload && format !== "gif" && (
+                <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => setEditing(true)}
+                >
+                    <Brush /> {t("image.editInPhotopea")}
+                </Button>
+            )}
+            {editing && (
+                <PhotopeaEditor
+                    imageId={imageId}
+                    source={source}
+                    filename={filename}
+                    tags={tags}
+                    canReplace={canReplace}
+                    onClose={() => setEditing(false)}
+                />
+            )}
         </div>
     );
 }

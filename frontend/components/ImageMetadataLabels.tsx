@@ -8,6 +8,7 @@ const labelKeys = {
     format: "image.format",
     details: "image.details",
     noTags: "image.noTags",
+    unnamed: "image.unnamed",
 } as const;
 
 export default function ImageMetadataLabels({ kind }: { kind: keyof typeof labelKeys }) {

@@ -107,16 +107,11 @@ async def upload_batch(
             print(f"[upload] unsupported image format: {source_url}", file=sys.stderr)
             continue
 
-        # Batch indexes repeat between batches; the content hash is stable and
-        # avoids duplicate filenames across an entire seed run.
-        filename = f"pinterest_{sha256(data)[:16]}{ext}"
+        # Imported images have no name.
+        metadata["data"].append({"tags": []})
 
-        metadata["data"].append(
-            {
-                "name": filename,
-                "tags": [],
-            }
-        )
+        # Only for the multipart form, the server does not store it.
+        filename = f"image{ext}"
 
         content_type = mimetypes.guess_type(filename)[0] or "image/jpeg"
 

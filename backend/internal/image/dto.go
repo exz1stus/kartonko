@@ -3,6 +3,8 @@ package image
 type UploadRequest struct {
 	Name string
 	Tags []string
+	// NotDuplicateOf lists images that the user has seen and says are different.
+	NotDuplicateOf []uint
 }
 
 type UploadBatchRequest struct {

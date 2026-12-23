@@ -30,3 +30,19 @@ func NewUserDataResponse(u *user.User) UserDataResponse {
 
 	return res
 }
+
+type UploaderResponse struct {
+	ID         uint   `json:"id"`
+	Username   string `json:"username"`
+	PictureURL string `json:"picture_url"`
+	ImageCount int64  `json:"image_count"`
+} // @name UploaderResponse
+
+func NewUploaderResponse(u *user.Uploader) UploaderResponse {
+	return UploaderResponse{
+		ID:         u.ID,
+		Username:   u.Username,
+		PictureURL: NewUserDataResponse(&u.User).PictureURL,
+		ImageCount: u.ImageCount,
+	}
+}

@@ -11,12 +11,23 @@ import {
 import { UploadIntent } from "@/lib/image/uploadIntent";
 import { runUploadAction } from "@/lib/image/runUploadAction";
 import { mergeUploadActions } from "@/lib/image/uploadIntent";
+import { findDuplicates } from "@/lib/image/duplicates";
+import { imagePath } from "@/lib/image/imagePath";
+import { ImageDuplicate } from "@/lib/api/generated/model";
+import { useTranslations } from "@/contexts/LocaleContext";
+import useDuplicateDialog from "./useDuplicateDialog";
+import pLimit from "p-limit";
+
+/** Comparing images is slow, so only a few are checked at a time. */
+const duplicateLimit = pLimit(3);
 
 const usePreUpload = () => {
     const hasFile = useUploadStore((state) => state.hasFile);
     const addFiles = useUploadStore((state) => state.addFiles);
     const router = useRouter();
     const pathname = usePathname();
+    const { t } = useTranslations();
+    const confirmDifferent = useDuplicateDialog();
 
     const handleDroppedFiles = async (files: File[], intent: UploadIntent = {}) => {
         const effectiveIntent = {
@@ -56,10 +67,10 @@ const usePreUpload = () => {
             duration: Infinity,
         });
 
-        const updateProgressBar = (completed: number) => {
-            const percentage = Math.round((completed / unique.length) * 100);
+        const updateProgressBar = (completed: number, total = unique.length, label = "Checking files...") => {
+            const percentage = Math.round((completed / total) * 100);
 
-            toast.message("Checking files...", {
+            toast.message(label, {
                 id: toastId,
                 description: (
                     <ProgressBarToast
@@ -71,23 +82,56 @@ const usePreUpload = () => {
         };
 
         try {
-            const { ready: readyFiles, existing } = await checkForHashes(unique, updateProgressBar);
+            const { ready: newFiles, existing } = await checkForHashes(unique, (completed) => updateProgressBar(completed));
+
+            let compared = 0;
+            const checked = await Promise.all(newFiles.map((file) => duplicateLimit(async () => {
+                let duplicates: ImageDuplicate[] = [];
+                try {
+                    duplicates = await findDuplicates(file);
+                } catch (error) {
+                    // The server checks again during the upload.
+                    console.error(error);
+                }
+                updateProgressBar(++compared, newFiles.length, t("upload.comparing"));
+                return { file, duplicates };
+            })));
+
+            const readyFiles: File[] = [];
+            const notDuplicateOf = new Map<File, number[]>();
+            let skipped = 0;
+            for (const { file, duplicates } of checked) {
+                if (duplicates[0]?.certain) {
+                    existing.push(duplicates[0].image);
+                    continue;
+                }
+                if (duplicates.length > 0) {
+                    if (!(await confirmDifferent(file, duplicates))) {
+                        skipped++;
+                        continue;
+                    }
+                    notDuplicateOf.set(file, duplicates.map(({ image }) => image.id));
+                }
+                readyFiles.push(file);
+            }
 
             for (const image of existing) {
                 for (const action of effectiveIntent.actions ?? []) {
                     try {
                         await runUploadAction(action, image.id);
                     } catch (error) {
-                        toast.error(`Could not apply ${action.kind} to ${image.filename}: ${error instanceof Error ? error.message : "Unknown error"}`);
+                        toast.error(`Could not apply ${action.kind} to ${image.filename || `image #${image.id}`}: ${error instanceof Error ? error.message : "Unknown error"}`);
                     }
                 }
             }
 
+            if (existing.length > 0) {
+                toast.error(existing.length === 1 ? t("upload.alreadyExists") : t("upload.alreadyExistCount", { count: existing.length }));
+                if (files.length === 1 && !intent.stayOnPage) router.push(imagePath(existing[0]));
+            }
             if (readyFiles.length === 0) {
-                toast.message(existing.length > 0 ? `${existing.length} existing images processed` : "All files already uploaded", {
-                    id: toastId,
-                    duration: 3000,
-                });
+                if (skipped > 0) toast.message(t("upload.duplicatesSkipped"), { id: toastId, description: null, duration: 3000 });
+                else toast.dismiss(toastId);
                 return;
             }
 
@@ -96,7 +140,7 @@ const usePreUpload = () => {
                 duration: 3000,
             });
 
-            addFiles(readyFiles, effectiveIntent);
+            addFiles(readyFiles, effectiveIntent, notDuplicateOf);
             if (!pathname.startsWith("/upload")) {
                 router.push("/upload");
             }

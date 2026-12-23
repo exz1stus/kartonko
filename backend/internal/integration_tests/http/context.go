@@ -2,6 +2,7 @@ package http_integration_tests
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	imgapi "server/internal/api/image"
+	embeddings "server/internal/embedding"
 	"server/internal/image"
 	imgpkg "server/internal/image"
 	"server/internal/storage"
@@ -57,6 +59,7 @@ type TestContext struct {
 	TagService   tag.TagService
 	Router       *gin.Engine
 	Storage      storage.TestStorage
+	Embeddings   *embeddings.MockEmbeddingsClient
 
 	seedImageCount int
 	seededTags     map[string]struct{}
@@ -128,8 +131,8 @@ func buildUploadRequest(t *testing.T, url string, postMetadata imgapi.ImagePostR
 	body := &bytes.Buffer{}
 	w := multipart.NewWriter(body)
 
-	if len(content) > 0 && postMetadata.Name != "" {
-		if err := WriteFilePart(w, "file", postMetadata.Name, contentType, content); err != nil {
+	if len(content) > 0 {
+		if err := WriteFilePart(w, "file", cmp.Or(postMetadata.Name, "unnamed"), contentType, content); err != nil {
 			t.Fatalf("write file part %v", err)
 		}
 	}
@@ -141,6 +144,12 @@ func buildUploadRequest(t *testing.T, url string, postMetadata imgapi.ImagePostR
 	for _, tag := range postMetadata.Tags {
 		if err := w.WriteField("tags", tag); err != nil {
 			t.Fatalf("failed to write tag field: %v", err)
+		}
+	}
+
+	for _, id := range postMetadata.NotDuplicateOf {
+		if err := w.WriteField("not_duplicate_of", fmt.Sprint(id)); err != nil {
+			t.Fatalf("failed to write duplicate field: %v", err)
 		}
 	}
 
@@ -169,7 +178,7 @@ func buildBatchUploadRequest(t *testing.T, url string, metadataJSON string, file
 	}
 
 	for _, file := range files {
-		if err := WriteFilePart(w, "files", file.image.Name, file.format.MIMEType(), file.content); err != nil {
+		if err := WriteFilePart(w, "files", cmp.Or(file.image.Name, "unnamed"), file.format.MIMEType(), file.content); err != nil {
 			t.Fatalf("failed to write file: %v", err)
 		}
 	}

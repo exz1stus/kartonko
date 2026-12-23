@@ -9,8 +9,10 @@
 export type PostImageBody = {
   /** Image file */
   file: Blob;
-  /** Image name */
-  name: string;
+  /** Image name, unique if given */
+  name?: string;
   /** Array of tags */
   tags?: string[];
+  /** IDs of similar images that are known to be different */
+  not_duplicate_of?: number[];
 };

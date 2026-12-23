@@ -34,6 +34,7 @@ func NewUserHandler(
 }
 
 func (h *Handler) RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterGroup) {
+	public.GET("", h.ListUploaders)
 	public.GET("/:id", h.GetUser)
 	public.GET("/:id/picture", h.GetPicture)
 	public.GET("/name/:name", h.GetUserByName)
@@ -49,6 +50,36 @@ const maxProfilePictureBytes = 5 << 20
 
 func profilePictureKey(id uint) string { return fmt.Sprintf("profile/%d/picture", id) }
 func profilePictureURL(id uint) string { return fmt.Sprintf("/apilocal/user/%d/picture", id) }
+
+// ListUploaders godoc
+// @Summary List users who uploaded images
+// @Description Returns users whose name starts with prefix, those with the most images first
+// @Tags users
+// @Produce json
+// @Param prefix query string false "Username prefix, case-insensitive"
+// @Param cursor query int false "Pagination cursor"
+// @Param limit query int false "Limit results" default(20)
+// @Success 200 {array} UploaderResponse
+// @Failure 400 {object} errors.ErrorResponse
+// @Router /user [get]
+// @ID ListUploaders
+func (h *Handler) ListUploaders(c *gin.Context) {
+	cursor, limit, err := helpers.GetCursorLimit(c)
+	if err != nil {
+		errors.RespondError(c, err)
+		return
+	}
+	uploaders, err := h.userService.SearchUploaders(c, c.Query("prefix"), cursor, limit)
+	if err != nil {
+		errors.RespondError(c, err)
+		return
+	}
+	responses := make([]UploaderResponse, 0, len(uploaders))
+	for _, uploader := range uploaders {
+		responses = append(responses, NewUploaderResponse(&uploader))
+	}
+	helpers.RespondJSON(c, http.StatusOK, responses)
+}
 
 // UploadPicture stores a profile picture in object storage and updates the profile URL.
 func (h *Handler) UploadPicture(c *gin.Context) {

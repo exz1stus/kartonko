@@ -4,13 +4,14 @@ import logging
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from PIL import Image
 
 from app.clients.gemma import GemmaClient
 from app.clients.qdrant import QdrantVectorRepository
 from app.config import Settings, get_settings
 from app.protocols import EmbeddingService, SearchService, VectorRepository
+from app.services.comparison import compare
 from app.services.embeddings import ModelEmbeddingService
 from app.services.search import VectorSearchService
 
@@ -114,6 +115,18 @@ async def generate_embeddings_batch(
     }
 
 
+@router.get("/vectors/{image_id}")
+async def get_embedding(
+    image_id: int,
+    vector_repository: Annotated[VectorRepository, Depends(get_vector_repository)],
+):
+    """Return the stored embedding of an image."""
+    embedding = vector_repository.get(image_id)
+    if embedding is None:
+        raise HTTPException(status_code=404, detail="Image has no embedding")
+    return {"embedding": embedding, "dimension": len(embedding)}
+
+
 @router.put("/vectors/{image_id}")
 async def upsert_embedding(
     image_id: int,
@@ -158,3 +171,23 @@ async def search_by_image(
     image = await read_image(file)
     results = await search_service.search_by_image(image, limit, score_threshold)
     return {"results": results}
+
+
+# Not async, so that comparing does not block other requests.
+@router.post("/images/compare")
+def compare_images(
+    file: Annotated[UploadFile, File(...)],
+    keys: Annotated[list[str], Form(...)],
+    candidates: Annotated[list[UploadFile] | None, File()] = None,
+):
+    """Tell how much of an image each candidate shares, even if it was edited.
+
+    `keys` are the SHA-256 hashes of the candidates. Send them alone first, and
+    then again for the ones in `missing`, with files that have the key as name.
+    """
+    files = {c.filename or "": c.file.read() for c in candidates or []}
+    try:
+        scores, missing = compare(file.file.read(), keys, files)
+    except (OSError, ValueError, Image.DecompressionBombError) as e:
+        raise HTTPException(status_code=400, detail=f"Invalid image file: {e}")
+    return {"scores": scores, "missing": missing}

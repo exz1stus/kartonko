@@ -18,6 +18,10 @@ type UserRepository interface {
 	GetByEmail(ctx context.Context, email string) (*User, error)
 	GetByProviderID(ctx context.Context, providerID string) (*User, error)
 
+	// SearchUploaders lists users with images whose name starts with prefix,
+	// ignoring case. Those with the most images come first.
+	SearchUploaders(ctx context.Context, prefix string, cursor, limit int) ([]Uploader, error)
+
 	Update(ctx context.Context, user *User) error
 
 	Delete(ctx context.Context, userID uint) error
@@ -48,6 +52,20 @@ func (r *userRepository) Get(ctx context.Context, id uint) (*User, error) {
 	var user User
 	err := r.db.WithContext(ctx).Where("id = ?", id).First(&user).Error
 	return &user, err
+}
+
+func (r *userRepository) SearchUploaders(ctx context.Context, prefix string, cursor, limit int) ([]Uploader, error) {
+	uploaders := make([]Uploader, 0, limit)
+	err := r.db.WithContext(ctx).Model(&User{}).
+		Joins("JOIN image_metadata ON image_metadata.user_id = users.id AND image_metadata.deleted_at IS NULL").
+		Where("starts_with(LOWER(users.username), LOWER(?))", prefix).
+		Select("users.*, COUNT(image_metadata.id) AS image_count").
+		Group("users.id").
+		Order("image_count DESC, users.username ASC").
+		Offset(cursor).
+		Limit(limit).
+		Scan(&uploaders).Error
+	return uploaders, err
 }
 
 func (r *userRepository) GetByUsername(ctx context.Context, username string) (*User, error) {

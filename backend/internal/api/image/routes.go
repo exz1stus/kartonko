@@ -17,11 +17,16 @@ func (h *Handler) RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterG
 	public.GET("/name/:name/thumb", h.GetRawThumbnailByName)
 	public.GET("/hash/:hash/thumb", h.GetRawThumbnailByHash)
 
+	public.POST("/similar", h.PostSimilarImage)
+	public.GET("/:id/similar", h.GetSimilarImage)
+
 	protected.GET("/:id/processing", h.GetImageProcessing)
 	protected.PATCH("/:id", h.PatchImage)
+	protected.PUT("/:id/file", h.PutImageFile)
 
 	protected.POST("", h.PostImage)
 	protected.POST("/batch", h.PostImagesBatch)
+	protected.POST("/duplicates", h.PostImageDuplicates)
 
 	protected.DELETE("", h.DeleteImagesByQuery)
 	protected.DELETE("/:id", h.DeleteImage)

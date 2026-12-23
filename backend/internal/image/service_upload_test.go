@@ -3,11 +3,13 @@ package image_test
 import (
 	"bytes"
 	"context"
+	stderrors "errors"
 	"mime/multipart"
 	"net/textproto"
 	"server/internal/api/transaction"
 	"server/internal/image"
 	"server/internal/processing"
+	"server/internal/ranking"
 	"server/internal/tag"
 	"server/internal/testutil"
 
@@ -50,6 +52,8 @@ func (q testQueue) Enqueue(_ *gorm.DB, imageID uint) error {
 	return nil
 }
 
+func (testQueue) Requeue(_ *gorm.DB, _ uint) error { return nil }
+
 func (testQueue) Cancel(_ *gorm.DB, _ []uint) error { return nil }
 
 func TestUpload_Success(t *testing.T) {
@@ -67,6 +71,10 @@ func TestUpload_Success(t *testing.T) {
 	imageRepo.EXPECT().
 		ExistsByName(mock.Anything, name).
 		Return(false, nil).Once()
+
+	imageRepo.EXPECT().Fingerprints(mock.Anything).Return(nil, nil).Once()
+	embeddingsService := embeddingMocks.NewMockEmbeddingsService(t)
+	embeddingsService.EXPECT().NearestImages(mock.Anything, data, mock.Anything).Return(nil, nil).Once()
 
 	txRepo := imageMocks.NewMockImageRepository(t)
 	imageRepo.EXPECT().
@@ -95,7 +103,7 @@ func TestUpload_Success(t *testing.T) {
 		Return(nil).Once()
 
 	enqueued := uint(0)
-	service := image.NewImageService(imageRepo, nil, logService, objectsService, nil, transaction.TestRunner{}, testQueue{enqueued: &enqueued})
+	service := image.NewImageService(imageRepo, nil, logService, objectsService, embeddingsService, transaction.TestRunner{}, testQueue{enqueued: &enqueued})
 	resImg, err := service.Upload(
 		context.Background(),
 		userID,
@@ -114,6 +122,7 @@ func TestUpload_Success(t *testing.T) {
 	require.Equal(t, tags, tag.TagsToStrings(resImg.Tags))
 	require.Equal(t, processing.Pending, resImg.EmbeddingStatus)
 	require.Equal(t, resImg.ID, enqueued)
+	require.NotNil(t, resImg.PerceptualHash)
 }
 
 func TestUpload_RejectsDuplicateName(t *testing.T) {
@@ -172,6 +181,10 @@ func TestSearch_TextFiltersBeforePagingAndKeepsRankOrder(t *testing.T) {
 
 	imageRepo := imageMocks.NewMockImageRepository(t)
 	imageRepo.EXPECT().
+		MatchCandidates(mock.Anything, []string{"a", "playful", "pet"}).
+		Return(nil, nil).
+		Once()
+	imageRepo.EXPECT().
 		FilterIDs(mock.Anything, query, []uint{5, 42, 6, 7, 3}).
 		Return([]uint{3, 5, 7, 42}, nil).
 		Once()
@@ -188,8 +201,36 @@ func TestSearch_TextFiltersBeforePagingAndKeepsRankOrder(t *testing.T) {
 	require.Equal(t, []uint{42, 7}, []uint{results[0].ID, results[1].ID})
 }
 
+func TestRanker(t *testing.T) {
+	outage := stderrors.New("embeddings are down")
+	setup := func(similar []uint, err error) image.Ranker {
+		repo := imageMocks.NewMockImageRepository(t)
+		repo.EXPECT().MatchCandidates(mock.Anything, []string{"skeletn"}).
+			Return([]ranking.Candidate{{ID: 3, Filename: "skeleton.png"}}, nil).Maybe()
+		embeddingsService := embeddingMocks.NewMockEmbeddingsService(t)
+		embeddingsService.EXPECT().SearchIDs(mock.Anything, mock.Anything).Return(similar, err).Once()
+		return image.NewRanker(repo, embeddingsService)
+	}
+
+	ids, err := setup([]uint{1, 2, 3}, nil).Rank(context.Background(), &image.Query{Text: "skeletn"})
+	require.NoError(t, err)
+	require.Equal(t, []uint{3, 1, 2}, ids)
+
+	ids, err = setup([]uint{1, 2, 3}, nil).Rank(context.Background(), &image.Query{Semantic: "skeletn"})
+	require.NoError(t, err)
+	require.Equal(t, []uint{1, 2, 3}, ids, "semantic queries ignore names")
+
+	ids, err = setup(nil, outage).Rank(context.Background(), &image.Query{Text: "skeletn"})
+	require.NoError(t, err)
+	require.Equal(t, []uint{3}, ids, "names stay searchable during an outage")
+
+	_, err = setup(nil, outage).Rank(context.Background(), &image.Query{Semantic: "skeletn"})
+	require.ErrorIs(t, err, outage)
+}
+
 func TestDeleteByQuery_RejectsText(t *testing.T) {
 	service := image.NewImageService(imageMocks.NewMockImageRepository(t), nil, nil, nil, nil, nil, nil)
-	errs := service.DeleteByQuery(context.Background(), 1, image.NewQueryBuilder().Prefix("a").Text("cat").Build())
-	require.Len(t, errs, 1)
+	for _, query := range []*image.Query{{Prefix: "a", Text: "cat"}, {Prefix: "a", Semantic: "cat"}, {Prefix: "a", Filters: make([]image.Filter, 1)}} {
+		require.Len(t, service.DeleteByQuery(context.Background(), 1, query), 1)
+	}
 }

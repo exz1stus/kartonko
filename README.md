@@ -34,19 +34,69 @@ again after a change. Queue them once the new embedding service is running:
 docker exec -i postgresql sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < deploy/reembed.sql
 ```
 
+## Duplicates
+
+A new image is compared with the uploaded ones, even if it was recompressed,
+cropped, mirrored, captioned or edited. The score is the share of the image that
+is unchanged:
+
+| Score | Result |
+|---|---|
+| 0.9 and above | Rejected as existing. A single dropped image opens the page of the existing one |
+| 0.4 to 0.9 | Both images are shown and the user decides |
+| below 0.4 | Uploaded |
+
+API clients get status 409 with `duplicates`, and can send the IDs of similar
+images that are different as `not_duplicate_of`. `POST /image/duplicates` only
+checks. The worker adds the perceptual hashes of older images when it starts.
+The reasons are in `docs/decisions/2026-12-23-duplicate-images.md`.
+
 # Search
 
 The searchbar takes plain text and `key:value` filters, for example
-`prefix:pinterest_ tag:cat old man, smiling!`. Everything has to match.
+`prefix:summer_ tag:cat old man, smiling!`. Everything has to match.
 
 | Input | Finds |
 |---|---|
-| `old man, smiling!` | Images similar to the description, best match first. Any symbols are allowed |
-| `semantic:old_man` | The same as plain text; `_` stands for a space |
-| `prefix:pinterest_` | Images whose file name starts with the value |
+| `old man, smiling!` | Images whose name, tags or content match, best match first. Any symbols are allowed |
+| `semantic:old_man` | Images that show this, whatever their name and tags; `_` stands for a space |
+| `prefix:summer_` | Images whose file name starts with the value |
 | `tag:cat` | Images with the tag. Repeat it to require several tags |
 | `user:alice` | Images uploaded by the user |
+| `board:my-cats` | Images on the board, by its name or address |
+| `format:png` | Images of this format: `jpg`, `png` or `gif` |
+| `resolution:hd` | Images whose shorter side is at least that long: `hd`, `fhd`, `2k` or `qhd` (1440p), `4k`, `8k`, `1080p`. `2mp` counts megapixels |
+| `resolution:1920x1080` | Images of exactly this size. `1920x` and `x1080` check one side |
+| `resolution:<hd`, `resolution:>=1920x1080` | Other comparisons: `<`, `<=`, `>`, `>=`, `=` |
 
-Quote values with spaces: `semantic:"old man"`. Unknown keys are plain text.
-The API takes the same filters as the `text`, `prefix`, `tags` and `username`
-query parameters.
+After `tag:`, `user:` and `board:` the bar suggests existing values with their number of
+images. Once you start typing a `prefix:`, it lists the images that match.
+
+Filters combine with operators:
+
+| Input | Finds |
+|---|---|
+| `!user:alice`, `!semantic:dog` | Images not uploaded by alice, images that do not clearly show a dog |
+| `tag:cat\|dog` | Either tag |
+| `tag:cat&dog`, `tag:cat,dog` | Both tags. The comma only works for tags |
+| `tag:(cat\|dog)&!sad` | A cat or a dog, but not sad |
+| `(tag:cat \| user:bob) !prefix:pin_` | Operators work across keys |
+
+A key applies to all values up to the next key, so `!tag:cat|dog` leaves out
+both. `&` binds tighter than `|`, and separate filters all have to match. In
+plain text these symbols mean nothing special.
+
+Drop an image on the searchbar, from the gallery or as a file, to find similar
+ones, or use the button on its page (`/?similar=<image ID>`). It combines with text and filters, and the image is not stored.
+
+Quote values with spaces or operators: `semantic:"old man"`. Unknown keys are
+plain text.
+The API takes the same filters as the `text`, `semantic`, `prefix`, `tags` and
+`username` query parameters, and expressions as `filter`.
+
+Plain text allows typos (`pintrest`), unfinished words (`skel`) and other
+alphabets (`скелет` finds `skeleton`). An exact name comes first, followed by
+matching names and tags merged with images that look like the description. Rare
+words count more than ones that most names share. The rules are in
+`backend/internal/ranking`; names and tags are looked up with the Postgres
+`pg_trgm` extension, which the backend enables on start.

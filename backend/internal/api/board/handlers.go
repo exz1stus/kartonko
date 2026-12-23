@@ -3,6 +3,7 @@ package board
 import (
 	"net/http"
 	"server/internal/api/helpers"
+	imageapi "server/internal/api/image"
 	"server/internal/board"
 	"server/internal/errors"
 	"server/internal/image"
@@ -244,7 +245,10 @@ func (h *Handler) DeleteBoard(c *gin.Context) {
 // @Param cursor query int false "Pagination cursor"
 // @Param limit query int false "Limit results" default(20)
 // @Param prefix query string false "Image filename prefix"
-// @Param text query string false "Natural-language semantic query, results are ordered by similarity"
+// @Param text query string false "Matches names, tags and image content, allowing typos and transliteration. Best match first"
+// @Param semantic query string false "Description of the image content only. Best match first"
+// @Param similar query string false "Vector of an image from POST /image/similar. Most similar first"
+// @Param filter query string false "Expression of prefix:, tag:, user:, board:, format:, resolution: and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_"
 // @Param username query string false "Filter by uploader username"
 // @Param tags query []string false "Image tags" collectionFormat(csv)
 // @Success 200 {array} BoardItemResponse
@@ -272,9 +276,22 @@ func (h *Handler) ListBoardImages(c *gin.Context) {
 			}
 		}
 	}
+	filters, err := image.ParseFilters(c.Query("filter"))
+	if err != nil {
+		errors.RespondError(c, errors.WrapBadRequest(err))
+		return
+	}
+	similar, err := imageapi.ParseSimilar(c)
+	if err != nil {
+		errors.RespondError(c, errors.WrapBadRequest(err))
+		return
+	}
 	query := image.NewQueryBuilder().
 		Prefix(c.Query("prefix")).
 		Text(strings.TrimSpace(c.Query("text"))).
+		Semantic(strings.TrimSpace(c.Query("semantic"))).
+		Similar(similar).
+		Filters(filters).
 		Tags(tags).
 		Cursor(cursor).
 		Limit(limit).

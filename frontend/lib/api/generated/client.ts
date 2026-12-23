@@ -22,21 +22,27 @@ import type {
   GetHealthCheck200,
   GetImagesByQueryParams,
   GetTagsParams,
+  ImageDuplicate,
   ImageMetadata,
   ImagePatchRequest,
   ImagePostBatchResponse,
   ImageProcessing,
   ListBoardImagesParams,
   ListBoardsParams,
+  ListUploadersParams,
   LoginResponse,
   PostImageBody,
+  PostImageDuplicatesBody,
   PostImagesBatchBody,
   PostLogout200,
+  PutImageFileBody,
+  SimilarImageResponse,
   TagBatchResponse,
   TagPatchRequest,
   TagPostBatchRequest,
   TagPostRequest,
   TagResponse,
+  UploaderResponse,
   UserDataResponse,
   UserUserPatchRequest
 } from './model';
@@ -571,9 +577,14 @@ export const getPostImageUrl = () => {
 export const postImage = async (postImageBody: PostImageBody, options?: Parameters<typeof clientMutator>[1]): Promise<ImageMetadata> => {
     const formData = new FormData();
 formData.append(`file`, postImageBody.file);
-formData.append(`name`, postImageBody.name);
+if(postImageBody.name !== undefined) {
+ formData.append(`name`, postImageBody.name);
+ }
 if(postImageBody.tags !== undefined) {
  postImageBody.tags.forEach(value => formData.append(`tags`, value));
+ }
+if(postImageBody.not_duplicate_of !== undefined) {
+ postImageBody.not_duplicate_of.forEach(value => formData.append(`not_duplicate_of`, value.toString()));
  }
 
   return clientMutator<ImageMetadata>(getPostImageUrl(),
@@ -638,6 +649,33 @@ formData.append(`metadata`, postImagesBatchBody.metadata);
 formData.append(`files`, postImagesBatchBody.files);
 
   return clientMutator<ImagePostBatchResponse>(getPostImagesBatchUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+export const getPostImageDuplicatesUrl = () => {
+
+
+
+
+  return `/image/duplicates`
+}
+
+/**
+ * Returns uploaded images that this one may be a copy of, even if it was recompressed, cropped or edited. Best match first. The image is not stored
+ * @summary Find existing copies of an image
+ */
+export const postImageDuplicates = async (postImageDuplicatesBody: PostImageDuplicatesBody, options?: Parameters<typeof clientMutator>[1]): Promise<ImageDuplicate[]> => {
+    const formData = new FormData();
+formData.append(`file`, postImageDuplicatesBody.file);
+
+  return clientMutator<ImageDuplicate[]>(getPostImageDuplicatesUrl(),
   {
     ...options,
     method: 'POST'
@@ -823,6 +861,33 @@ export const getRawThumbnailByName = async (name: string, options?: Parameters<t
 
 
 
+export const getPostSimilarImageUrl = () => {
+
+
+
+
+  return `/image/similar`
+}
+
+/**
+ * Returns the vector of an image to search with. The image is not stored
+ * @summary Prepare a search by image
+ */
+export const postSimilarImage = async (postImageDuplicatesBody: PostImageDuplicatesBody, options?: Parameters<typeof clientMutator>[1]): Promise<SimilarImageResponse> => {
+    const formData = new FormData();
+formData.append(`file`, postImageDuplicatesBody.file);
+
+  return clientMutator<SimilarImageResponse>(getPostSimilarImageUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
 export const getGetImageUrl = (id: number,) => {
 
 
@@ -904,6 +969,34 @@ return clientMutator<ImageMetadata>(getPatchImageUrl(id),
 
 
 
+export const getPutImageFileUrl = (id: number,) => {
+
+
+
+
+  return `/image/${id}/file`
+}
+
+/**
+ * Keeps the ID, name, tags and boards. The old file is deleted. Allowed for the uploader and moderators.
+ * @summary Replaces the file of an image
+ */
+export const putImageFile = async (id: number,
+    putImageFileBody: PutImageFileBody, options?: Parameters<typeof clientMutator>[1]): Promise<ImageMetadata> => {
+    const formData = new FormData();
+formData.append(`file`, putImageFileBody.file);
+
+  return clientMutator<ImageMetadata>(getPutImageFileUrl(id),
+  {
+    ...options,
+    method: 'PUT'
+    ,
+    body: formData
+  }
+);}
+
+
+
 export const getGetImageProcessingUrl = (id: number,) => {
 
 
@@ -944,6 +1037,31 @@ export const getGetRawImageUrl = (id: number,) => {
 export const getRawImage = async (id: number, options?: Parameters<typeof clientMutator>[1]): Promise<Blob> => {
 
   return clientMutator<Blob>(getGetRawImageUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getGetSimilarImageUrl = (id: number,) => {
+
+
+
+
+  return `/image/${id}/similar`
+}
+
+/**
+ * Returns the vector of an uploaded image to search with. Not found while the image is still being processed
+ * @summary Prepare a search by an uploaded image
+ */
+export const getSimilarImage = async (id: number, options?: Parameters<typeof clientMutator>[1]): Promise<SimilarImageResponse> => {
+
+  return clientMutator<SimilarImageResponse>(getGetSimilarImageUrl(id),
   {
     ...options,
     method: 'GET'
@@ -1234,6 +1352,38 @@ return clientMutator<TagResponse>(getPatchTagUrl(id),
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(tagPatchRequest)
+  }
+);}
+
+
+
+export const getListUploadersUrl = (params?: ListUploadersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/user?${stringifiedParams}` : `/user`
+}
+
+/**
+ * Returns users whose name starts with prefix, those with the most images first
+ * @summary List users who uploaded images
+ */
+export const listUploaders = async (params?: ListUploadersParams, options?: Parameters<typeof clientMutator>[1]): Promise<UploaderResponse[]> => {
+
+  return clientMutator<UploaderResponse[]>(getListUploadersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useDialog } from "@/contexts/AlertDialogContext";
 import TagSelector from "@/components/Tags/TagSelector";
+import { imagePath } from "@/lib/image/imagePath";
 import { sanitizeName } from "@/lib/sanitizeName";
 import ApiError from "@/lib/api/error";
 import { useTranslations } from "@/contexts/LocaleContext";
@@ -48,9 +49,8 @@ const EditImage = ({ image }: Props) => {
                 filename === image.filename
                     ? filename
                     : sanitizeName(filename.trim());
-            if (!nextFilename) throw new Error(t("image.nameEmpty"));
 
-            if (nextFilename !== image.filename) {
+            if (nextFilename && nextFilename !== image.filename) {
                 try {
                     const existing = await getImageByName(nextFilename);
                     if (existing.id !== image.id) {
@@ -89,7 +89,7 @@ const EditImage = ({ image }: Props) => {
             );
             setEditing(false);
             setNewTags([]);
-            router.replace(`/image/${encodeURIComponent(updated.filename)}`);
+            router.replace(imagePath(updated));
             router.refresh();
         } finally {
             setPending(false);
@@ -107,7 +107,7 @@ const EditImage = ({ image }: Props) => {
 
     const removeImage = useCallback(async () => {
         if (pending) return;
-        const confirmed = await confirm(t("image.deleteConfirm", { name: image.filename }), {
+        const confirmed = await confirm(t("image.deleteConfirm", { name: image.filename || t("image.unnamed") }), {
             title: t("image.delete"),
             confirmText: t("common.delete"),
         });
@@ -169,6 +169,7 @@ const EditImage = ({ image }: Props) => {
                 <input
                     autoFocus
                     className="px-3 py-2 text-base field-fill"
+                    placeholder={t("image.unnamed")}
                     value={filename}
                     onChange={(event) =>
                         setFilename(sanitizeName(event.target.value))

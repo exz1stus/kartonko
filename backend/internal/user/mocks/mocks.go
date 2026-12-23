@@ -18,10 +18,19 @@ func NewMockUserRepository(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockUserRepository {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockUserRepository{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -557,6 +566,86 @@ func (_c *MockUserRepository_GetByUsername_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
+// SearchUploaders provides a mock function for the type MockUserRepository
+func (_mock *MockUserRepository) SearchUploaders(ctx context.Context, prefix string, cursor int, limit int) ([]user.Uploader, error) {
+	ret := _mock.Called(ctx, prefix, cursor, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SearchUploaders")
+	}
+
+	var r0 []user.Uploader
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]user.Uploader, error)); ok {
+		return returnFunc(ctx, prefix, cursor, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []user.Uploader); ok {
+		r0 = returnFunc(ctx, prefix, cursor, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]user.Uploader)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) error); ok {
+		r1 = returnFunc(ctx, prefix, cursor, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserRepository_SearchUploaders_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SearchUploaders'
+type MockUserRepository_SearchUploaders_Call struct {
+	*mock.Call
+}
+
+// SearchUploaders is a helper method to define mock.On call
+//   - ctx context.Context
+//   - prefix string
+//   - cursor int
+//   - limit int
+func (_e *MockUserRepository_Expecter) SearchUploaders(ctx any, prefix any, cursor any, limit any) *MockUserRepository_SearchUploaders_Call {
+	return &MockUserRepository_SearchUploaders_Call{Call: _e.mock.On("SearchUploaders", ctx, prefix, cursor, limit)}
+}
+
+func (_c *MockUserRepository_SearchUploaders_Call) Run(run func(ctx context.Context, prefix string, cursor int, limit int)) *MockUserRepository_SearchUploaders_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserRepository_SearchUploaders_Call) Return(uploaders []user.Uploader, err error) *MockUserRepository_SearchUploaders_Call {
+	_c.Call.Return(uploaders, err)
+	return _c
+}
+
+func (_c *MockUserRepository_SearchUploaders_Call) RunAndReturn(run func(ctx context.Context, prefix string, cursor int, limit int) ([]user.Uploader, error)) *MockUserRepository_SearchUploaders_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetPrivilege provides a mock function for the type MockUserRepository
 func (_mock *MockUserRepository) SetPrivilege(ctx context.Context, userID uint, privilege user.Privilege) error {
 	ret := _mock.Called(ctx, userID, privilege)
@@ -736,10 +825,19 @@ func NewMockUserService(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockUserService {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockUserService{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -1437,6 +1535,86 @@ func (_c *MockUserService_GetByUsername_Call) Return(user1 *user.User, err error
 }
 
 func (_c *MockUserService_GetByUsername_Call) RunAndReturn(run func(ctx context.Context, username string) (*user.User, error)) *MockUserService_GetByUsername_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SearchUploaders provides a mock function for the type MockUserService
+func (_mock *MockUserService) SearchUploaders(ctx context.Context, prefix string, cursor int, limit int) ([]user.Uploader, error) {
+	ret := _mock.Called(ctx, prefix, cursor, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SearchUploaders")
+	}
+
+	var r0 []user.Uploader
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]user.Uploader, error)); ok {
+		return returnFunc(ctx, prefix, cursor, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []user.Uploader); ok {
+		r0 = returnFunc(ctx, prefix, cursor, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]user.Uploader)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) error); ok {
+		r1 = returnFunc(ctx, prefix, cursor, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserService_SearchUploaders_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SearchUploaders'
+type MockUserService_SearchUploaders_Call struct {
+	*mock.Call
+}
+
+// SearchUploaders is a helper method to define mock.On call
+//   - ctx context.Context
+//   - prefix string
+//   - cursor int
+//   - limit int
+func (_e *MockUserService_Expecter) SearchUploaders(ctx any, prefix any, cursor any, limit any) *MockUserService_SearchUploaders_Call {
+	return &MockUserService_SearchUploaders_Call{Call: _e.mock.On("SearchUploaders", ctx, prefix, cursor, limit)}
+}
+
+func (_c *MockUserService_SearchUploaders_Call) Run(run func(ctx context.Context, prefix string, cursor int, limit int)) *MockUserService_SearchUploaders_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserService_SearchUploaders_Call) Return(uploaders []user.Uploader, err error) *MockUserService_SearchUploaders_Call {
+	_c.Call.Return(uploaders, err)
+	return _c
+}
+
+func (_c *MockUserService_SearchUploaders_Call) RunAndReturn(run func(ctx context.Context, prefix string, cursor int, limit int) ([]user.Uploader, error)) *MockUserService_SearchUploaders_Call {
 	_c.Call.Return(run)
 	return _c
 }

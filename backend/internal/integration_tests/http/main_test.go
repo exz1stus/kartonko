@@ -25,7 +25,8 @@ func setupContext(t *testing.T) (*TestContext, func()) {
 		t.Fatalf("failed to init gorm: %s", err.Error())
 	}
 	testStorage := storage.NewMockTestStorage()
-	app := api.NewApp(db, testStorage, embeddings.NewMockEmbeddingsClient())
+	embeddingsClient := embeddings.NewMockEmbeddingsClient()
+	app := api.NewApp(db, testStorage, embeddingsClient)
 	api := api.NewAPI(app, "test-secret")
 	api.InitRoutes(TestAuthMiddleware(app.UserService))
 
@@ -40,6 +41,7 @@ func setupContext(t *testing.T) (*TestContext, func()) {
 		testStorage,
 	)
 
+	ctx.Embeddings = embeddingsClient
 	ctx.setupUserID = 1
 	ctx.seededTags = make(map[string]struct{})
 

@@ -93,6 +93,16 @@ class QdrantVectorRepository(VectorRepository):
             collection_name=self.settings.qdrant_collection, points_selector=[id]
         )
 
+    def get(self, id: int) -> list[float] | None:
+        """Return a stored vector, or None if there is none."""
+        points = self.client.retrieve(
+            collection_name=self.settings.qdrant_collection,
+            ids=[id],
+            with_payload=False,
+            with_vectors=True,
+        )
+        return points[0].vector if points else None
+
     def search(
         self,
         vector: list[float],

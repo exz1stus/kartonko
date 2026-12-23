@@ -31,6 +31,11 @@ class VectorRepository(Protocol):
         ...
 
     @abstractmethod
+    def get(self, id: int) -> list[float] | None:
+        """Return a stored vector, or None if there is none."""
+        ...
+
+    @abstractmethod
     def search(
         self,
         vector: list[float],

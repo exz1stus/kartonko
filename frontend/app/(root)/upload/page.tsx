@@ -10,7 +10,10 @@ import useUploadStore, {
 import { ArrowLeft, ArrowRight, UploadIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import usePreUpload from "@/hooks/usePreUpload";
+import useDuplicateDialog from "@/hooks/useDuplicateDialog";
+import { imagePath } from "@/lib/image/imagePath";
 import { toast } from "sonner";
 import CaptchaButton from "@/components/UploadImage/CaptchaButton";
 import { useShallow } from "zustand/react/shallow";
@@ -76,6 +79,7 @@ const UploadPage = () => {
     };
 
     const handleDroppedFiles = usePreUpload();
+    const confirmDifferent = useDuplicateDialog();
 
     const removeCurrentImage = useCallback(() => {
         const item = storeImages[imageIndex];
@@ -179,15 +183,19 @@ const UploadPage = () => {
         setLoading(true);
         const toastId = toast.loading(t("upload.prepare"));
         try {
-            const allPending = useUploadStore
+            // The server accepts images without a name, but people have to give one.
+            const notUploaded = useUploadStore
                 .getState()
                 .items.filter((item) => !item.uploadedImageId);
+            for (const item of notUploaded.filter((item) => !item.name))
+                useUploadStore.getState().setItemError(item.id, t("image.nameEmpty"));
+            const allPending = notUploaded.filter((item) => item.name);
             const pending = user?.privilege === "Moderator" ? allPending : allPending.slice(0, 50);
             for (const item of allPending.slice(pending.length))
                 useUploadStore.getState().setItemError(item.id, t("upload.standardLimit"));
             if (pending.length > 0) {
                 const session = await createUploadSession(captchaToken ?? "");
-                const totalBytes = pending.reduce((sum, item) => sum + item.file.size, 0);
+                let totalBytes = pending.reduce((sum, item) => sum + item.file.size, 0);
                 let sentBytes = 0;
                 let processed = 0;
                 let lastPercent = -1;
@@ -222,6 +230,7 @@ const UploadPage = () => {
                             name: item.name,
                             tags: item.tags,
                             newTags: item.newTags,
+                            not_duplicate_of: item.notDuplicateOf,
                         })),
                         common_tags: [],
                     };
@@ -238,12 +247,27 @@ const UploadPage = () => {
                         );
                         if (!response.results || response.results.length !== chunk.length)
                             throw new Error("Upload server did not return per-image results");
-                        response.results.forEach((result) => {
-                            if (result.image)
-                                useUploadStore.getState().markUploaded(result.client_id, result.image.id);
-                            else
-                                useUploadStore.getState().setItemError(result.client_id, result.error || t("upload.failed"));
-                        });
+                        for (const result of response.results) {
+                            const store = useUploadStore.getState();
+                            const duplicates = result.duplicates ?? [];
+                            if (result.image) {
+                                store.markUploaded(result.client_id, result.image.id);
+                            } else if (duplicates[0]?.certain) {
+                                store.setItemError(result.client_id, t("upload.alreadyExists"), duplicates[0].image);
+                            } else if (duplicates.length > 0) {
+                                // Uploaded since the image was queued, often as part of the same queue.
+                                const item = chunk.find(({ id }) => id === result.client_id)!;
+                                if (await confirmDifferent(item.file, duplicates)) {
+                                    store.allowSimilar(item.id, duplicates.map(({ image }) => image.id));
+                                    pending.push(useUploadStore.getState().items.find(({ id }) => id === item.id)!);
+                                    totalBytes += item.file.size;
+                                } else {
+                                    store.removeItems([item.id]);
+                                }
+                            } else {
+                                store.setItemError(result.client_id, result.error || t("upload.failed"));
+                            }
+                        }
                         quotaReached = response.results.some((result) => result.error?.includes("upload limit reached"));
                     } catch (error) {
                         const message = error instanceof Error ? error.message : t("upload.failed");
@@ -474,7 +498,12 @@ const UploadPage = () => {
                                             role="alert"
                                             className="text-red-500 text-sm"
                                         >
-                                            {storeImages[imageIndex].error}
+                                            {storeImages[imageIndex].error}{" "}
+                                            {storeImages[imageIndex].duplicateOf && (
+                                                <Link href={imagePath(storeImages[imageIndex].duplicateOf)} className="underline">
+                                                    {t("upload.showExisting")}
+                                                </Link>
+                                            )}
                                         </p>
                                     )}
                                     <div className="flex justify-center items-center gap-4 mt-auto pt-6 border-surface-20 border-t w-full">

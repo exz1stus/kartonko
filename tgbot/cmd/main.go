@@ -84,11 +84,12 @@ func handleInlineQuery(bot *tgbotapi.BotAPI, update tgbotapi.Update) {
 	results := []tgbotapi.InlineQueryResultPhoto{}
 
 	for _, img := range images {
-		name := url.QueryEscape(img.Filename)
+		// By ID, because an image can have no name.
+		source := fmt.Sprintf("%s/image/%d", API_ORIGIN, img.ID)
 		photo := tgbotapi.NewInlineQueryResultPhotoWithThumb(
 			fmt.Sprintf("%d", img.ID),
-			API_ORIGIN+"/image/name/"+name+"/raw",
-			API_ORIGIN+"/image/name/"+name+"."+img.Format+"/thumb",
+			source+"/raw",
+			source+"/thumb",
 		)
 		photo.Title = img.Filename
 		photo.Caption = img.Filename

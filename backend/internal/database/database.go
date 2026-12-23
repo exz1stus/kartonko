@@ -38,10 +38,33 @@ func InitGorm(dialector gorm.Dialector, config *gorm.Config) (*gorm.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to auto migrate database: %w", err)
 	}
+	if db.Name() == "postgres" {
+		if err := createSearchIndexes(db); err != nil {
+			return nil, fmt.Errorf("failed to create search indexes: %w", err)
+		}
+	}
 	if err := log.BackfillGroups(db); err != nil {
 		return nil, fmt.Errorf("failed to group existing audit entries: %w", err)
 	}
 	return db, nil
+}
+
+// createSearchIndexes sets up typo-tolerant lookup of names and tags.
+func createSearchIndexes(db *gorm.DB) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		for _, statement := range []string{
+			// The backend and worker start together and would race otherwise.
+			"SELECT pg_advisory_xact_lock(hashtext('search_indexes'))",
+			"CREATE EXTENSION IF NOT EXISTS pg_trgm",
+			"CREATE INDEX IF NOT EXISTS idx_image_metadata_filename_trgm ON image_metadata USING gin (filename gin_trgm_ops)",
+			"CREATE INDEX IF NOT EXISTS idx_tags_name_trgm ON tags USING gin (name gin_trgm_ops)",
+		} {
+			if err := tx.Exec(statement).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func MustInitPostgreDB() *gorm.DB {

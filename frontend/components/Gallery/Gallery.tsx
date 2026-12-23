@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { SearchQuery, ImageSearch } from "./ImageSearch";
 import { emptyForUnknownUser } from "@/lib/query";
+import { SimilarImage } from "@/lib/image/similar";
 import Scrollbar from "@/components/template/Scrollbar";
 import InfiniteImageGrid from "@/components/Gallery/InfiniteImageGrid";
 import { ImageMetadata } from "@/lib/api/generated/model";
@@ -15,12 +16,14 @@ interface Props {
     initialImages: ImageMetadata[];
     initReachedEnd: boolean;
     initialQuery: SearchQuery;
+    initialSimilar?: SimilarImage | "failed";
 }
 
 const Gallery: React.FC<Props> = ({
     initialImages,
     initReachedEnd,
     initialQuery,
+    initialSimilar,
 }) => {
     const [searchQuery, setSearchQuery] = useState<SearchQuery>(initialQuery);
 
@@ -70,6 +73,7 @@ const Gallery: React.FC<Props> = ({
             <div className="flex shrink-0 items-center border-b border-surface-20">
                 <ImageSearch
                     initialQuery={initialQuery}
+                    initialSimilar={initialSimilar}
                     onQueryChange={(query: SearchQuery) => setSearchQuery(query)}
                     className="min-w-0 flex-1 p-4"
                 />

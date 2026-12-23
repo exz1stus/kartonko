@@ -108,3 +108,26 @@ func TestCancelledJobIsNotProcessed(t *testing.T) {
 	require.False(t, worked)
 	require.Zero(t, emb.id)
 }
+
+func TestRequeueRunsFinishedJobAgain(t *testing.T) {
+	db := testDB(t)
+	queue := processing.GormQueue{}
+	require.NoError(t, queue.Enqueue(db, 45))
+	require.NoError(t, db.Model(&processing.Job{}).Where("image_id = 45").
+		Updates(map[string]any{"status": processing.Failed, "attempts": 7, "last_error": "old", "available_at": time.Now().Add(time.Hour)}).Error)
+	require.NoError(t, queue.Requeue(db, 45))
+	require.NoError(t, queue.Requeue(db, 46)) // An image without a job gets one.
+
+	var jobs []processing.Job
+	require.NoError(t, db.Order("image_id").Find(&jobs).Error)
+	require.Len(t, jobs, 2)
+	require.Equal(t, processing.Pending, jobs[0].Status)
+	require.Zero(t, jobs[0].Attempts)
+	require.Empty(t, jobs[0].LastError)
+
+	emb := &embedder{}
+	worked, err := processing.NewWorker(db, imageSource{data: []byte("new")}, emb).RunOne(context.Background())
+	require.NoError(t, err)
+	require.True(t, worked)
+	require.Equal(t, uint(45), emb.id)
+}

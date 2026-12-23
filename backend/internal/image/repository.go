@@ -5,7 +5,9 @@ import (
 	stderrors "errors"
 	"fmt"
 	"server/internal/errors"
+	"server/internal/ranking"
 	"server/internal/tag"
+	"strings"
 
 	"gorm.io/gorm"
 )
@@ -20,6 +22,8 @@ type ImageRepository interface {
 	GetByHash(ctx context.Context, hash string) (*ImageMetadata, error)
 
 	Update(ctx context.Context, image *ImageMetadata) error
+	// UpdateFile saves the fields that describe the stored file.
+	UpdateFile(ctx context.Context, image *ImageMetadata) error
 
 	Delete(ctx context.Context, id uint) error
 	DeleteByIDs(ctx context.Context, ids []uint) error
@@ -28,10 +32,18 @@ type ImageRepository interface {
 	// FilterIDs returns those of ids that match the filters of query, in no
 	// particular order. Cursor and limit are ignored.
 	FilterIDs(ctx context.Context, query *Query, ids []uint) ([]uint, error)
+	// MatchCandidates returns images whose name or tags resemble any of the
+	// words. It is a coarse filter for ranking.Rank.
+	MatchCandidates(ctx context.Context, words []string) ([]ranking.Candidate, error)
 	Count(ctx context.Context, query *Query) (int64, error)
 
 	ExistsByHash(ctx context.Context, hash string) (bool, error)
 	ExistsByName(ctx context.Context, name string) (bool, error)
+
+	// Fingerprints returns all images, newest first, with only the ID, the
+	// perceptual hash and the embedding status.
+	Fingerprints(ctx context.Context) ([]ImageMetadata, error)
+	SetPerceptualHash(ctx context.Context, id uint, hash int64) error
 
 	AttachTags(ctx context.Context, imageID uint, tags []tag.Tag) error
 	ReplaceTags(ctx context.Context, imageID uint, tags []tag.Tag) error
@@ -54,11 +66,19 @@ func (r *imageRepository) Create(ctx context.Context, image *ImageMetadata) erro
 }
 
 func (r *imageRepository) Update(ctx context.Context, image *ImageMetadata) error {
-	err := r.db.WithContext(ctx).Updates(image).Error
+	// The name is all that can change. It is selected, because Updates skips
+	// empty fields otherwise, and a name can be removed.
+	err := r.db.WithContext(ctx).Select("filename").Updates(image).Error
 	if stderrors.Is(err, gorm.ErrDuplicatedKey) {
 		return errors.ErrDuplicateName
 	}
 	return err
+}
+
+func (r *imageRepository) UpdateFile(ctx context.Context, image *ImageMetadata) error {
+	return r.db.WithContext(ctx).
+		Select("hash", "format", "width", "height", "perceptual_hash", "embedding_status").
+		Updates(image).Error
 }
 
 func (r *imageRepository) Get(ctx context.Context, id uint) (*ImageMetadata, error) {
@@ -68,6 +88,9 @@ func (r *imageRepository) Get(ctx context.Context, id uint) (*ImageMetadata, err
 }
 
 func (r *imageRepository) GetByName(ctx context.Context, name string) (*ImageMetadata, error) {
+	if name == "" {
+		return nil, gorm.ErrRecordNotFound // Many images can have no name.
+	}
 	var image ImageMetadata
 	err := r.db.WithContext(ctx).Preload("Tags").Where("filename = ?", name).First(&image).Error
 	return &image, err
@@ -111,6 +134,59 @@ func (r *imageRepository) FilterIDs(ctx context.Context, query *Query, ids []uin
 	return matching, err
 }
 
+const (
+	maxMatchCandidates = 10000
+	// Low enough for a typo in most words; ranking.Rank does the real scoring.
+	matchThreshold = 0.3
+)
+
+func (r *imageRepository) MatchCandidates(ctx context.Context, words []string) ([]ranking.Candidate, error) {
+	if len(words) == 0 {
+		return nil, nil
+	}
+	text := strings.Join(words, " ")
+	words = ranking.LookupWords(words)
+	var conditions []string
+	var args []any
+	for _, word := range words {
+		// Each comparison can use a trigram index.
+		conditions = append(conditions, "SELECT id FROM image_metadata WHERE ? <% filename",
+			"SELECT image_tags.image_metadata_id FROM image_tags JOIN tags ON tags.id = image_tags.tag_id WHERE tags.deleted_at IS NULL AND ? <% tags.name")
+		args = append(args, word, word)
+	}
+
+	var rows []struct {
+		ID       uint
+		Filename string
+		Tags     string
+	}
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(fmt.Sprintf("SET LOCAL pg_trgm.word_similarity_threshold = %g", matchThreshold)).Error; err != nil {
+			return err
+		}
+		return tx.Raw(`
+			SELECT * FROM (SELECT image_metadata.id, image_metadata.filename, COALESCE((
+				SELECT STRING_AGG(tags.name, ' ')
+				FROM image_tags JOIN tags ON tags.id = image_tags.tag_id
+				WHERE image_tags.image_metadata_id = image_metadata.id AND tags.deleted_at IS NULL
+			), '') AS tags
+			FROM image_metadata
+			WHERE image_metadata.deleted_at IS NULL AND image_metadata.id IN (`+strings.Join(conditions, " UNION ")+`)
+			) AS candidates
+			ORDER BY word_similarity(?, filename || ' ' || tags) DESC, id DESC
+			LIMIT ?`, append(args, text, maxMatchCandidates)...).Scan(&rows).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	candidates := make([]ranking.Candidate, 0, len(rows))
+	for _, row := range rows {
+		candidates = append(candidates, ranking.Candidate{ID: row.ID, Filename: row.Filename, Tags: strings.Fields(row.Tags)})
+	}
+	return candidates, nil
+}
+
 func (r *imageRepository) Delete(ctx context.Context, id uint) error {
 	return r.db.
 		WithContext(ctx).
@@ -148,6 +224,17 @@ func (r *imageRepository) ExistsByName(ctx context.Context, name string) (bool, 
 	var count int64
 	err := r.db.WithContext(ctx).Model(&ImageMetadata{}).Where("filename = ?", name).Count(&count).Error
 	return count > 0, err
+}
+
+func (r *imageRepository) Fingerprints(ctx context.Context) ([]ImageMetadata, error) {
+	var images []ImageMetadata
+	err := r.db.WithContext(ctx).Select("id", "perceptual_hash", "embedding_status").Order("id desc").Find(&images).Error
+	return images, err
+}
+
+func (r *imageRepository) SetPerceptualHash(ctx context.Context, id uint, hash int64) error {
+	return r.db.WithContext(ctx).Model(&ImageMetadata{}).Where("id = ?", id).
+		UpdateColumn("perceptual_hash", hash).Error
 }
 
 func (r *imageRepository) AttachTags(ctx context.Context, imageID uint, tags []tag.Tag) error {
@@ -233,6 +320,7 @@ func applyFilters(db *gorm.DB, query *Query) *gorm.DB {
 		db = db.Where("image_metadata.user_id = ?", query.User.ID)
 	}
 
+	db = WhereFilters(db, query)
 	db = ApplyCursorLimit(db, query.Cursor, query.Limit)
 
 	return db

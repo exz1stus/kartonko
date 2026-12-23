@@ -17,10 +17,19 @@ func NewMockLogRepository(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockLogRepository {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockLogRepository{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -157,6 +166,136 @@ func (_c *MockLogRepository_GetEntries_Call) RunAndReturn(run func(cursor int, l
 	return _c
 }
 
+// GetGroupEntries provides a mock function for the type MockLogRepository
+func (_mock *MockLogRepository) GetGroupEntries(groupID uint) ([]log.AuditEntry, error) {
+	ret := _mock.Called(groupID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetGroupEntries")
+	}
+
+	var r0 []log.AuditEntry
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(uint) ([]log.AuditEntry, error)); ok {
+		return returnFunc(groupID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(uint) []log.AuditEntry); ok {
+		r0 = returnFunc(groupID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]log.AuditEntry)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(uint) error); ok {
+		r1 = returnFunc(groupID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockLogRepository_GetGroupEntries_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetGroupEntries'
+type MockLogRepository_GetGroupEntries_Call struct {
+	*mock.Call
+}
+
+// GetGroupEntries is a helper method to define mock.On call
+//   - groupID uint
+func (_e *MockLogRepository_Expecter) GetGroupEntries(groupID any) *MockLogRepository_GetGroupEntries_Call {
+	return &MockLogRepository_GetGroupEntries_Call{Call: _e.mock.On("GetGroupEntries", groupID)}
+}
+
+func (_c *MockLogRepository_GetGroupEntries_Call) Run(run func(groupID uint)) *MockLogRepository_GetGroupEntries_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 uint
+		if args[0] != nil {
+			arg0 = args[0].(uint)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockLogRepository_GetGroupEntries_Call) Return(auditEntrys []log.AuditEntry, err error) *MockLogRepository_GetGroupEntries_Call {
+	_c.Call.Return(auditEntrys, err)
+	return _c
+}
+
+func (_c *MockLogRepository_GetGroupEntries_Call) RunAndReturn(run func(groupID uint) ([]log.AuditEntry, error)) *MockLogRepository_GetGroupEntries_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetGroups provides a mock function for the type MockLogRepository
+func (_mock *MockLogRepository) GetGroups(cursor int, limit int) ([]log.AuditGroup, error) {
+	ret := _mock.Called(cursor, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetGroups")
+	}
+
+	var r0 []log.AuditGroup
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(int, int) ([]log.AuditGroup, error)); ok {
+		return returnFunc(cursor, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(int, int) []log.AuditGroup); ok {
+		r0 = returnFunc(cursor, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]log.AuditGroup)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(int, int) error); ok {
+		r1 = returnFunc(cursor, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockLogRepository_GetGroups_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetGroups'
+type MockLogRepository_GetGroups_Call struct {
+	*mock.Call
+}
+
+// GetGroups is a helper method to define mock.On call
+//   - cursor int
+//   - limit int
+func (_e *MockLogRepository_Expecter) GetGroups(cursor any, limit any) *MockLogRepository_GetGroups_Call {
+	return &MockLogRepository_GetGroups_Call{Call: _e.mock.On("GetGroups", cursor, limit)}
+}
+
+func (_c *MockLogRepository_GetGroups_Call) Run(run func(cursor int, limit int)) *MockLogRepository_GetGroups_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 int
+		if args[0] != nil {
+			arg0 = args[0].(int)
+		}
+		var arg1 int
+		if args[1] != nil {
+			arg1 = args[1].(int)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockLogRepository_GetGroups_Call) Return(auditGroups []log.AuditGroup, err error) *MockLogRepository_GetGroups_Call {
+	_c.Call.Return(auditGroups, err)
+	return _c
+}
+
+func (_c *MockLogRepository_GetGroups_Call) RunAndReturn(run func(cursor int, limit int) ([]log.AuditGroup, error)) *MockLogRepository_GetGroups_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // WithTx provides a mock function for the type MockLogRepository
 func (_mock *MockLogRepository) WithTx(tx *gorm.DB) log.LogRepository {
 	ret := _mock.Called(tx)
@@ -216,10 +355,19 @@ func NewMockLogService(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockLogService {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockLogService{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -386,7 +534,68 @@ func (_c *MockLogService_Log_Call) RunAndReturn(run func(tx *gorm.DB, action str
 	return _c
 }
 
-func (_mock *MockLogService) Revert(entryID, actorID uint) (log.EntryResponse, error) {
-	args := _mock.Called(entryID, actorID)
-	return args.Get(0).(log.EntryResponse), args.Error(1)
+// Revert provides a mock function for the type MockLogService
+func (_mock *MockLogService) Revert(entryID uint, actorID uint) (log.EntryResponse, error) {
+	ret := _mock.Called(entryID, actorID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Revert")
+	}
+
+	var r0 log.EntryResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(uint, uint) (log.EntryResponse, error)); ok {
+		return returnFunc(entryID, actorID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(uint, uint) log.EntryResponse); ok {
+		r0 = returnFunc(entryID, actorID)
+	} else {
+		r0 = ret.Get(0).(log.EntryResponse)
+	}
+	if returnFunc, ok := ret.Get(1).(func(uint, uint) error); ok {
+		r1 = returnFunc(entryID, actorID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockLogService_Revert_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Revert'
+type MockLogService_Revert_Call struct {
+	*mock.Call
+}
+
+// Revert is a helper method to define mock.On call
+//   - entryID uint
+//   - actorID uint
+func (_e *MockLogService_Expecter) Revert(entryID any, actorID any) *MockLogService_Revert_Call {
+	return &MockLogService_Revert_Call{Call: _e.mock.On("Revert", entryID, actorID)}
+}
+
+func (_c *MockLogService_Revert_Call) Run(run func(entryID uint, actorID uint)) *MockLogService_Revert_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 uint
+		if args[0] != nil {
+			arg0 = args[0].(uint)
+		}
+		var arg1 uint
+		if args[1] != nil {
+			arg1 = args[1].(uint)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockLogService_Revert_Call) Return(entryResponse log.EntryResponse, err error) *MockLogService_Revert_Call {
+	_c.Call.Return(entryResponse, err)
+	return _c
+}
+
+func (_c *MockLogService_Revert_Call) RunAndReturn(run func(entryID uint, actorID uint) (log.EntryResponse, error)) *MockLogService_Revert_Call {
+	_c.Call.Return(run)
+	return _c
 }

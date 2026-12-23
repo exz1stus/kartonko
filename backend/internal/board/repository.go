@@ -180,7 +180,7 @@ func (r *boardRepository) filterItems(ctx context.Context, boardID uint, query *
 			Having("COUNT(DISTINCT tags.name) = ?", len(query.Tags))
 		db = db.Where("board_items.image_id IN (?)", matchingImages)
 	}
-	return db
+	return image.WhereFilters(db, query)
 }
 
 func (r *boardRepository) ListItems(ctx context.Context, boardID uint, query *image.Query) ([]BoardItem, error) {

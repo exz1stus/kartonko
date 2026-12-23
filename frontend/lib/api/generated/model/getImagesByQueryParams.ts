@@ -12,9 +12,21 @@ export type GetImagesByQueryParams = {
  */
 prefix?: string;
 /**
- * Natural-language semantic query, results are ordered by similarity
+ * Matches names, tags and image content, allowing typos and transliteration. Best match first
  */
 text?: string;
+/**
+ * Description of the image content only. Best match first
+ */
+semantic?: string;
+/**
+ * Vector of an image from POST /image/similar. Most similar first
+ */
+similar?: string;
+/**
+ * Expression of prefix:, tag:, user:, board:, format:, resolution: and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_
+ */
+filter?: string;
 /**
  * Comma separated or array
  */

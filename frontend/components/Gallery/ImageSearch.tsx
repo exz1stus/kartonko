@@ -1,22 +1,25 @@
 "use client";
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useDebounce, useDebouncedCallback } from "use-debounce";
-import { Search, X } from "lucide-react";
+import { useDebouncedCallback } from "use-debounce";
+import { LoaderCircle, Search, X } from "lucide-react";
 import { useTranslations } from "@/contexts/LocaleContext";
-import { getTags } from "@/lib/api/generated/client";
+import ProfileImage from "@/components/ProfileImage";
+import useFilterValues, { FilterValue, ListedKey } from "@/hooks/useFilterValues";
+import { canDropImage, prepareDroppedImage, SimilarImage } from "@/lib/image/similar";
 import { SearchQuery } from "@/lib/query";
-import { sanitizeName } from "@/lib/sanitizeName";
 import {
-    activeToken,
+    activeTerm,
     addFilter,
+    completeTerm,
+    continuesFilter,
     Draft,
     extractFilters,
     Filter,
     FilterKey,
+    filterLabel,
     formatFilter,
     fromQuery,
     insertKey,
-    removeActiveToken,
     suggestKeys,
     toQuery,
 } from "@/lib/searchLanguage";
@@ -24,16 +27,17 @@ import { cn } from "@/lib/utils";
 
 interface Props {
     initialQuery?: SearchQuery;
+    /** Image to start with, or "failed" if it could not be prepared. */
+    initialSimilar?: SimilarImage | "failed";
     onQueryChange: (query: SearchQuery) => void;
     className?: string;
 }
 
-type Suggestion = { type: "key"; key: FilterKey } | { type: "tag"; tag: string };
+type Suggestion = { type: "key"; key: FilterKey } | ({ type: "value"; key: ListedKey } & FilterValue);
 
-const TAG_SUGGESTIONS = 8;
 const emptyDraft: Draft = { value: "", caret: 0 };
 
-const ImageSearch: React.FC<Props> = ({ initialQuery = {}, onQueryChange, className }) => {
+const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQueryChange, className }) => {
     const { t } = useTranslations();
     const listId = useId();
     const inputRef = useRef<HTMLInputElement>(null);
@@ -41,16 +45,19 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, onQueryChange, classN
     const [filters, setFilters] = useState<Filter[]>(initial.filters);
     const [draft, setDraft] = useState<Draft>(initial.draft);
     const [open, setOpen] = useState(false);
+    const [similar, setSimilar] = useState<SimilarImage | null>(initialSimilar && initialSimilar !== "failed" ? initialSimilar : null);
+    const [drop, setDrop] = useState<"over" | "loading" | "failed" | null>(initialSimilar === "failed" ? "failed" : null);
+    const dropId = useRef(0);
     // Index picked with the arrow keys; null leaves the default choice.
     const [picked, setPicked] = useState<number | null>(null);
-    const [tagHints, setTagHints] = useState<string[]>([]);
 
     const userId = initialQuery.user_id;
     const queryKey = useMemo(() => {
         const query = toQuery(filters, draft);
+        if (similar) query.similar = similar.vector;
         // An explicit user: filter wins over the page's own user.
-        return JSON.stringify(userId && !query.username ? { ...query, user_id: userId } : query);
-    }, [filters, draft, userId]);
+        return JSON.stringify(userId && !query.username && !/(^|[^!])\buser:/.test(query.filter ?? "") ? { ...query, user_id: userId } : query);
+    }, [filters, draft, similar, userId]);
     const sentKey = useRef(queryKey);
     const sendQuery = useDebouncedCallback((key: string) => {
         if (key === sentKey.current) return;
@@ -59,30 +66,28 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, onQueryChange, classN
     }, 200);
     useEffect(() => sendQuery(queryKey), [queryKey, sendQuery]);
 
-    const active = activeToken(draft);
-    const tagPrefix = active?.key === "tag" ? sanitizeName(active.raw.replaceAll('"', "").trim()) : null;
-    const [debouncedTagPrefix] = useDebounce(tagPrefix, 150);
-    useEffect(() => {
-        if (debouncedTagPrefix === null || !open) return;
-        let cancelled = false;
-        getTags({ prefix: debouncedTagPrefix, limit: TAG_SUGGESTIONS })
-            .then((tags) => { if (!cancelled) setTagHints(tags.map((tag) => tag.name)); })
-            .catch((error) => console.error("Could not load tag suggestions:", error));
-        return () => { cancelled = true; };
-    }, [debouncedTagPrefix, open]);
+    const active = activeTerm(draft);
+    const typed = active?.value ?? "";
+    // Tags, users and boards are listed right away, images once a name is started.
+    const listedKey = open && active && active.key !== "semantic" && (active.key !== "prefix" || typed) ? active.key : null;
+    const { values, settled } = useFilterValues(listedKey, typed);
 
-    const usedTags = new Set(filters.filter((filter) => filter.key === "tag").map((filter) => filter.value));
-    const suggestions: Suggestion[] = tagPrefix !== null
-        ? tagHints
-            .filter((tag) => tag.toLowerCase().startsWith(tagPrefix) && !usedTags.has(tag))
-            .sort((a, b) => Number(b === tagPrefix) - Number(a === tagPrefix))
-            .map((tag) => ({ type: "tag", tag }))
-        : active ? [] : suggestKeys(draft).map((key) => ({ type: "key", key }));
+    const used = new Set(filters.map((filter) => formatFilter(filter)));
+    const keys = suggestKeys(draft).map((key): Suggestion => ({ type: "key", key }));
+    // After an operator either a value or another key can follow.
+    const suggestions: Suggestion[] = listedKey
+        ? [...values
+            .filter(({ value }) => !used.has(formatFilter({ key: listedKey, value })))
+            .sort((a, b) => Number(b.value === typed) - Number(a.value === typed))
+            .map((item): Suggestion => ({ type: "value", key: listedKey, ...item })), ...keys]
+        : keys;
     const showList = open && suggestions.length > 0;
-    // Enter must still finish plain text, so only tags have a default choice.
+    const showEmpty = listedKey !== null && settled && suggestions.length === 0;
+    // Enter must still finish plain text and a prefix as typed, so those have
+    // no default choice.
     const highlighted = !showList ? -1
         : picked !== null && picked < suggestions.length ? picked
-        : tagPrefix ? 0 : -1;
+        : typed && listedKey && listedKey !== "prefix" ? 0 : -1;
 
     // React moves the caret to the end when the value is set from code.
     useLayoutEffect(() => {
@@ -93,7 +98,11 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, onQueryChange, classN
 
     const update = (next: Draft, all = false) => {
         const extracted = extractFilters(next, all);
-        if (extracted.filters.length) setFilters((current) => extracted.filters.reduce(addFilter, current));
+        if (extracted.filters.length) {
+            setFilters((current) => extracted.filters.reduce(addFilter, current));
+            // Show the results instead of the filter names.
+            if (extracted.draft.value === "") setOpen(false);
+        }
         setDraft(extracted.draft);
         setPicked(null);
     };
@@ -102,8 +111,9 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, onQueryChange, classN
         if (suggestion.type === "key") {
             setDraft(insertKey(draft, suggestion.key));
         } else {
-            setFilters((current) => addFilter(current, { key: "tag", value: suggestion.tag }));
-            setDraft(removeActiveToken(draft));
+            const completed = completeTerm(draft, suggestion.value);
+            setFilters((current) => completed.filters.reduce(addFilter, current));
+            setDraft(completed.draft);
         }
         setPicked(null);
         setOpen(suggestion.type === "key");
@@ -115,7 +125,36 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, onQueryChange, classN
         inputRef.current?.focus();
     };
 
+    const removeSimilar = () => {
+        dropId.current++;
+        setSimilar(null);
+        setDrop(null);
+        inputRef.current?.focus();
+    };
+
+    const onDrop = async (event: React.DragEvent) => {
+        if (!canDropImage(event.dataTransfer)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const id = ++dropId.current;
+        setDrop("loading");
+        setOpen(false);
+        try {
+            const prepared = await prepareDroppedImage(event.dataTransfer);
+            // A later drop or clearing the bar wins.
+            if (id !== dropId.current) return;
+            setSimilar(prepared);
+            setDrop(null);
+        } catch (error) {
+            console.error("Could not search by image:", error);
+            if (id === dropId.current) setDrop("failed");
+        }
+    };
+
     const clear = () => {
+        dropId.current++;
+        setSimilar(null);
+        setDrop(null);
         setFilters([]);
         setDraft(emptyDraft);
         setPicked(null);
@@ -126,6 +165,16 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, onQueryChange, classN
         const { value, selectionStart } = event.target;
         const pasted = (event.nativeEvent as InputEvent).inputType === "insertFromPaste";
         setOpen(true);
+        if (drop === "failed") setDrop(null);
+        const last = filters.at(-1);
+        if (last && draft.value === "" && continuesFilter(last, value)) {
+            // The filter became a chip too early: `tag:cat` and then `|dog`.
+            const text = formatFilter(last) + value;
+            setFilters(filters.slice(0, -1));
+            setDraft({ value: text, caret: text.length });
+            setPicked(null);
+            return;
+        }
         update({ value, caret: selectionStart ?? value.length }, pasted);
     };
 
@@ -150,7 +199,7 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, onQueryChange, classN
                 if (choice) {
                     event.preventDefault();
                     accept(choice);
-                } else if (active && active.raw.replaceAll('"', "").trim()) {
+                } else if (typed) {
                     event.preventDefault();
                     update(draft, true);
                 }
@@ -164,13 +213,14 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, onQueryChange, classN
                 return;
             case "Escape":
                 event.preventDefault();
-                if (showList) setOpen(false);
+                if (showList || showEmpty) setOpen(false);
                 else setDraft(emptyDraft);
                 return;
             case "Backspace": {
                 const last = filters.at(-1);
-                if (!last || selectionStart !== 0 || selectionEnd !== 0) return;
+                if ((!last && !similar) || selectionStart !== 0 || selectionEnd !== 0) return;
                 event.preventDefault();
+                if (!last) return removeSimilar();
                 setFilters(filters.slice(0, -1));
                 if (event.ctrlKey || event.metaKey) return;
                 const text = formatFilter(last);
@@ -181,25 +231,57 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, onQueryChange, classN
         }
     };
 
-    const isEmpty = filters.length === 0 && draft.value === "";
+    const isEmpty = filters.length === 0 && draft.value === "" && !similar && !drop;
 
     return (
         <div className={cn("interface-opacity-group", className)}>
-            <div className="relative" role="search">
+            <div
+                className="relative"
+                role="search"
+                onDragOver={(event) => {
+                    if (!canDropImage(event.dataTransfer)) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    event.dataTransfer.dropEffect = "copy";
+                    setDrop("over");
+                }}
+                onDragLeave={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node)) setDrop((current) => current === "over" ? null : current);
+                }}
+                onDrop={onDrop}
+            >
                 <div
-                    className="control-shell flex min-h-11 cursor-text items-center gap-2 px-3"
+                    className={cn("control-shell flex min-h-11 cursor-text items-center gap-2 px-3", drop === "over" && "ring-2 ring-primary-0")}
                     onMouseDown={(event) => {
                         if (event.target instanceof Element && event.target.closest("input, button")) return;
                         event.preventDefault();
                         inputRef.current?.focus();
                     }}
                 >
-                    <Search aria-hidden="true" size={18} className="shrink-0 text-[var(--control-placeholder)]" />
+                    {drop === "loading"
+                        ? <LoaderCircle aria-hidden="true" size={18} className="shrink-0 animate-spin text-[var(--control-placeholder)]" />
+                        : <Search aria-hidden="true" size={18} className="shrink-0 text-[var(--control-placeholder)]" />}
                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 py-1.5">
-                        {filters.map((filter) => (
-                            <span key={`${filter.key}:${filter.value}`} className="control-tag inline-flex max-w-full items-center rounded-full py-0.5 pr-1 pl-2.5 text-sm">
-                                <span className="shrink-0 opacity-60">{filter.key}:</span>
-                                <span className="truncate" title={filter.value}>{filter.value}</span>
+                        {similar && (
+                            <span className="control-tag inline-flex items-center rounded-full py-0.5 pr-1 pl-1 text-sm">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={similar.preview} alt="" className="mr-1.5 size-6 rounded-full object-cover" />
+                                {t("search.similar")}
+                                <button
+                                    type="button"
+                                    onClick={removeSimilar}
+                                    aria-label={t("search.removeFilter", { filter: t("search.similar") })}
+                                    className="ml-1 flex size-5 shrink-0 items-center justify-center control-clear rounded-full text-[var(--control-placeholder)] transition-colors"
+                                >
+                                    <X aria-hidden="true" size={13} />
+                                </button>
+                            </span>
+                        )}
+                        {filters.map((filter) => {
+                            const { label, value } = filterLabel(filter);
+                            return <span key={formatFilter(filter)} className="control-tag inline-flex max-w-full items-center rounded-full py-0.5 pr-1 pl-2.5 text-sm">
+                                {label && <span className="shrink-0 opacity-60">{label}</span>}
+                                <span className="truncate" title={formatFilter(filter)}>{value}</span>
                                 <button
                                     type="button"
                                     onClick={() => removeFilter(filter)}
@@ -208,8 +290,8 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, onQueryChange, classN
                                 >
                                     <X aria-hidden="true" size={13} />
                                 </button>
-                            </span>
-                        ))}
+                            </span>;
+                        })}
                         <input
                             ref={inputRef}
                             type="text"
@@ -226,7 +308,7 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, onQueryChange, classN
                             onFocus={() => setOpen(true)}
                             onClick={() => setOpen(true)}
                             onBlur={() => { setOpen(false); setPicked(null); }}
-                            placeholder={filters.length ? "" : t("search.images")}
+                            placeholder={drop === "over" ? t("search.dropImage") : drop === "failed" ? t("search.similarFailed") : filters.length || similar ? "" : t("search.images")}
                             aria-label={t("search.images")}
                             aria-autocomplete="list"
                             aria-expanded={showList}
@@ -256,24 +338,45 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, onQueryChange, classN
                 >
                     {showList && suggestions.map((suggestion, index) => (
                         <li
-                            key={suggestion.type === "key" ? suggestion.key : suggestion.tag}
+                            key={suggestion.type === "key" ? suggestion.key : `${suggestion.key}:${suggestion.value}`}
                             id={`${listId}-${index}`}
                             role="option"
                             aria-selected={index === highlighted}
                             // Keeps focus in the input.
                             onMouseDown={(event) => { event.preventDefault(); accept(suggestion); }}
                             className={cn(
-                                "flex cursor-pointer items-baseline gap-3 px-4 py-2 transition-colors",
+                                "flex cursor-pointer items-center gap-3 px-4 py-2 transition-colors",
                                 index === highlighted && "bg-[color-mix(in_srgb,var(--control-foreground)_12%,transparent)]",
                             )}
                         >
                             {suggestion.type === "key" ? <>
-                                <span className="w-20 shrink-0 font-medium">{suggestion.key}:</span>
+                                <span className="w-24 shrink-0 font-medium">{suggestion.key}:</span>
                                 <span className="min-w-0 truncate opacity-60">{t(`search.filter.${suggestion.key}`)}</span>
-                            </> : <span className="truncate">{suggestion.tag}</span>}
+                            </> : <>
+                                {suggestion.picture !== undefined && (
+                                    <ProfileImage src={suggestion.picture} size={20} className="size-5 shrink-0 rounded-full object-cover" />
+                                )}
+                                {suggestion.imageHash && (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                        src={`/apilocal/image/hash/${encodeURIComponent(suggestion.imageHash)}/thumb`}
+                                        alt=""
+                                        className="size-9 shrink-0 rounded object-cover"
+                                    />
+                                )}
+                                <span className="min-w-0 flex-1 truncate" title={suggestion.value}>{suggestion.label ?? suggestion.value}</span>
+                                {suggestion.count !== undefined && (
+                                    <span className="shrink-0 tabular-nums opacity-60">{t("tags.count", { count: suggestion.count })}</span>
+                                )}
+                            </>}
                         </li>
                     ))}
                 </ul>
+                {showEmpty && (
+                    <p role="status" className="control-suggestions absolute top-full right-0 left-0 z-50 mt-1 rounded-lg px-4 py-3 text-sm shadow-lg">
+                        <span className="opacity-60">{t("search.noMatches", { filter: `${listedKey}:${typed}` })}</span>
+                    </p>
+                )}
             </div>
         </div>
     );

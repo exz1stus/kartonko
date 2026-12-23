@@ -20,6 +20,8 @@ type UserService interface {
 	GetByEmail(ctx context.Context, email string) (*User, error)
 	GetByProviderID(ctx context.Context, providerID string) (*User, error)
 
+	SearchUploaders(ctx context.Context, prefix string, cursor, limit int) ([]Uploader, error)
+
 	Update(ctx context.Context, userID, targetID uint, req *UserPatchRequest) (*User, error)
 
 	Delete(ctx context.Context, userID, targetID uint) error
@@ -116,6 +118,10 @@ func (s *userService) Get(ctx context.Context, id uint) (*User, error) {
 
 func (s *userService) GetByUsername(ctx context.Context, username string) (*User, error) {
 	return s.users.GetByUsername(ctx, username)
+}
+
+func (s *userService) SearchUploaders(ctx context.Context, prefix string, cursor, limit int) ([]Uploader, error) {
+	return s.users.SearchUploaders(ctx, prefix, cursor, limit)
 }
 
 func (s *userService) GetByEmail(ctx context.Context, email string) (*User, error) {

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"server/internal/api/auth"
 	"server/internal/api/helpers"
+	embeddings "server/internal/embedding"
 	"server/internal/errors"
 	"server/internal/image"
 	"server/internal/processing"
@@ -90,7 +91,7 @@ func getImageBytesFromHeader(fileHeader *multipart.FileHeader) ([]byte, error) {
 }
 
 func HandleUpload(c *gin.Context, images image.ImageService, postRequest ImagePostRequest, fileHeader *multipart.FileHeader) (*image.ImageMetadata, error) {
-	if err := isImageRequestValid(&postRequest, fileHeader); err != nil {
+	if err := isImageRequestValid(fileHeader); err != nil {
 		return nil, errors.WrapBadRequest(err)
 	}
 
@@ -142,7 +143,7 @@ func HandleBatchUpload(c *gin.Context, images image.ImageService, metadata strin
 			continue
 		}
 
-		if err := isImageRequestValid(&meta, files[i]); err != nil {
+		if err := isImageRequestValid(files[i]); err != nil {
 			response.Results = append(response.Results, ImagePostBatchResult{ClientID: meta.ClientID, Error: err.Error()})
 			response.Failures = append(response.Failures, ImageError{
 				Name:  meta.Name,
@@ -166,7 +167,12 @@ func HandleBatchUpload(c *gin.Context, images image.ImageService, metadata strin
 
 		img, err := images.Upload(c, user.ID, meta.ToUploadRequest(), format, data)
 		if err != nil {
-			response.Results = append(response.Results, ImagePostBatchResult{ClientID: meta.ClientID, Error: err.Error()})
+			result := ImagePostBatchResult{ClientID: meta.ClientID, Error: err.Error()}
+			var duplicate *image.DuplicateError
+			if goerrors.As(err, &duplicate) {
+				result.Duplicates = NewDuplicateResponses(duplicate.Duplicates)
+			}
+			response.Results = append(response.Results, result)
 			response.Failures = append(response.Failures, ImageError{
 				Name:  meta.Name,
 				Error: err.Error(),
@@ -378,7 +384,10 @@ func (h *Handler) GetRawThumbnailByHash(c *gin.Context) {
 // @Tags images
 // @Produce json
 // @Param prefix query string false "Filter by name prefix"
-// @Param text query string false "Natural-language semantic query, results are ordered by similarity"
+// @Param text query string false "Matches names, tags and image content, allowing typos and transliteration. Best match first"
+// @Param semantic query string false "Description of the image content only. Best match first"
+// @Param similar query string false "Vector of an image from POST /image/similar. Most similar first"
+// @Param filter query string false "Expression of prefix:, tag:, user:, board:, format:, resolution: and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_"
 // @Param tags query []string false "Comma separated or array" Example:"tags=animal,cat" or "tags=animal&tags=cat"
 // @Param username query string false "Filter by username"
 // @Param user_id query uint false "Filter by user ID"
@@ -397,6 +406,113 @@ func (h *Handler) GetImagesByQuery(c *gin.Context) {
 		RespondImages(c, images)
 		return nil
 	})
+}
+
+const (
+	maxSimilarImageBytes  = 5 << 20
+	maxSimilarImagePixels = 40_000_000
+)
+
+type SimilarImageResponse struct {
+	// Similar is the value for the parameter of the same name.
+	Similar string `json:"similar"`
+} // @name SimilarImageResponse
+
+// readSmallImage reads the file of a request that only looks at an image.
+func readSmallImage(c *gin.Context) ([]byte, error) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxSimilarImageBytes+(1<<16))
+	file, _, err := c.Request.FormFile("file")
+	if err != nil {
+		return nil, errors.WrapBadRequest(err)
+	}
+	defer file.Close()
+	data, err := io.ReadAll(file)
+	if err != nil {
+		return nil, errors.WrapBadRequest(err)
+	}
+	width, height, err := image.GetDimensionsBytes(data)
+	if err != nil || uint64(width)*uint64(height) > maxSimilarImagePixels {
+		return nil, errors.ErrUnsupportedFormat
+	}
+	return data, nil
+}
+
+// PostImageDuplicates godoc
+// @Summary Find existing copies of an image
+// @Description Returns uploaded images that this one may be a copy of, even if it was recompressed, cropped or edited. Best match first. The image is not stored
+// @Tags images
+// @Security BearerAuth
+// @Accept multipart/form-data
+// @Produce json
+// @Param file formData file true "JPEG, PNG or GIF image"
+// @Success 200 {array} DuplicateResponse
+// @Failure 400 {object} errors.ErrorResponse
+// @Failure 401 {object} errors.ErrorResponse
+// @Router /image/duplicates [post]
+// @ID PostImageDuplicates
+func (h *Handler) PostImageDuplicates(c *gin.Context) {
+	helpers.WithUser(c, func(*user.User) error {
+		data, err := readSmallImage(c)
+		if err != nil {
+			return err
+		}
+		duplicates, err := h.imageService.FindDuplicates(c, data)
+		if err != nil {
+			return err
+		}
+		helpers.RespondJSON(c, http.StatusOK, NewDuplicateResponses(duplicates))
+		return nil
+	})
+}
+
+// PostSimilarImage godoc
+// @Summary Prepare a search by image
+// @Description Returns the vector of an image to search with. The image is not stored
+// @Tags images
+// @Accept multipart/form-data
+// @Produce json
+// @Param file formData file true "JPEG, PNG or GIF image"
+// @Success 200 {object} SimilarImageResponse
+// @Failure 400 {object} errors.ErrorResponse
+// @Router /image/similar [post]
+// @ID PostSimilarImage
+func (h *Handler) PostSimilarImage(c *gin.Context) {
+	data, err := readSmallImage(c)
+	if err != nil {
+		errors.RespondError(c, err)
+		return
+	}
+	vector, err := h.imageService.Vector(c, data)
+	if err != nil {
+		errors.RespondError(c, err)
+		return
+	}
+	helpers.RespondJSON(c, http.StatusOK, SimilarImageResponse{Similar: embeddings.EncodeVector(vector)})
+}
+
+// GetSimilarImage godoc
+// @Summary Prepare a search by an uploaded image
+// @Description Returns the vector of an uploaded image to search with. Not found while the image is still being processed
+// @Tags images
+// @Produce json
+// @Param id path uint64 true "Image ID"
+// @Success 200 {object} SimilarImageResponse
+// @Failure 400 {object} errors.ErrorResponse
+// @Failure 404 {object} errors.ErrorResponse
+// @Router /image/{id}/similar [get]
+// @ID GetSimilarImage
+func (h *Handler) GetSimilarImage(c *gin.Context) {
+	id, err := helpers.ParseID(c)
+	if err != nil {
+		errors.RespondError(c, err)
+		return
+	}
+	vector, err := h.imageService.StoredVector(c, id)
+	if err != nil {
+		errors.RespondError(c, err)
+		return
+	}
+	helpers.RespondJSON(c, http.StatusOK, SimilarImageResponse{Similar: embeddings.EncodeVector(vector)})
 }
 
 // DeleteImage godoc
@@ -528,6 +644,51 @@ func (h *Handler) PatchImage(c *gin.Context) {
 	})
 }
 
+// PutImageFile godoc
+// @Summary Replaces the file of an image
+// @Description Keeps the ID, name, tags and boards. The old file is deleted. Allowed for the uploader and moderators.
+// @Tags images
+// @Security BearerAuth
+// @Accept multipart/form-data
+// @Produce json
+// @Param id path uint64 true "Image ID"
+// @Param file formData file true "Image file"
+// @Success 200 {object} ImageResponse
+// @Failure 400 {object} errors.ErrorResponse
+// @Failure 401 {object} errors.ErrorResponse
+// @Failure 403 {object} errors.ErrorResponse
+// @Failure 404 {object} errors.ErrorResponse
+// @Failure 500 {object} errors.ErrorResponse
+// @Router /image/{id}/file [put]
+// @ID PutImageFile
+func (h *Handler) PutImageFile(c *gin.Context) {
+	helpers.WithUser(c, func(user *user.User) error {
+		id, err := helpers.ParseID(c)
+		if err != nil {
+			return err
+		}
+		fileHeader, err := c.FormFile("file")
+		if err != nil {
+			return errors.WrapBadRequest(err)
+		}
+		format, err := getFormatFromHeader(fileHeader)
+		if err != nil {
+			return err
+		}
+		data, err := getImageBytesFromHeader(fileHeader)
+		if err != nil {
+			return err
+		}
+
+		img, err := h.imageService.Replace(c, user.ID, id, format, data)
+		if err != nil {
+			return err
+		}
+		RespondImage(c, img)
+		return nil
+	})
+}
+
 // PostImage godoc
 // @Summary Uploads a single image
 // @Description Uploads an image with metadata (requires authentication)
@@ -536,11 +697,13 @@ func (h *Handler) PatchImage(c *gin.Context) {
 // @Accept multipart/form-data
 // @Produce json
 // @Param file formData file true "Image file"
-// @Param name formData string true	"Image name"
+// @Param name formData string false "Image name, unique if given"
 // @Param tags formData []string false "Array of tags"
+// @Param not_duplicate_of formData []uint false "IDs of similar images that are known to be different"
 // @Success 201 {object} ImageResponse
 // @Failure 400 {object} errors.ErrorResponse
 // @Failure 401 {object} errors.ErrorResponse
+// @Failure 409 {object} DuplicateErrorResponse
 // @Failure 429 {object} errors.ErrorResponse
 // @Failure 500 {object} errors.ErrorResponse
 // @Router /image [post]
@@ -554,7 +717,22 @@ func (h *Handler) PostImage(c *gin.Context) {
 		return
 	}
 
-	img, err := HandleUpload(c, h.imageService, ImagePostRequest{Name: name, Tags: tags}, fileHeader)
+	var notDuplicateOf []uint
+	for _, value := range c.PostFormArray("not_duplicate_of") {
+		id, err := strconv.ParseUint(value, 10, strconv.IntSize)
+		if err != nil {
+			errors.RespondError(c, errors.WrapBadRequest(err))
+			return
+		}
+		notDuplicateOf = append(notDuplicateOf, uint(id))
+	}
+
+	img, err := HandleUpload(c, h.imageService, ImagePostRequest{Name: name, Tags: tags, NotDuplicateOf: notDuplicateOf}, fileHeader)
+	var duplicate *image.DuplicateError
+	if goerrors.As(err, &duplicate) {
+		c.JSON(http.StatusConflict, DuplicateErrorResponse{Error: err.Error(), Duplicates: NewDuplicateResponses(duplicate.Duplicates)})
+		return
+	}
 	if err != nil {
 		errors.RespondError(c, err)
 		return
@@ -600,11 +778,7 @@ func (h *Handler) PostImagesBatch(c *gin.Context) {
 	c.JSON(http.StatusCreated, response)
 }
 
-func isImageRequestValid(metadata *ImagePostRequest, fileHeader *multipart.FileHeader) error {
-	if len(metadata.Name) == 0 {
-		return fmt.Errorf("metadata empty name")
-	}
-
+func isImageRequestValid(fileHeader *multipart.FileHeader) error {
 	imgFormat, err := image.FormatFromMIME(fileHeader.Header.Get("Content-Type"))
 	if err != nil {
 		return fmt.Errorf("image format parsing error: %w", err)
@@ -615,6 +789,19 @@ func isImageRequestValid(metadata *ImagePostRequest, fileHeader *multipart.FileH
 	}
 
 	return nil
+}
+
+// ParseSimilar reads the vector of the image to compare with, if there is one.
+func ParseSimilar(c *gin.Context) ([]float32, error) {
+	value := c.Query("similar")
+	if value == "" {
+		return nil, nil
+	}
+	vector, err := embeddings.DecodeVector(value)
+	if err != nil {
+		return nil, err
+	}
+	return vector, nil
 }
 
 func (h *Handler) newQueryFromContext(c *gin.Context) (*image.Query, error) {
@@ -628,9 +815,22 @@ func (h *Handler) newQueryFromContext(c *gin.Context) (*image.Query, error) {
 	username := c.Query("username")
 	userIDStr := c.Query("user_id")
 
+	filters, err := image.ParseFilters(c.Query("filter"))
+	if err != nil {
+		return nil, err
+	}
+
+	similar, err := ParseSimilar(c)
+	if err != nil {
+		return nil, err
+	}
+
 	builder := image.NewQueryBuilder().
 		Prefix(prefix).
 		Text(text).
+		Semantic(strings.TrimSpace(c.Query("semantic"))).
+		Similar(similar).
+		Filters(filters).
 		Cursor(cursor).
 		Limit(limit)
 

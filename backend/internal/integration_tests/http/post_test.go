@@ -30,12 +30,12 @@ func TestPostImage(t *testing.T) {
 			wantStatus: http.StatusCreated,
 		},
 		{
-			name:       "missing name in metadata",
+			name:       "image without a name",
 			filename:   "",
 			content:    testutil.MakeTestPNG(t, 5, 5),
 			mimeType:   "image/png",
 			userID:     1,
-			wantStatus: http.StatusBadRequest,
+			wantStatus: http.StatusCreated,
 		},
 		{
 			name:       "unsupported mime type",

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ImageMetadata } from "@/lib/api/generated/model";
 import { getGallerySelectionState, setActiveGalleryScope, useGallerySelection } from "@/hooks/useGallerySelection";
 import { GALLERY_IMAGES_MIME, GALLERY_SOURCE_BOARD_MIME, GALLERY_SOURCE_SCOPE_MIME } from "@/lib/image/galleryDrag";
+import { imagePath } from "@/lib/image/imagePath";
 import { Check } from "lucide-react";
 import { useTranslations } from "@/contexts/LocaleContext";
 import { getPointerSelectionBounds, getPointerSelectionIds, getSpatialSelectionBounds, getSpatialSelectionIds, trackGalleryMarquee } from "@/lib/image/rangeSelection";
@@ -24,13 +25,14 @@ interface Props {
 const ImageCard: React.FC<Props> = ({ image, selectionOrder, className, style, action, onClick, actionClickThrough = false, dragSourceBoardId, selectionScope = "home" }) => {
     const { filename, hash, width, height } = image;
     const { t } = useTranslations();
+    const label = filename || t("image.unnamed");
     const selfRef = useRef<HTMLDivElement>(null);
     const dragPreviewRef = useRef<HTMLElement | null>(null);
     const router = useRouter();
     const selected = useGallerySelection(selectionScope, (state) => state.selectedIds.includes(image.id));
     const selectionMode = useGallerySelection(selectionScope, (state) => state.selectionMode);
     const openImage = () => {
-        router.push(`/image/${image.filename}`);
+        router.push(imagePath(image));
     };
     const toggleSelection = useGallerySelection(selectionScope, (state) => state.toggle);
     const selectClick = useGallerySelection(selectionScope, (state) => state.selectClick);
@@ -90,14 +92,14 @@ const ImageCard: React.FC<Props> = ({ image, selectionOrder, className, style, a
         <div className="content-card content-card-strong flex flex-col items-center rounded-xl hover:cursor-pointer">
             <Image
                 src={`/apilocal/image/hash/${encodeURIComponent(hash)}/thumb`}
-                alt={filename}
-                className="rounded-t-xl w-full h-auto"
+                alt={label}
+                className={`w-full h-auto ${filename ? "rounded-t-xl" : "rounded-xl"}`}
                 width={width}
                 height={height}
                 onLoad={onLoad}
                 draggable={false}
             />
-            <span className="px-2 max-w-[20ch] truncate leading-6">{filename}</span>
+            {filename && <span className="px-2 max-w-[20ch] truncate leading-6">{filename}</span>}
         </div>
     );
 
@@ -173,7 +175,7 @@ const ImageCard: React.FC<Props> = ({ image, selectionOrder, className, style, a
             {selectionMode ? cardContent : <PerspectiveCard>{cardContent}</PerspectiveCard>}
             {selectionMode && <button
                 type="button"
-                aria-label={t(selected ? "gallery.deselectImage" : "gallery.selectImage", { name: filename })}
+                aria-label={t(selected ? "gallery.deselectImage" : "gallery.selectImage", { name: label })}
                 aria-pressed={selected}
                 className={`absolute left-2 top-2 z-20 flex size-8 items-center justify-center rounded-full border-2 shadow-md ${selected ? "gallery-selection-toggle-selected" : "border-surface-0 bg-surface-0/95 text-surface-600"}`}
                 onPointerDown={(event) => {

@@ -3,7 +3,6 @@ package board
 import (
 	"context"
 	"errors"
-	embeddings "server/internal/embedding"
 	apperrors "server/internal/errors"
 	"server/internal/image"
 	"slices"
@@ -156,15 +155,30 @@ func TestListItemsTakesPrefixWildcardsLiterally(t *testing.T) {
 	}
 }
 
-type rankedEmbeddings struct {
-	embeddings.EmbeddingsService
-	ids []uint
+func TestListItemsAppliesFilters(t *testing.T) {
+	filters, err := image.ParseFilters("!prefix:pin_a|pin_c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := NewBoardRepository(newItemsDB(t)).ListItems(context.Background(), 1, &image.Query{Filters: filters})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := itemImageIDs(items); !slices.Equal(got, []uint{11}) {
+		t.Fatalf("unexpected images: %v", got)
+	}
 }
 
-func (r rankedEmbeddings) SearchIDs(context.Context, string) ([]uint, error) { return r.ids, nil }
+type fixedRanker []uint
+
+func (r fixedRanker) Resolve(_ context.Context, query *image.Query) (*image.Query, error) {
+	return query, nil
+}
+
+func (r fixedRanker) Rank(context.Context, *image.Query) ([]uint, error) { return r, nil }
 
 func TestListImagesByTextKeepsRankWithinBoard(t *testing.T) {
-	service := NewBoardService(NewBoardRepository(newItemsDB(t)), nil, nil, nil, rankedEmbeddings{ids: []uint{13, 11, 10, 99, 12}})
+	service := NewBoardService(NewBoardRepository(newItemsDB(t)), nil, nil, nil, fixedRanker{13, 11, 10, 99, 12})
 	list := func(query image.Query) []uint {
 		t.Helper()
 		query.Text = "old man"

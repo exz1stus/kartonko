@@ -8,6 +8,8 @@ interface ImageUploadRequest {
     name: string;
     tags: string[];
     newTags?: string[];
+    /** Similar images that the user says are different. */
+    not_duplicate_of?: number[];
 }
 
 interface ImageBatchUploadRequest {

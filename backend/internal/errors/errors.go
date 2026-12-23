@@ -18,6 +18,8 @@ var (
 	ErrUnsupportedFormat = errors.New("unsupported format")
 	ErrDuplicateName     = errors.New("name already exists")
 	ErrDuplicateHash     = errors.New("hash already exists")
+	ErrDuplicateImage    = errors.New("image already exists")
+	ErrSimilarImage      = errors.New("image looks like an existing one")
 	ErrAlreadyExists     = errors.New("image is already on this board")
 	ErrConflict          = errors.New("change can no longer be reverted")
 	ErrUploadRateLimited = errors.New("upload limit reached: 50 images per hour")
@@ -51,7 +53,7 @@ func RespondError(c *gin.Context, err error) {
 	case errors.Is(err, ErrUnauthorized):
 		status = http.StatusUnauthorized
 
-	case errors.Is(err, ErrAlreadyExists), errors.Is(err, ErrConflict):
+	case errors.Is(err, ErrAlreadyExists), errors.Is(err, ErrDuplicateImage), errors.Is(err, ErrSimilarImage), errors.Is(err, ErrConflict):
 		status = http.StatusConflict
 
 	case errors.Is(err, ErrUploadRateLimited):
