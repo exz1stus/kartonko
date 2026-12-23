@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DiscoverItem, DiscoverPage } from "@/lib/api/generated/model";
-import { applyPage, cursorsOf, Feed, LATEST } from "@/lib/discover/feed";
+import { applyPage, cursorsOf, Feed, LATEST, mergeFeeds } from "@/lib/discover/feed";
 
 const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString();
 /** An item whose ID is also the minute it was posted. */
@@ -64,4 +64,19 @@ test("posts without images still connect the pages", () => {
 test("an album stays in order", () => {
     const album = [10, 9].map((id) => ({ ...item(id), posted_at: at(1) }));
     assert.equal(ids(load([LATEST, page(1, 1, album)])), "9 10");
+});
+
+test("sources are merged as far as all of them are loaded", () => {
+    const show = (feeds: [number, Feed][]) => {
+        const { items, nextSource } = mergeFeeds(new Map(feeds));
+        return [items.map(({ sourceId, item }) => `${sourceId}:${item.id}`).join(" "), nextSource];
+    };
+    const busy = load([LATEST, newest]);
+    const quiet = load([LATEST, page(5, 21, [item(21), item(12), item(5)])]);
+    assert.deepEqual(show([[1, busy], [2, quiet]]), ["1:24 1:22 2:21 1:20", 1]);
+    const further = applyPage(busy, "20", older)!;
+    assert.deepEqual(show([[1, further], [2, quiet]]), ["1:24 1:22 2:21 1:20 1:18 2:12 1:10", 1]);
+    const ended = load([LATEST, page(20, 24, [item(24)], "")]);
+    assert.deepEqual(show([[1, ended], [2, quiet]]), ["1:24 2:21 2:12 2:5", 2]);
+    assert.deepEqual(show([]), ["", null]);
 });

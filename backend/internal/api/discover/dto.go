@@ -69,6 +69,17 @@ func newPageResponse(page *discover.SavedPage) PageResponse {
 	return PageResponse{Items: items, Before: page.Before, Since: page.Since, Until: page.Until}
 }
 
+type PageEvent struct {
+	SourceID uint         `json:"source_id"`
+	Page     PageResponse `json:"page"`
+} // @name DiscoverPageEvent
+
+type StatusEvent struct {
+	SourceID uint `json:"source_id"`
+	// The source cannot be read at the moment.
+	Delayed bool `json:"delayed"`
+}
+
 type SaveRequest struct {
 	Tags []string `json:"tags"`
 	// Similar images that the user says are different.

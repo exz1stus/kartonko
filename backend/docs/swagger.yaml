@@ -181,6 +181,16 @@ definitions:
     - since
     - until
     type: object
+  DiscoverPageEvent:
+    properties:
+      page:
+        $ref: '#/definitions/DiscoverPage'
+      source_id:
+        type: integer
+    required:
+    - page
+    - source_id
+    type: object
   DiscoverSaveRequest:
     properties:
       not_duplicate_of:
@@ -1060,6 +1070,45 @@ paths:
       summary: Gets board metadata by its readable slug
       tags:
       - boards
+  /discover/events:
+    get:
+      description: 'Server-sent events. "page" has a DiscoverPageEvent and is sent
+        at the start and after every change. "status" has {"source_id": integer, "delayed":
+        boolean} and tells whether the source cannot be read at the moment.'
+      operationId: StreamDiscoverItems
+      parameters:
+      - collectionFormat: multi
+        description: Source IDs
+        in: query
+        items:
+          type: integer
+        name: source
+        required: true
+        type: array
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/DiscoverPageEvent'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Stream the newest images of one or more sources
+      tags:
+      - discover
   /discover/sources:
     get:
       operationId: ListDiscoverSources
@@ -1146,12 +1195,9 @@ paths:
       summary: Stop following a source
       tags:
       - discover
-  /discover/sources/{id}/events:
+  /discover/sources/{id}/icon:
     get:
-      description: 'Server-sent events. "page" has a DiscoverPage and is sent at the
-        start and after every change. "status" has {"delayed": boolean} and tells
-        whether the source cannot be read at the moment.'
-      operationId: StreamDiscoverItems
+      operationId: GetDiscoverSourceIcon
       parameters:
       - description: Source ID
         format: int64
@@ -1160,12 +1206,12 @@ paths:
         required: true
         type: integer
       produces:
-      - text/event-stream
+      - application/octet-stream
       responses:
         "200":
-          description: Events
+          description: Image file
           schema:
-            type: string
+            type: file
         "401":
           description: Unauthorized
           schema:
@@ -1174,9 +1220,13 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Stream the newest images of a source
+      summary: Get the picture of a source
       tags:
       - discover
   /discover/sources/{id}/items:

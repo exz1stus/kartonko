@@ -30,11 +30,12 @@ func NewDiscoverHandler(service *discover.Service) *Handler {
 }
 
 func (h *Handler) RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterGroup) {
+	protected.GET("/events", h.StreamItems)
 	protected.GET("/sources", h.ListSources)
 	protected.POST("/sources", h.PostSource)
 	protected.DELETE("/sources/:id", h.DeleteSource)
 	protected.GET("/sources/:id/items", h.ListItems)
-	protected.GET("/sources/:id/events", h.StreamItems)
+	protected.GET("/sources/:id/icon", h.GetSourceIcon)
 	protected.GET("/sources/:id/items/:item/raw", h.GetRawItem)
 	protected.POST("/sources/:id/items/:item/save", h.SaveItem)
 }
@@ -149,25 +150,31 @@ func (h *Handler) ListItems(c *gin.Context) {
 }
 
 // StreamItems godoc
-// @Summary Stream the newest images of a source
-// @Description Server-sent events. "page" has a DiscoverPage and is sent at the start and after every change. "status" has {"delayed": boolean} and tells whether the source cannot be read at the moment.
+// @Summary Stream the newest images of one or more sources
+// @Description Server-sent events. "page" has a DiscoverPageEvent and is sent at the start and after every change. "status" has {"source_id": integer, "delayed": boolean} and tells whether the source cannot be read at the moment.
 // @Tags discover
 // @Security BearerAuth
 // @Produce text/event-stream
-// @Param id path uint64 true "Source ID"
-// @Success 200 {string} string "Events"
+// @Param source query []uint true "Source IDs" collectionFormat(multi)
+// @Success 200 {object} PageEvent
+// @Failure 400 {object} errors.ErrorResponse
 // @Failure 401 {object} errors.ErrorResponse
 // @Failure 404 {object} errors.ErrorResponse
-// @Router /discover/sources/{id}/events [get]
+// @Router /discover/events [get]
 // @ID StreamDiscoverItems
 func (h *Handler) StreamItems(c *gin.Context) {
-	withSource(c, func(userID, sourceID uint) error {
+	helpers.WithUser(c, func(user *user.User) error {
+		var query struct {
+			Sources []uint `form:"source" binding:"required"`
+		}
+		if err := c.ShouldBindQuery(&query); err != nil {
+			return errors.WrapBadRequest(err)
+		}
 		ctx := c.Request.Context()
-		watch, stop, err := h.service.Watch(ctx, userID, sourceID)
+		watch, err := h.service.Watch(ctx, user.ID, query.Sources)
 		if err != nil {
 			return err
 		}
-		defer stop()
 
 		c.Header("Content-Type", "text/event-stream")
 		// Next.js would compress and thereby hold back the events otherwise.
@@ -186,7 +193,7 @@ func (h *Handler) StreamItems(c *gin.Context) {
 		}
 		ticker := time.NewTicker(heartbeat)
 		defer ticker.Stop()
-		var sent *discover.Page
+		sent := make(map[uint]*discover.Page)
 		// The response has started, so errors can only end it. The browser
 		// connects again.
 		for {
@@ -198,19 +205,54 @@ func (h *Handler) StreamItems(c *gin.Context) {
 					return nil
 				}
 			case update := <-watch.Updates:
-				if update.Page != nil && update.Page != sent {
-					page, err := watch.WithSaved(ctx, update.Page)
-					if err != nil || send("page", newPageResponse(page)) != nil {
+				if update.Page != nil && update.Page != sent[update.SourceID] {
+					page, err := watch.WithSaved(ctx, update)
+					if err != nil || send("page", PageEvent{SourceID: update.SourceID, Page: newPageResponse(page)}) != nil {
 						return nil
 					}
-					sent = update.Page
+					sent[update.SourceID] = update.Page
 				}
-				if send("status", gin.H{"delayed": update.Delayed}) != nil {
+				if send("status", StatusEvent{SourceID: update.SourceID, Delayed: update.Delayed}) != nil {
 					return nil
 				}
 			}
 			c.Writer.Flush()
 		}
+	})
+}
+
+// respondImage sends a file from a source to the browser of the user.
+func respondImage(c *gin.Context, data []byte, maxAge time.Duration) error {
+	// Files from elsewhere must never be shown as a page of this site.
+	contentType := http.DetectContentType(data)
+	if !strings.HasPrefix(contentType, "image/") {
+		return fmt.Errorf("%w: the source did not send an image", errors.ErrUnavailable)
+	}
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Cache-Control", fmt.Sprintf("private, max-age=%d", int(maxAge.Seconds())))
+	c.Data(http.StatusOK, contentType, data)
+	return nil
+}
+
+// GetSourceIcon godoc
+// @Summary Get the picture of a source
+// @Tags discover
+// @Security BearerAuth
+// @Produce application/octet-stream
+// @Param id path uint64 true "Source ID"
+// @Success 200 {file} binary "Image file"
+// @Failure 401 {object} errors.ErrorResponse
+// @Failure 404 {object} errors.ErrorResponse
+// @Failure 503 {object} errors.ErrorResponse
+// @Router /discover/sources/{id}/icon [get]
+// @ID GetDiscoverSourceIcon
+func (h *Handler) GetSourceIcon(c *gin.Context) {
+	withSource(c, func(userID, sourceID uint) error {
+		data, err := h.service.Icon(c, userID, sourceID)
+		if err != nil {
+			return err
+		}
+		return respondImage(c, data, 24*time.Hour)
 	})
 }
 
@@ -233,15 +275,7 @@ func (h *Handler) GetRawItem(c *gin.Context) {
 		if err != nil {
 			return err
 		}
-		// Files from elsewhere must never be shown as a page of this site.
-		contentType := http.DetectContentType(data)
-		if !strings.HasPrefix(contentType, "image/") {
-			return fmt.Errorf("%w: the source did not send an image", errors.ErrUnavailable)
-		}
-		c.Header("X-Content-Type-Options", "nosniff")
-		c.Header("Cache-Control", "private, max-age=3600")
-		c.Data(http.StatusOK, contentType, data)
-		return nil
+		return respondImage(c, data, time.Hour)
 	})
 }
 

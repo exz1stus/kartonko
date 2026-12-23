@@ -1,13 +1,22 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ExternalLink, X } from "lucide-react";
+import { ExternalLink, Upload, X } from "lucide-react";
 import TimeField from "@/components/TimeField";
 import { useTranslations } from "@/contexts/LocaleContext";
-import { DiscoverItem } from "@/lib/api/generated/model";
+import { DiscoverItem, DiscoverSource } from "@/lib/api/generated/model";
+import SourceIcon from "./SourceIcon";
+
+interface Props {
+    item: DiscoverItem;
+    source: DiscoverSource;
+    src: string;
+    onUpload: () => void;
+    onClose: () => void;
+}
 
 /** Shows an item large, with the text of its post. */
-export default function DiscoverPreview({ item, src, onClose }: { item: DiscoverItem; src: string; onClose: () => void }) {
+export default function DiscoverPreview({ item, source, src, onUpload, onClose }: Props) {
     const { t } = useTranslations();
     const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -25,10 +34,12 @@ export default function DiscoverPreview({ item, src, onClose }: { item: Discover
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={src} alt={item.caption} width={item.width} height={item.height} className="mx-auto rounded-lg w-auto max-w-full h-auto max-h-[70vh] object-contain" />
                 {item.caption && <p className="max-h-32 overflow-y-auto text-sm break-words whitespace-pre-line">{item.caption}</p>}
-                <div className="flex items-center gap-4 text-sm">
+                <div className="flex flex-wrap items-center gap-4 text-sm">
+                    <span className="inline-flex items-center gap-2 min-w-0"><SourceIcon source={source} /><span className="truncate">{source.title}</span></span>
                     <TimeField time={item.posted_at} />
                     <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline"><ExternalLink size={14} />{t("discover.openPost")}</a>
-                    <button type="button" autoFocus onClick={onClose} className="inline-flex items-center gap-1 ml-auto"><X size={16} />{t("discover.close")}</button>
+                    <button type="button" onClick={onUpload} className="inline-flex items-center gap-1 ml-auto"><Upload size={14} />{t("discover.toUpload")}</button>
+                    <button type="button" autoFocus onClick={onClose} className="inline-flex items-center gap-1"><X size={16} />{t("discover.close")}</button>
                 </div>
             </div>
         </dialog>

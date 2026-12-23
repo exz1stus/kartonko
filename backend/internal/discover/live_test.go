@@ -74,7 +74,7 @@ func TestLive(t *testing.T) {
 	first := &Page{Items: []Item{{ID: "1", Caption: "first"}}}
 	edited := &Page{Items: []Item{{ID: "1", Caption: "edited"}}}
 	provider := &fakeProvider{page: first}
-	live := newLive(newReader(), 10*time.Millisecond)
+	live := newLive(newReader(), 10*time.Millisecond, 0)
 
 	updates, stop := live.subscribe(provider, "a")
 	require.Equal(t, Update{Page: first}, next(t, updates))
@@ -103,6 +103,15 @@ func TestLive(t *testing.T) {
 	stopped := provider.count()
 	time.Sleep(100 * time.Millisecond)
 	require.Equal(t, stopped, provider.count(), "nobody watches")
+}
+
+func TestLiveSlowsDownForManySources(t *testing.T) {
+	live := newLive(newReader(), 3*time.Second, 500*time.Millisecond)
+	require.Equal(t, 3*time.Second, live.pace())
+	for i := range 20 {
+		live.feeds[string(rune('a'+i))] = &feed{}
+	}
+	require.Equal(t, 10*time.Second, live.pace())
 }
 
 func TestReaderSharesPages(t *testing.T) {

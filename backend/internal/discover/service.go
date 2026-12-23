@@ -29,7 +29,7 @@ func NewService(db *gorm.DB, images image.ImageService, providers ...Provider) *
 		sources:   &repository{db},
 		images:    images,
 		reader:    reader,
-		live:      newLive(reader, liveInterval),
+		live:      newLive(reader, liveInterval, liveSpacing),
 	}
 	for _, provider := range providers {
 		service.providers[provider.Kind()] = provider
@@ -63,11 +63,11 @@ func (s *Service) Follow(ctx context.Context, userID uint, kind, input string) (
 	if len(followed) >= maxSources {
 		return nil, errors.WrapBadRequest(fmt.Errorf("you can follow up to %d sources", maxSources))
 	}
-	title, err := provider.Title(ctx, ref)
+	info, err := provider.Describe(ctx, ref)
 	if err != nil {
 		return nil, err
 	}
-	source := &Source{UserID: userID, Provider: kind, Ref: ref, Title: title}
+	source := &Source{UserID: userID, Provider: kind, Ref: ref, Title: info.Title}
 	return source, s.sources.addSource(ctx, source)
 }
 
@@ -121,24 +121,70 @@ func (s *Service) Page(ctx context.Context, userID, sourceID uint, before string
 	return s.withSaved(ctx, source, page)
 }
 
-// Watch follows the newest posts of a source until stop is called.
-func (s *Service) Watch(ctx context.Context, userID, sourceID uint) (watch *Watch, stop func(), err error) {
-	source, provider, err := s.open(ctx, userID, sourceID)
-	if err != nil {
-		return nil, nil, err
+// SourceUpdate is an update of one of several sources.
+type SourceUpdate struct {
+	Update
+	SourceID uint
+}
+
+// Watch follows the newest posts of sources until the context ends.
+func (s *Service) Watch(ctx context.Context, userID uint, sourceIDs []uint) (*Watch, error) {
+	watch := &Watch{service: s, sources: make(map[uint]*Source, len(sourceIDs))}
+	providers := make(map[uint]Provider, len(sourceIDs))
+	for _, id := range sourceIDs {
+		source, provider, err := s.open(ctx, userID, id)
+		if err != nil {
+			return nil, err
+		}
+		watch.sources[id], providers[id] = source, provider
 	}
-	updates, stop := s.live.subscribe(provider, source.Ref)
-	return &Watch{Updates: updates, service: s, source: source}, stop, nil
+	merged := make(chan SourceUpdate)
+	watch.Updates = merged
+	for id, source := range watch.sources {
+		updates, stop := s.live.subscribe(providers[id], source.Ref)
+		go func() {
+			defer stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case update := <-updates:
+					select {
+					case <-ctx.Done():
+						return
+					case merged <- SourceUpdate{update, id}:
+					}
+				}
+			}
+		}()
+	}
+	return watch, nil
 }
 
 type Watch struct {
-	Updates <-chan Update
+	Updates <-chan SourceUpdate
 	service *Service
-	source  *Source
+	sources map[uint]*Source
 }
 
-func (w *Watch) WithSaved(ctx context.Context, page *Page) (*SavedPage, error) {
-	return w.service.withSaved(ctx, w.source, page)
+func (w *Watch) WithSaved(ctx context.Context, update SourceUpdate) (*SavedPage, error) {
+	return w.service.withSaved(ctx, w.sources[update.SourceID], update.Page)
+}
+
+// Icon returns the picture of a source.
+func (s *Service) Icon(ctx context.Context, userID, sourceID uint) ([]byte, error) {
+	source, provider, err := s.open(ctx, userID, sourceID)
+	if err != nil {
+		return nil, err
+	}
+	info, err := provider.Describe(ctx, source.Ref)
+	if err != nil {
+		return nil, err
+	}
+	if info.Icon == nil {
+		return nil, errors.ErrNotFound
+	}
+	return provider.Download(ctx, info.Icon)
 }
 
 func (s *Service) Raw(ctx context.Context, userID, sourceID uint, itemID string) ([]byte, error) {

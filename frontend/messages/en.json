@@ -346,8 +346,7 @@
   "discover.remove": "Stop following {name}",
   "discover.empty": "Follow a public Telegram channel to see its images here.",
   "discover.noImages": "No images found in this channel yet.",
-  "discover.live": "Live",
-  "discover.delayed": "Not up to date, trying again…",
+  "discover.delayed": "Not up to date, trying again: {names}",
   "discover.showNew": "{count} new",
   "discover.loadOlder": "Look for older images",
   "discover.item": "Image {id}",
@@ -360,5 +359,9 @@
   "discover.existing": "{count} image(s) were already uploaded",
   "discover.failed": "Could not save {count} image(s): {error}",
   "discover.deleted": "{count} selected image(s) were deleted from the channel",
-  "discover.toBoard": "Also add to a board"
+  "discover.toBoard": "Also add to a board",
+  "upload.open": "Open upload",
+  "discover.all": "All",
+  "discover.toUpload": "Add to upload",
+  "discover.hint": "Right-click an image to add it to the upload."
 }

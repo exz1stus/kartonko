@@ -346,8 +346,7 @@
   "discover.remove": "Перестати слідовати {name}",
   "discover.empty": "Слідуйте публичный канал Telegram, жебы ту видїти його образкы.",
   "discover.noImages": "У тім каналї ищи не найдены образкы.",
-  "discover.live": "Нажыво",
-  "discover.delayed": "Не є актуалне, пробує ся знов…",
+  "discover.delayed": "Не є актуалне, пробує ся знов: {names}",
   "discover.showNew": "Новы: {count}",
   "discover.loadOlder": "Глядати старшы образкы",
   "discover.item": "Образок {id}",
@@ -360,5 +359,9 @@
   "discover.existing": "Уж загружено образків: {count}",
   "discover.failed": "Не удалось записати {count} образків: {error}",
   "discover.deleted": "Змазано выбраных образків з каналу: {count}",
-  "discover.toBoard": "Додати і на дошку"
+  "discover.toBoard": "Додати і на дошку",
+  "upload.open": "Отворити загрузку",
+  "discover.all": "Вшыткы",
+  "discover.toUpload": "Додати до загрузкы",
+  "discover.hint": "Кликните правым на образок, жебы го додати до загрузкы."
 }

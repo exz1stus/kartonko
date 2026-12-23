@@ -765,6 +765,63 @@ const docTemplate = `{
                 }
             }
         },
+        "/discover/events": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Server-sent events. \"page\" has a DiscoverPageEvent and is sent at the start and after every change. \"status\" has {\"source_id\": integer, \"delayed\": boolean} and tells whether the source cannot be read at the moment.",
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Stream the newest images of one or more sources",
+                "operationId": "StreamDiscoverItems",
+                "parameters": [
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Source IDs",
+                        "name": "source",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/DiscoverPageEvent"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/discover/sources": {
             "get": {
                 "security": [
@@ -901,22 +958,21 @@ const docTemplate = `{
                 }
             }
         },
-        "/discover/sources/{id}/events": {
+        "/discover/sources/{id}/icon": {
             "get": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "Server-sent events. \"page\" has a DiscoverPage and is sent at the start and after every change. \"status\" has {\"delayed\": boolean} and tells whether the source cannot be read at the moment.",
                 "produces": [
-                    "text/event-stream"
+                    "application/octet-stream"
                 ],
                 "tags": [
                     "discover"
                 ],
-                "summary": "Stream the newest images of a source",
-                "operationId": "StreamDiscoverItems",
+                "summary": "Get the picture of a source",
+                "operationId": "GetDiscoverSourceIcon",
                 "parameters": [
                     {
                         "type": "integer",
@@ -929,9 +985,9 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "Events",
+                        "description": "Image file",
                         "schema": {
-                            "type": "string"
+                            "type": "file"
                         }
                     },
                     "401": {
@@ -942,6 +998,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3206,6 +3268,21 @@ const docTemplate = `{
                 },
                 "until": {
                     "type": "string"
+                }
+            }
+        },
+        "DiscoverPageEvent": {
+            "type": "object",
+            "required": [
+                "page",
+                "source_id"
+            ],
+            "properties": {
+                "page": {
+                    "$ref": "#/definitions/DiscoverPage"
+                },
+                "source_id": {
+                    "type": "integer"
                 }
             }
         },

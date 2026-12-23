@@ -11,6 +11,8 @@ export interface Feed {
     pages: Record<string, string[]>;
     /** Cursor of the next older page, or null at the end. */
     next: string | null;
+    /** Every post since then is loaded. */
+    reached: string;
     /** The newest page as it was read last. */
     latest: DiscoverPage;
 }
@@ -34,6 +36,7 @@ export function applyPage(feed: Feed | null, cursor: string, page: DiscoverPage)
             items: [...page.items].sort(byNewest),
             pages: { [LATEST]: page.items.map((item) => item.id) },
             next: page.before || null,
+            reached: page.since,
             latest: page,
         };
     }
@@ -53,6 +56,8 @@ export function applyPage(feed: Feed | null, cursor: string, page: DiscoverPage)
         items: [...kept, ...page.items].sort(byNewest),
         pages: { ...feed.pages, [cursor]: [...present] },
         next: cursor === feed.next ? page.before || null : feed.next,
+        // A page without any posts has no date.
+        reached: cursor === feed.next && page.before ? page.since : feed.reached,
         latest: latest ? page : feed.latest,
     };
 }
@@ -67,6 +72,33 @@ export function cursorsOf(feed: Feed, ids: string[]): string[] {
         if (cursor ?? feed.latest.before) cursors.add(cursor ?? feed.latest.before);
     }
     return [...cursors];
+}
+
+/** An item of one of several sources. */
+export interface FeedItem {
+    sourceId: number;
+    item: DiscoverItem;
+}
+
+/**
+ * Puts the items of several sources in one order. Items older than what is
+ * loaded of every source are left out, because others may belong before them.
+ * nextSource is the one that has to be loaded further to show more.
+ */
+export function mergeFeeds(feeds: Map<number, Feed>): { items: FeedItem[]; nextSource: number | null } {
+    let nextSource: number | null = null;
+    let complete = -Infinity;
+    for (const [sourceId, feed] of feeds) {
+        if (feed.next !== null && time(feed.reached) > complete) {
+            complete = time(feed.reached);
+            nextSource = sourceId;
+        }
+    }
+    const items = [...feeds].flatMap(([sourceId, feed]) => feed.items
+        .filter((item) => time(item.posted_at) >= complete)
+        .map((item) => ({ sourceId, item })));
+    // Sorting is stable, so an album stays together.
+    return { items: items.sort((a, b) => time(b.item.posted_at) - time(a.item.posted_at)), nextSource };
 }
 
 export function markSaved(feed: Feed, id: string, imageId: number): Feed {

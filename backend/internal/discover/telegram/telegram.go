@@ -3,6 +3,7 @@
 package telegram
 
 import (
+	"cmp"
 	"context"
 	stderrors "errors"
 	"fmt"
@@ -96,15 +97,16 @@ func (*Channels) ParseRef(input string) (string, error) {
 	return name, nil
 }
 
-func (c *Channels) Title(ctx context.Context, ref string) (string, error) {
+func (c *Channels) Describe(ctx context.Context, ref string) (*discover.Info, error) {
 	page, err := c.load(ctx, ref, "", "")
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if page.title == "" {
-		return ref, nil
+	info := &discover.Info{Title: cmp.Or(page.title, ref)}
+	if page.icon != "" {
+		info.Icon = &discover.Item{MediaURL: page.icon}
 	}
-	return page.title, nil
+	return info, nil
 }
 
 func (c *Channels) Fetch(ctx context.Context, ref, before string) (*discover.Page, error) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUp, Check } from "lucide-react";
 import { useInView } from "react-intersection-observer";
@@ -11,62 +11,69 @@ import Scrollbar from "@/components/template/Scrollbar";
 import { useTranslations } from "@/contexts/LocaleContext";
 import useDiscoverFeed from "@/hooks/useDiscoverFeed";
 import { getGallerySelectionState, useGallerySelection } from "@/hooks/useGallerySelection";
+import usePreUpload from "@/hooks/usePreUpload";
 import { getGetRawDiscoverItemUrl } from "@/lib/api/generated/client";
-import { DiscoverItem, ImageMetadata } from "@/lib/api/generated/model";
+import { DiscoverSource, ImageMetadata } from "@/lib/api/generated/model";
+import { FeedItem } from "@/lib/discover/feed";
 import { DISCOVER_SCOPE, selectionId } from "@/lib/discover/selection";
 import { imageIdPath } from "@/lib/image/imagePath";
 import DiscoverPreview from "./DiscoverPreview";
 import DiscoverTray from "./DiscoverTray";
+import SourceIcon from "./SourceIcon";
 
 /** How often to check which older items are on screen and need a refresh. */
 const VISIBLE_CHECK_MS = 5000;
 
-export default function DiscoverFeed({ sourceId }: { sourceId: number }) {
+const numberOf = ({ sourceId, item }: FeedItem) => selectionId(sourceId, item.id);
+const rawUrl = ({ sourceId, item }: FeedItem) => `/api${getGetRawDiscoverItemUrl(sourceId, item.id)}?v=${item.version}`;
+
+/** Images of the sources in one list. Needs a new key when the sources change. */
+export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] }) {
     const { t } = useTranslations();
-    const { feed, delayed, loadingOlder, error, paused, loadOlder, refreshItems, setSaved } = useDiscoverFeed(sourceId);
+    const { items: all, hasOlder, loaded, delayed, loadingOlder, error, paused, loadOlder, refreshItems, setSaved } =
+        useDiscoverFeed(sources.map((source) => source.id));
+    const queueUpload = usePreUpload();
     const scrollRef = useRef<HTMLDivElement>(null);
     // Newer items wait while the user is scrolled down, so that nothing moves.
     const [heldAfter, setHeldAfter] = useState<string | null>(null);
-    const [previewId, setPreviewId] = useState<string | null>(null);
+    const [previewId, setPreviewId] = useState<number | null>(null);
     const selectedIds = useGallerySelection(DISCOVER_SCOPE, (state) => state.selectedIds);
     const { ref: sentinelRef, inView } = useInView({ rootMargin: "400px" });
 
-    const all = useMemo(() => feed?.items ?? [], [feed]);
     const items = useMemo(() => heldAfter === null
         ? all
-        : all.filter((item) => new Date(item.posted_at) <= new Date(heldAfter)), [all, heldAfter]);
-    const byNumber = useMemo(() => new Map(all.map((item) => [selectionId(sourceId, item.id), item])), [all, sourceId]);
-    const images = useMemo(() => items.map((item): ImageMetadata => ({
-        id: selectionId(sourceId, item.id),
-        width: item.width,
-        height: item.height,
+        : all.filter(({ item }) => new Date(item.posted_at) <= new Date(heldAfter)), [all, heldAfter]);
+    const byNumber = useMemo(() => new Map(all.map((entry) => [numberOf(entry), entry])), [all]);
+    const images = useMemo(() => items.map((entry): ImageMetadata => ({
+        id: numberOf(entry),
+        width: entry.item.width,
+        height: entry.item.height,
         filename: "",
         hash: "",
         tags: [],
         format: "",
         user_id: 0,
-        uploaded_at: item.posted_at,
+        uploaded_at: entry.item.posted_at,
         embedding_status: "",
-    })), [items, sourceId]);
+    })), [items]);
+    const sourceOf = (entry: FeedItem) => sources.find(({ id }) => id === entry.sourceId)!;
 
-    const rawUrl = (item: DiscoverItem) => `/api${getGetRawDiscoverItemUrl(sourceId, item.id)}?v=${item.version}`;
     const selected = selectedIds.flatMap((id) => byNumber.get(id) ?? []);
-    const preview = all.find((item) => item.id === previewId);
-    const next = feed?.next ?? null;
+    const preview = previewId === null ? undefined : byNumber.get(previewId);
 
     useEffect(() => {
-        if (inView && next && !loadingOlder && !error && !paused) void loadOlder();
-    }, [inView, next, loadingOlder, error, paused, loadOlder]);
+        if (inView && hasOlder && !loadingOlder && !error && !paused) void loadOlder();
+    }, [inView, hasOlder, loadingOlder, error, paused, loadOlder]);
 
     // Forget selected items that were deleted from the source.
     useEffect(() => {
-        if (!feed) return;
+        if (!loaded) return;
         const { selectedIds, selectMany } = getGallerySelectionState(DISCOVER_SCOPE);
         const present = selectedIds.filter((id) => byNumber.has(id));
         if (present.length === selectedIds.length) return;
         selectMany(present);
         toast.message(t("discover.deleted", { count: selectedIds.length - present.length }));
-    }, [feed, byNumber, t]);
+    }, [loaded, byNumber, t]);
 
     useEffect(() => {
         const timer = setInterval(() => {
@@ -76,7 +83,7 @@ export default function DiscoverFeed({ sourceId }: { sourceId: number }) {
                 const rect = card.getBoundingClientRect();
                 return rect.bottom > view.top && rect.top < view.bottom;
             });
-            void refreshItems(visible.flatMap((card) => byNumber.get(Number(card.dataset.galleryImageId))?.id ?? []));
+            void refreshItems(visible.flatMap((card) => byNumber.get(Number(card.dataset.galleryImageId)) ?? []));
         }, VISIBLE_CHECK_MS);
         return () => clearInterval(timer);
     }, [byNumber, refreshItems]);
@@ -86,20 +93,49 @@ export default function DiscoverFeed({ sourceId }: { sourceId: number }) {
         if (!element) return;
         const onScroll = () => {
             if (element.scrollTop <= 50) setHeldAfter(null);
-            else setHeldAfter((current) => current ?? all[0]?.posted_at ?? null);
+            else setHeldAfter((current) => current ?? all[0]?.item.posted_at ?? null);
         };
         element.addEventListener("scroll", onScroll, { passive: true });
         return () => element.removeEventListener("scroll", onScroll);
     }, [all]);
 
+    const addToUpload = async (entries: FeedItem[]) => {
+        try {
+            const files = await Promise.all(entries.map(async (entry) => {
+                const response = await fetch(rawUrl(entry));
+                if (!response.ok) throw new Error(t("discover.failed", { count: 1, error: response.statusText || response.status }));
+                const blob = await response.blob();
+                const extension = blob.type.replace("image/", "").replace("jpeg", "jpg");
+                return new File([blob], `${sourceOf(entry).ref}_${entry.item.id}.${extension}`, {
+                    type: blob.type,
+                    // The upload queue recognises files that it already has by this.
+                    lastModified: new Date(entry.item.posted_at).getTime(),
+                });
+            }));
+            await queueUpload(files, { background: true });
+        } catch (cause) {
+            toast.error(cause instanceof Error ? cause.message : String(cause));
+        }
+    };
+
+    /** Adds the image under the pointer, or the whole selection if it is part of it. */
+    const onContextMenu = (event: MouseEvent) => {
+        const card = (event.target as HTMLElement).closest<HTMLElement>("[data-gallery-image-id]");
+        const entry = card && byNumber.get(Number(card.dataset.galleryImageId));
+        if (!entry) return;
+        event.preventDefault();
+        void addToUpload(selected.includes(entry) ? selected : [entry]);
+    };
+
     const newCount = all.length - items.length;
     return (
         <div className="relative flex flex-col flex-1 min-h-0">
             <div className="flex justify-between items-center py-2 pl-4 border-surface-20 border-b shrink-0">
-                <span role="status" className="flex items-center gap-2 text-muted-foreground text-sm">
-                    <span aria-hidden="true" className={`rounded-full size-2 ${delayed ? "bg-amber-500" : feed ? "bg-green-500" : "bg-surface-30"}`} />
-                    {delayed ? t("discover.delayed") : feed ? t("discover.live") : t("common.loading")}
-                </span>
+                <p role="status" className={`min-w-0 truncate text-sm ${delayed.size > 0 ? "text-amber-600" : "text-muted-foreground"}`}>
+                    {delayed.size > 0
+                        ? t("discover.delayed", { names: sources.filter(({ id }) => delayed.has(id)).map(({ title }) => title).join(", ") })
+                        : t("discover.hint")}
+                </p>
                 <GallerySelectionControls scope={DISCOVER_SCOPE} images={images} />
             </div>
             {newCount > 0 && (
@@ -112,28 +148,36 @@ export default function DiscoverFeed({ sourceId }: { sourceId: number }) {
                 </button>
             )}
             <Scrollbar ref={scrollRef} className="min-h-0 overflow-x-hidden overscroll-contain">
-                <GalleryImageGrid
+                <div onContextMenu={onContextMenu}><GalleryImageGrid
                     images={images}
                     selectionScope={DISCOVER_SCOPE}
                     getExternalSrc={(image) => rawUrl(byNumber.get(image.id)!)}
-                    onImageClick={(image) => setPreviewId(byNumber.get(image.id)?.id ?? null)}
+                    onImageClick={(image) => setPreviewId(image.id)}
                     renderAction={(image) => {
-                        const imageId = byNumber.get(image.id)?.image_id;
-                        return imageId ? (
+                        const entry = byNumber.get(image.id)!;
+                        const imageId = entry.item.image_id;
+                        if (!imageId && sources.length === 1) return null;
+                        return <div className="flex items-center gap-1">
+                            {imageId && (
                             <Link href={imageIdPath(imageId)} aria-label={t("discover.savedImage")} title={t("discover.savedImage")} className="flex justify-center items-center bg-green-600 shadow-md rounded-full size-8 text-white">
                                 <Check size={16} />
                             </Link>
-                        ) : null;
+                            )}
+                            {sources.length > 1 && <span title={sourceOf(entry).title}><SourceIcon source={sourceOf(entry)} className="size-8 shadow-md" /></span>}
+                        </div>;
                     }}
-                />
-                {feed && all.length === 0 && !next && <p className="p-6 text-muted-foreground text-center">{t("discover.noImages")}</p>}
-                {error && <p role="alert" className="p-3 text-red-500 text-center">{error} <button onClick={() => void loadOlder()} className="underline">{t("common.retry")}</button></p>}
-                {paused && !error && <p className="p-3 text-center"><button onClick={() => void loadOlder()} className="underline">{t("discover.loadOlder")}</button></p>}
-                {loadingOlder && <p role="status" className="p-3 text-muted-foreground text-center">{t("common.loading")}</p>}
-                {next && <div ref={sentinelRef} className="h-1" />}
+                /></div>
+                {/* One row that is always there, so that nothing moves when its text changes. */}
+                <div role={error ? "alert" : "status"} className="flex justify-center items-center px-4 h-16 text-muted-foreground text-center">
+                    {error ? <p className="text-red-500 truncate">{error} <button onClick={() => void loadOlder()} className="underline">{t("common.retry")}</button></p>
+                        : loadingOlder || (!loaded && delayed.size === 0) ? t("common.loading")
+                        : paused ? <button onClick={() => void loadOlder()} className="underline">{t("discover.loadOlder")}</button>
+                        : loaded && all.length === 0 && !hasOlder && t("discover.noImages")}
+                </div>
+                {hasOlder && <div ref={sentinelRef} className="h-1" />}
             </Scrollbar>
-            {preview && <DiscoverPreview item={preview} src={rawUrl(preview)} onClose={() => setPreviewId(null)} />}
-            {selected.length > 0 && <DiscoverTray sourceId={sourceId} items={selected} getSrc={rawUrl} onSaved={setSaved} />}
+            {preview && <DiscoverPreview item={preview.item} source={sourceOf(preview)} src={rawUrl(preview)} onUpload={() => { setPreviewId(null); void addToUpload([preview]); }} onClose={() => setPreviewId(null)} />}
+            {selected.length > 0 && <DiscoverTray items={selected} getSrc={rawUrl} onSaved={setSaved} />}
         </div>
     );
 }

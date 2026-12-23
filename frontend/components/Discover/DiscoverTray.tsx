@@ -10,19 +10,19 @@ import useDuplicateDialog from "@/hooks/useDuplicateDialog";
 import { useGallerySelection } from "@/hooks/useGallerySelection";
 import ApiError from "@/lib/api/error";
 import { postTagsBatch, saveDiscoverItem } from "@/lib/api/generated/client";
-import { BoardResponse, DiscoverItem, ImageDuplicate, ImageDuplicateError } from "@/lib/api/generated/model";
+import { BoardResponse, ImageDuplicate, ImageDuplicateError } from "@/lib/api/generated/model";
+import { FeedItem } from "@/lib/discover/feed";
 import { DISCOVER_SCOPE, selectionId } from "@/lib/discover/selection";
 import { addImagesToBoard } from "@/lib/image/addImagesToBoard";
 
 interface Props {
-    sourceId: number;
-    items: DiscoverItem[];
-    getSrc: (item: DiscoverItem) => string;
-    onSaved: (itemId: string, imageId: number) => void;
+    items: FeedItem[];
+    getSrc: (entry: FeedItem) => string;
+    onSaved: (entry: FeedItem, imageId: number) => void;
 }
 
 /** Saves the selected items, with common tags and optionally to a board. */
-export default function DiscoverTray({ sourceId, items, getSrc, onSaved }: Props) {
+export default function DiscoverTray({ items, getSrc, onSaved }: Props) {
     const { t } = useTranslations();
     const clear = useGallerySelection(DISCOVER_SCOPE, (state) => state.clear);
     const selectMany = useGallerySelection(DISCOVER_SCOPE, (state) => state.selectMany);
@@ -37,37 +37,37 @@ export default function DiscoverTray({ sourceId, items, getSrc, onSaved }: Props
         if (saving) return;
         setProgress(0);
         const imageIds: number[] = [];
-        const similar: { item: DiscoverItem; duplicates: ImageDuplicate[] }[] = [];
-        const failed: DiscoverItem[] = [];
+        const similar: { entry: FeedItem; duplicates: ImageDuplicate[] }[] = [];
+        const failed: FeedItem[] = [];
         let existing = 0;
         let lastError = "";
 
-        const save = async (item: DiscoverItem, notDuplicateOf?: number[]) => {
+        const save = async (entry: FeedItem, notDuplicateOf?: number[]) => {
             try {
-                const result = await saveDiscoverItem(sourceId, item.id, { tags: [...tags, ...newTags], not_duplicate_of: notDuplicateOf });
+                const result = await saveDiscoverItem(entry.sourceId, entry.item.id, { tags: [...tags, ...newTags], not_duplicate_of: notDuplicateOf });
                 imageIds.push(result.image.id);
                 if (result.existing) existing++;
-                onSaved(item.id, result.image.id);
+                onSaved(entry, result.image.id);
             } catch (error) {
                 const duplicates = error instanceof ApiError && error.status === 409 ? (error.data as ImageDuplicateError).duplicates : undefined;
                 if (duplicates?.length && !notDuplicateOf) {
-                    similar.push({ item, duplicates });
+                    similar.push({ entry, duplicates });
                     return;
                 }
-                failed.push(item);
+                failed.push(entry);
                 lastError = error instanceof Error ? error.message : String(error);
             }
         };
 
         try {
             if (newTags.length > 0) await postTagsBatch({ names: newTags });
-            for (const [index, item] of items.entries()) {
-                await save(item);
+            for (const [index, entry] of items.entries()) {
+                await save(entry);
                 setProgress(index + 1);
             }
             // Questions come last, so that nothing waits for an answer.
-            for (const { item, duplicates } of similar) {
-                if (await confirmDifferent(getSrc(item), duplicates)) await save(item, duplicates.map(({ image }) => image.id));
+            for (const { entry, duplicates } of similar) {
+                if (await confirmDifferent(getSrc(entry), duplicates)) await save(entry, duplicates.map(({ image }) => image.id));
             }
             if (board && imageIds.length > 0) {
                 const result = await addImagesToBoard(board.id, imageIds);
@@ -77,7 +77,7 @@ export default function DiscoverTray({ sourceId, items, getSrc, onSaved }: Props
             if (imageIds.length > existing) toast.success(t("discover.saved", { count: imageIds.length - existing }));
             if (existing > 0) toast.message(t("discover.existing", { count: existing }));
             if (failed.length > 0) toast.error(t("discover.failed", { count: failed.length, error: lastError }));
-            if (failed.length > 0) selectMany(failed.map((item) => selectionId(sourceId, item.id)));
+            if (failed.length > 0) selectMany(failed.map(({ sourceId, item }) => selectionId(sourceId, item.id)));
             else clear();
             // The new tags exist now.
             setTags((current) => [...new Set([...current, ...newTags])]);

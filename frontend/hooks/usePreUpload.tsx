@@ -52,7 +52,7 @@ const usePreUpload = () => {
         if (unique.length === 0) {
             if (queued.length > 0) {
                 toast.success("Updated queued images");
-                if (!pathname.startsWith("/upload")) router.push("/upload");
+                if (!pathname.startsWith("/upload") && !intent.background) router.push("/upload");
             }
             return;
         }
@@ -122,7 +122,7 @@ const usePreUpload = () => {
 
             if (existing.length > 0) {
                 toast.error(existing.length === 1 ? t("upload.alreadyExists") : t("upload.alreadyExistCount", { count: existing.length }));
-                if (files.length === 1 && !intent.stayOnPage) router.push(imagePath(existing[0]));
+                if (files.length === 1 && !intent.stayOnPage && !intent.background) router.push(imagePath(existing[0]));
             }
             if (readyFiles.length === 0) {
                 if (skipped > 0) toast.message(t("upload.duplicatesSkipped"), { id: toastId, description: null, duration: 3000 });
@@ -132,11 +132,13 @@ const usePreUpload = () => {
 
             toast.success(`Added ${readyFiles.length} files`, {
                 id: toastId,
-                duration: 3000,
+                description: null,
+                duration: intent.background ? 6000 : 3000,
+                action: intent.background ? { label: t("upload.open"), onClick: () => router.push("/upload") } : undefined,
             });
 
             addFiles(readyFiles, effectiveIntent, notDuplicateOf);
-            if (!pathname.startsWith("/upload")) {
+            if (!pathname.startsWith("/upload") && !intent.background) {
                 router.push("/upload");
             }
         } catch (error) {

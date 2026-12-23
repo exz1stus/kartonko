@@ -346,8 +346,7 @@
   "discover.remove": "Престани да го следиш {name}",
   "discover.empty": "Следи јавен Telegram-канал за да ги видиш неговите слики тука.",
   "discover.noImages": "Сè уште нема пронајдени слики во овој канал.",
-  "discover.live": "Во живо",
-  "discover.delayed": "Не е ажурирано, се обидува повторно…",
+  "discover.delayed": "Не е ажурирано, се обидува повторно: {names}",
   "discover.showNew": "Нови: {count}",
   "discover.loadOlder": "Барај постари слики",
   "discover.item": "Слика {id}",
@@ -360,5 +359,9 @@
   "discover.existing": "Веќе поставени слики: {count}",
   "discover.failed": "Не можеа да се зачуваат {count} слики: {error}",
   "discover.deleted": "Избришани избрани слики од каналот: {count}",
-  "discover.toBoard": "Додади и на табла"
+  "discover.toBoard": "Додади и на табла",
+  "upload.open": "Отвори поставување",
+  "discover.all": "Сите",
+  "discover.toUpload": "Додади за поставување",
+  "discover.hint": "Десен клик на слика за да ја додадеш за поставување."
 }

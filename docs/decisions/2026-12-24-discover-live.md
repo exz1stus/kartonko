@@ -18,6 +18,10 @@ browser that connects again needs nothing else.
   originals needs a provider that is logged in to a Telegram account.
 - A page has a time range (`since`, `until`). An item missing inside it was
   deleted; one outside it was only pushed out. See `frontend/lib/discover/feed.ts`.
+- All sources of a user share one stream, because browsers open only about 6
+  connections to a site. Reads are at least 0.5 seconds apart on average, so 20
+  open channels are read every 10 seconds instead of every 3.
+- The list of all sources only goes back to where every source is loaded.
 - Older pages are read again by the browser every 30 seconds while on screen.
 - The frontend proxy has to pass on that a browser left, or the loops never stop.
 - Discord fits `discover.Provider`. Telegram groups do not have a history that

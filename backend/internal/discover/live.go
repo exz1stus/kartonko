@@ -8,7 +8,10 @@ import (
 )
 
 const (
-	liveInterval    = 3 * time.Second
+	liveInterval = 3 * time.Second
+	// liveSpacing limits the requests for all sources together, so watching
+	// many of them makes each one slower.
+	liveSpacing     = 500 * time.Millisecond
 	liveMaxInterval = time.Minute
 )
 
@@ -24,6 +27,7 @@ type Update struct {
 type live struct {
 	reader   *reader
 	interval time.Duration
+	spacing  time.Duration
 
 	mu    sync.Mutex
 	feeds map[string]*feed
@@ -35,8 +39,8 @@ type feed struct {
 	subscribers map[chan Update]struct{}
 }
 
-func newLive(reader *reader, interval time.Duration) *live {
-	return &live{reader: reader, interval: interval, feeds: map[string]*feed{}}
+func newLive(reader *reader, interval, spacing time.Duration) *live {
+	return &live{reader: reader, interval: interval, spacing: spacing, feeds: map[string]*feed{}}
 }
 
 // subscribe returns updates of a source, starting with the current state. The
@@ -79,9 +83,9 @@ func (l *live) run(ctx context.Context, f *feed, provider Provider, ref string) 
 		}
 		l.publish(f, page, err != nil)
 		if err != nil {
-			wait = min(wait*2, max(liveMaxInterval, l.interval))
+			wait = min(wait*2, liveMaxInterval)
 		} else {
-			wait = l.interval
+			wait = l.pace()
 		}
 		select {
 		case <-ctx.Done():
@@ -89,6 +93,13 @@ func (l *live) run(ctx context.Context, f *feed, provider Provider, ref string) 
 		case <-time.After(wait):
 		}
 	}
+}
+
+// pace returns how long to wait between two reads of a source.
+func (l *live) pace() time.Duration {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return max(l.interval, time.Duration(len(l.feeds))*l.spacing)
 }
 
 // publish sends an update to everybody if something changed.

@@ -900,6 +900,78 @@
                 }
             }
         },
+        "/discover/events": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Server-sent events. \"page\" has a DiscoverPageEvent and is sent at the start and after every change. \"status\" has {\"source_id\": integer, \"delayed\": boolean} and tells whether the source cannot be read at the moment.",
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Stream the newest images of one or more sources",
+                "operationId": "StreamDiscoverItems",
+                "parameters": [
+                    {
+                        "description": "Source IDs",
+                        "name": "source",
+                        "in": "query",
+                        "required": true,
+                        "explode": true,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "integer"
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/event-stream": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DiscoverPageEvent"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "text/event-stream": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "text/event-stream": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "text/event-stream": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/discover/sources": {
             "get": {
                 "security": [
@@ -1065,19 +1137,18 @@
                 }
             }
         },
-        "/discover/sources/{id}/events": {
+        "/discover/sources/{id}/icon": {
             "get": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "Server-sent events. \"page\" has a DiscoverPage and is sent at the start and after every change. \"status\" has {\"delayed\": boolean} and tells whether the source cannot be read at the moment.",
                 "tags": [
                     "discover"
                 ],
-                "summary": "Stream the newest images of a source",
-                "operationId": "StreamDiscoverItems",
+                "summary": "Get the picture of a source",
+                "operationId": "GetDiscoverSourceIcon",
                 "parameters": [
                     {
                         "description": "Source ID",
@@ -1092,11 +1163,12 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Events",
+                        "description": "Image file",
                         "content": {
-                            "text/event-stream": {
+                            "application/octet-stream": {
                                 "schema": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "format": "binary"
                                 }
                             }
                         }
@@ -1104,7 +1176,7 @@
                     "401": {
                         "description": "Unauthorized",
                         "content": {
-                            "text/event-stream": {
+                            "application/octet-stream": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 }
@@ -1114,7 +1186,17 @@
                     "404": {
                         "description": "Not Found",
                         "content": {
-                            "text/event-stream": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "content": {
+                            "application/octet-stream": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 }
@@ -3902,6 +3984,21 @@
                     },
                     "until": {
                         "type": "string"
+                    }
+                }
+            },
+            "DiscoverPageEvent": {
+                "type": "object",
+                "required": [
+                    "page",
+                    "source_id"
+                ],
+                "properties": {
+                    "page": {
+                        "$ref": "#/components/schemas/DiscoverPage"
+                    },
+                    "source_id": {
+                        "type": "integer"
                     }
                 }
             },

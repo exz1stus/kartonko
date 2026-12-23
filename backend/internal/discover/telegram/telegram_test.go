@@ -23,6 +23,7 @@ func TestParse(t *testing.T) {
 	album := time.Date(2026, 12, 12, 7, 19, 36, 0, time.UTC)
 	latest := time.Date(2026, 12, 13, 9, 55, 37, 0, time.UTC)
 	require.Equal(t, "Wall & Papers", page.title)
+	require.Equal(t, "https://cdn4.telesco.pe/file/icon.jpg", page.icon)
 	require.Equal(t, "5996", page.Before)
 	require.Equal(t, time.Date(2026, 12, 10, 11, 29, 2, 0, time.UTC), page.Since, "posts without images count")
 	require.Equal(t, latest, page.Until)
@@ -102,6 +103,11 @@ func TestRequests(t *testing.T) {
 	require.ErrorIs(t, err, errors.ErrNotFound)
 	_, err = channels.Fetch(ctx, "limited", "")
 	require.ErrorIs(t, err, errors.ErrUnavailable)
+
+	info, err := channels.Describe(ctx, "wallpapers")
+	require.NoError(t, err)
+	require.Equal(t, "Wall & Papers", info.Title)
+	require.NotNil(t, info.Icon)
 
 	item, err := channels.Find(ctx, "wallpapers", "6003")
 	require.NoError(t, err)

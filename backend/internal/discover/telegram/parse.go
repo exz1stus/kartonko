@@ -28,6 +28,7 @@ var (
 type parsedPage struct {
 	discover.Page
 	title string
+	icon  string
 }
 
 func (c *Channels) parse(data []byte) (*parsedPage, error) {
@@ -43,6 +44,8 @@ func (c *Channels) parse(data []byte) (*parsedPage, error) {
 		case hasClass(node, "tgme_channel_info_header_title"):
 			page.title = strings.TrimSpace(text(node))
 			known = true
+		case page.icon == "" && node.Data == "img" && hasClass(node.Parent, "tgme_page_photo_image"):
+			page.icon = attr(node, "src")
 		case hasClass(node, "tme_no_messages_found"):
 			known = true
 		case hasClass(node, "js-messages_more"):

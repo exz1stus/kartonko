@@ -15,8 +15,8 @@ type Provider interface {
 	// ParseRef turns what a user typed into a ref, without checking that the
 	// source exists. It fails with errors.ErrBadRequest.
 	ParseRef(input string) (string, error)
-	// Title returns the name of a source, or errors.ErrNotFound.
-	Title(ctx context.Context, ref string) (string, error)
+	// Describe returns errors.ErrNotFound if the source does not exist.
+	Describe(ctx context.Context, ref string) (*Info, error)
 	// Fetch returns the posts before a cursor, or the newest without one.
 	Fetch(ctx context.Context, ref, before string) (*Page, error)
 	// Find returns one image as it is now, or errors.ErrNotFound.
@@ -24,6 +24,12 @@ type Provider interface {
 	// Download returns the file of an item. It fails with errors.ErrNotFound if
 	// the address of the item has expired.
 	Download(ctx context.Context, item *Item) ([]byte, error)
+}
+
+// Info is what a source says about itself.
+type Info struct {
+	Title string
+	Icon  *Item // Only for Download. Nil if the source has no icon.
 }
 
 // Item is one image. A post with several images has several items.

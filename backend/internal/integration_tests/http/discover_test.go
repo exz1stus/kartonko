@@ -34,11 +34,15 @@ func (fakeChannels) ParseRef(input string) (string, error) {
 	return strings.TrimPrefix(input, "@"), nil
 }
 
-func (fakeChannels) Title(_ context.Context, ref string) (string, error) {
+func (f fakeChannels) Describe(_ context.Context, ref string) (*discover.Info, error) {
 	if ref == "missing" {
-		return "", errors.ErrNotFound
+		return nil, errors.ErrNotFound
 	}
-	return "Channel " + ref, nil
+	info := &discover.Info{Title: "Channel " + ref}
+	if ref == "channel" {
+		info.Icon = &discover.Item{ID: "1"}
+	}
+	return info, nil
 }
 
 func (f fakeChannels) Fetch(_ context.Context, _, before string) (*discover.Page, error) {
@@ -104,7 +108,7 @@ func TestDiscoverSources(t *testing.T) {
 	}
 
 	path := fmt.Sprintf("/sources/%d", source.ID)
-	for _, request := range [][2]string{{"GET", "/items"}, {"GET", "/events"}, {"GET", "/items/1/raw"}, {"POST", "/items/1/save"}, {"DELETE", ""}} {
+	for _, request := range [][2]string{{"GET", "/items"}, {"GET", "/icon"}, {"GET", "/items/1/raw"}, {"POST", "/items/1/save"}, {"DELETE", ""}} {
 		ctx.AssertStatus(ctx.discover(request[0], path+request[1], "{}", 3), http.StatusNotFound)
 		ctx.AssertStatus(ctx.discover(request[0], path+request[1], "{}", 0), http.StatusUnauthorized)
 	}
@@ -149,6 +153,12 @@ func TestDiscoverSave(t *testing.T) {
 	}
 	require.Equal(t, map[string]uint{"1": 0, "2": 0, "3": 0}, list())
 
+	icon := ctx.discover(http.MethodGet, strings.TrimSuffix(items, "items")+"icon", "", 2)
+	ctx.AssertStatus(icon, http.StatusOK)
+	require.Equal(t, first, icon.Body.Bytes())
+	other := ctx.follow("plain", 2)
+	ctx.AssertStatus(ctx.discover(http.MethodGet, fmt.Sprintf("/sources/%d/icon", other.ID), "", 2), http.StatusNotFound)
+
 	raw := ctx.discover(http.MethodGet, items+"/1/raw", "", 2)
 	ctx.AssertStatus(raw, http.StatusOK)
 	require.Equal(t, first, raw.Body.Bytes())
@@ -192,26 +202,40 @@ func TestDiscoverSave(t *testing.T) {
 func TestDiscoverEvents(t *testing.T) {
 	ctx, cleanup := setupContext(t, fakeChannels{files: map[string][]byte{"1": nil}})
 	defer cleanup()
-	source := ctx.follow("channel", 2)
+	first, second := ctx.follow("channel", 2), ctx.follow("other", 2)
+	path := fmt.Sprintf("/events?source=%d&source=%d", first.ID, second.ID)
+	ctx.AssertStatus(ctx.discover(http.MethodGet, path, "", 0), http.StatusUnauthorized)
+	ctx.AssertStatus(ctx.discover(http.MethodGet, path, "", 3), http.StatusNotFound)
+	ctx.AssertStatus(ctx.discover(http.MethodGet, "/events", "", 2), http.StatusBadRequest)
 	server := httptest.NewServer(ctx.Router)
 	defer server.Close()
 
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, fmt.Sprintf("%s/discover/sources/%d/events", server.URL, source.ID), nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+"/discover"+path, nil)
 	require.NoError(t, err)
 	res, err := http.DefaultClient.Do(WithTestUser(req, 2))
 	require.NoError(t, err)
 	defer res.Body.Close()
 	require.Equal(t, "text/event-stream", res.Header.Get("Content-Type"))
 
-	var lines []string
+	pages, statuses := map[uint]int{}, map[uint]bool{}
+	event := ""
 	scanner := bufio.NewScanner(res.Body)
-	for len(lines) < 5 && scanner.Scan() {
-		lines = append(lines, scanner.Text())
+	for len(statuses) < 2 && scanner.Scan() {
+		if name, ok := strings.CutPrefix(scanner.Text(), "event: "); ok {
+			event = name
+		}
+		data, ok := strings.CutPrefix(scanner.Text(), "data: ")
+		switch {
+		case ok && event == "page":
+			var page discoverapi.PageEvent
+			require.NoError(t, json.Unmarshal([]byte(data), &page))
+			pages[page.SourceID] = len(page.Page.Items)
+		case ok && event == "status":
+			var status discoverapi.StatusEvent
+			require.NoError(t, json.Unmarshal([]byte(data), &status))
+			statuses[status.SourceID] = status.Delayed
+		}
 	}
-	require.Len(t, lines, 5)
-	require.Equal(t, "event: page", lines[0])
-	var page discoverapi.PageResponse
-	require.NoError(t, json.Unmarshal([]byte(strings.TrimPrefix(lines[1], "data: ")), &page))
-	require.Len(t, page.Items, 1)
-	require.Equal(t, []string{"", "event: status", `data: {"delayed":false}`}, lines[2:])
+	require.Equal(t, map[uint]int{first.ID: 1, second.ID: 1}, pages)
+	require.Equal(t, map[uint]bool{first.ID: false, second.ID: false}, statuses)
 }

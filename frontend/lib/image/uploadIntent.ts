@@ -9,6 +9,8 @@ export interface UploadIntent {
     actions?: UploadAction[];
     /** Do not leave the page when the image already exists. */
     stayOnPage?: boolean;
+    /** Never leave the page. A message links to the upload page instead. */
+    background?: boolean;
 }
 
 export const uploadActionKey = (action: UploadAction) =>

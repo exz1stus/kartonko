@@ -15,6 +15,7 @@ import type {
   BoardResponse,
   DeleteImagesByQueryParams,
   DiscoverPage,
+  DiscoverPageEvent,
   DiscoverSaveRequest,
   DiscoverSaveResponse,
   DiscoverSource,
@@ -43,6 +44,7 @@ import type {
   PostLogout200,
   PutImageFileBody,
   SimilarImageResponse,
+  StreamDiscoverItemsParams,
   TagBatchResponse,
   TagPatchRequest,
   TagPostBatchRequest,
@@ -511,6 +513,44 @@ export const deleteBoardImage = async (id: number,
 
 
 
+export const getStreamDiscoverItemsUrl = (params: StreamDiscoverItemsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["source"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/discover/events?${stringifiedParams}` : `/discover/events`
+}
+
+/**
+ * Server-sent events. "page" has a DiscoverPageEvent and is sent at the start and after every change. "status" has {"source_id": integer, "delayed": boolean} and tells whether the source cannot be read at the moment.
+ * @summary Stream the newest images of one or more sources
+ */
+export const streamDiscoverItems = async (params: StreamDiscoverItemsParams, options?: Parameters<typeof clientMutator>[1]): Promise<DiscoverPageEvent> => {
+
+  return clientMutator<DiscoverPageEvent>(getStreamDiscoverItemsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export const getListDiscoverSourcesUrl = () => {
 
 
@@ -589,21 +629,20 @@ export const deleteDiscoverSource = async (id: number, options?: Parameters<type
 
 
 
-export const getStreamDiscoverItemsUrl = (id: number,) => {
+export const getGetDiscoverSourceIconUrl = (id: number,) => {
 
 
 
 
-  return `/discover/sources/${id}/events`
+  return `/discover/sources/${id}/icon`
 }
 
 /**
- * Server-sent events. "page" has a DiscoverPage and is sent at the start and after every change. "status" has {"delayed": boolean} and tells whether the source cannot be read at the moment.
- * @summary Stream the newest images of a source
+ * @summary Get the picture of a source
  */
-export const streamDiscoverItems = async (id: number, options?: Parameters<typeof clientMutator>[1]): Promise<string> => {
+export const getDiscoverSourceIcon = async (id: number, options?: Parameters<typeof clientMutator>[1]): Promise<Blob> => {
 
-  return clientMutator<string>(getStreamDiscoverItemsUrl(id),
+  return clientMutator<Blob>(getGetDiscoverSourceIconUrl(id),
   {
     ...options,
     method: 'GET'
