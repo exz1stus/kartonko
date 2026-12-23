@@ -26,7 +26,11 @@ memes:
 - The same meme template with another caption is asked about, not rejected.
 - Uploads go on while the embedding service is down. Close perceptual hashes are
   then asked about, and nothing but an identical file is rejected.
-- An image is checked when it is queued and again when it is uploaded, because
-  copies may arrive in between. Most of the time goes into the features of the
-  stored images, so the embedding service keeps those of the last 300 in memory.
-  The backend sends hashes first and only the files that are missing after that.
+- A single image is compared when it is queued and again when it is uploaded,
+  because copies may arrive in between. Several at once are only compared during
+  the upload, because comparing is slow. Questions about similar images come
+  after all the others are uploaded, so nothing waits for an answer. Identical
+  files are always found by their hash when they are queued. Most of the time
+  goes into the features of the stored images, so the embedding service keeps
+  those of the last 300 in memory. The backend sends hashes first and only the
+  files that are missing after that.

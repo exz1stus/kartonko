@@ -16,10 +16,6 @@ import { imagePath } from "@/lib/image/imagePath";
 import { ImageDuplicate } from "@/lib/api/generated/model";
 import { useTranslations } from "@/contexts/LocaleContext";
 import useDuplicateDialog from "./useDuplicateDialog";
-import pLimit from "p-limit";
-
-/** Comparing images is slow, so only a few are checked at a time. */
-const duplicateLimit = pLimit(3);
 
 const usePreUpload = () => {
     const hasFile = useUploadStore((state) => state.hasFile);
@@ -67,10 +63,10 @@ const usePreUpload = () => {
             duration: Infinity,
         });
 
-        const updateProgressBar = (completed: number, total = unique.length, label = "Checking files...") => {
-            const percentage = Math.round((completed / total) * 100);
+        const updateProgressBar = (completed: number) => {
+            const percentage = Math.round((completed / unique.length) * 100);
 
-            toast.message(label, {
+            toast.message("Checking files...", {
                 id: toastId,
                 description: (
                     <ProgressBarToast
@@ -82,25 +78,24 @@ const usePreUpload = () => {
         };
 
         try {
-            const { ready: newFiles, existing } = await checkForHashes(unique, (completed) => updateProgressBar(completed));
+            const { ready: newFiles, existing } = await checkForHashes(unique, updateProgressBar);
 
-            let compared = 0;
-            const checked = await Promise.all(newFiles.map((file) => duplicateLimit(async () => {
-                let duplicates: ImageDuplicate[] = [];
-                try {
-                    duplicates = await findDuplicates(file);
-                } catch (error) {
-                    // The server checks again during the upload.
-                    console.error(error);
-                }
-                updateProgressBar(++compared, newFiles.length, t("upload.comparing"));
-                return { file, duplicates };
-            })));
-
+            // Comparing images is slow, so several are only compared during the upload.
+            const compareNow = newFiles.length === 1;
             const readyFiles: File[] = [];
             const notDuplicateOf = new Map<File, number[]>();
             let skipped = 0;
-            for (const { file, duplicates } of checked) {
+            for (const file of newFiles) {
+                let duplicates: ImageDuplicate[] = [];
+                if (compareNow) {
+                    toast.message(t("upload.comparing"), { id: toastId });
+                    try {
+                        duplicates = await findDuplicates(file);
+                    } catch (error) {
+                        // The server checks again during the upload.
+                        console.error(error);
+                    }
+                }
                 if (duplicates[0]?.certain) {
                     existing.push(duplicates[0].image);
                     continue;

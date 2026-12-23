@@ -20,6 +20,7 @@ import CaptchaButton from "@/components/UploadImage/CaptchaButton";
 import { useShallow } from "zustand/react/shallow";
 import ImageCarousel from "@/components/UploadImage/ImageCarousel";
 import { cn } from "@/lib/utils";
+import { ImageDuplicate } from "@/lib/api/generated/model";
 import { ImageBatchUploadRequest, createUploadSession, uploadImageBatch } from "@/lib/image/upload";
 import ProgressBarToast from "@/components/ProgressBarToast";
 import { Progress } from "@/components/ui/progress";
@@ -199,6 +200,56 @@ const UploadPage = () => {
         [updateMetadata, imageIndex],
     );
 
+    /** Runs the board actions of uploaded images and takes them off the queue. */
+    const finishUploaded = async () => {
+        const completedIds: string[] = [];
+        for (const item of useUploadStore.getState().items) {
+            if (!item.uploadedImageId) continue;
+            for (const action of item.actions) {
+                const key = uploadActionKey(action);
+                if (
+                    useUploadStore
+                        .getState()
+                        .items.find((current) => current.id === item.id)
+                        ?.completedActions.includes(key)
+                )
+                    continue;
+                try {
+                    await runUploadAction(action, item.uploadedImageId);
+                    useUploadStore
+                        .getState()
+                        .markActionComplete(item.id, key);
+                } catch (error) {
+                    useUploadStore
+                        .getState()
+                        .setItemError(
+                            item.id,
+                            error instanceof Error
+                                ? error.message
+                                : "Board action failed",
+                        );
+                }
+            }
+            const current = useUploadStore
+                .getState()
+                .items.find((entry) => entry.id === item.id);
+            if (
+                current &&
+                current.actions.every((action) =>
+                    current.completedActions.includes(
+                        uploadActionKey(action),
+                    ),
+                )
+            ) {
+                completedIds.push(item.id);
+            }
+        }
+        if (completedIds.length) {
+            useUploadStore.getState().removeItems(completedIds);
+            setSelectedIndices([]);
+        }
+    };
+
     const onUpload = async () => {
         if (loading || storeImages.length === 0) return;
         setLoading(true);
@@ -236,6 +287,7 @@ const UploadPage = () => {
                 const maxChunkBytes = 32 * 1024 * 1024;
                 const maxChunkFiles = 12;
                 let quotaReached = false;
+                let similar: { item: UploadItem; duplicates: ImageDuplicate[] }[] = [];
                 for (let start = 0; start < pending.length && !quotaReached;) {
                     const chunk: UploadItem[] = [];
                     let chunkBytes = 0;
@@ -276,15 +328,8 @@ const UploadPage = () => {
                             } else if (duplicates[0]?.certain) {
                                 store.setItemError(result.client_id, t("upload.alreadyExists"), duplicates[0].image);
                             } else if (duplicates.length > 0) {
-                                // Uploaded since the image was queued, often as part of the same queue.
-                                const item = chunk.find(({ id }) => id === result.client_id)!;
-                                if (await confirmDifferent(item.file, duplicates)) {
-                                    store.allowSimilar(item.id, duplicates.map(({ image }) => image.id));
-                                    pending.push(useUploadStore.getState().items.find(({ id }) => id === item.id)!);
-                                    totalBytes += item.file.size;
-                                } else {
-                                    store.removeItems([item.id]);
-                                }
+                                // Asked about later, so that the other images do not wait for an answer.
+                                similar.push({ item: chunk.find(({ id }) => id === result.client_id)!, duplicates });
                             } else {
                                 store.setItemError(result.client_id, result.error || t("upload.failed"));
                             }
@@ -297,61 +342,34 @@ const UploadPage = () => {
                     sentBytes += chunkBytes;
                     processed += chunk.length;
                     showProgress(totalBytes ? sentBytes / totalBytes * 100 : 100, t("upload.processed", { done: processed, total: pending.length }));
-                    if (quotaReached)
-                        for (const item of pending.slice(start))
+                    if (quotaReached) {
+                        for (const item of [...pending.slice(start), ...similar.map(({ item }) => item)])
                             useUploadStore.getState().setItemError(item.id, t("upload.limitReached"));
+                    } else if (start >= pending.length && similar.length > 0) {
+                        await finishUploaded();
+                        const questions = similar;
+                        similar = [];
+                        for (const { item, duplicates } of questions) {
+                            const different = await confirmDifferent(item.file, duplicates);
+                            const store = useUploadStore.getState();
+                            if (!different) {
+                                store.removeItems([item.id]);
+                                continue;
+                            }
+                            store.allowSimilar(item.id, duplicates.map(({ image }) => image.id));
+                            const allowed = useUploadStore.getState().items.find(({ id }) => id === item.id);
+                            if (!allowed) continue; // Removed from the queue in the meantime.
+                            pending.push(allowed);
+                            totalBytes += item.file.size;
+                        }
+                    }
                 }
             }
 
             setUploadProgress({ value: 100, label: t("upload.finishing") });
             toast.loading(t("upload.finishing"), { id: toastId });
 
-            const completedIds: string[] = [];
-            for (const item of useUploadStore.getState().items) {
-                if (!item.uploadedImageId) continue;
-                for (const action of item.actions) {
-                    const key = uploadActionKey(action);
-                    if (
-                        useUploadStore
-                            .getState()
-                            .items.find((current) => current.id === item.id)
-                            ?.completedActions.includes(key)
-                    )
-                        continue;
-                    try {
-                        await runUploadAction(action, item.uploadedImageId);
-                        useUploadStore
-                            .getState()
-                            .markActionComplete(item.id, key);
-                    } catch (error) {
-                        useUploadStore
-                            .getState()
-                            .setItemError(
-                                item.id,
-                                error instanceof Error
-                                    ? error.message
-                                    : "Board action failed",
-                            );
-                    }
-                }
-                const current = useUploadStore
-                    .getState()
-                    .items.find((entry) => entry.id === item.id);
-                if (
-                    current &&
-                    current.actions.every((action) =>
-                        current.completedActions.includes(
-                            uploadActionKey(action),
-                        ),
-                    )
-                ) {
-                    completedIds.push(item.id);
-                }
-            }
-            if (completedIds.length) {
-                useUploadStore.getState().removeItems(completedIds);
-                setSelectedIndices([]);
-            }
+            await finishUploaded();
             const remaining = useUploadStore.getState().items.length;
             if (remaining)
                 toast.warning(t("upload.attention", { count: remaining }), {
