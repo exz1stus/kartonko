@@ -10,6 +10,8 @@ interface Props {
     initialQuery?: SearchQuery;
     /** ID of an image to start a search by image with. */
     similarTo?: number;
+    /** Scroll with the page around it instead of on its own. */
+    embedded?: boolean;
 }
 
 const INITIAL_QUERY: SearchQuery = {};
@@ -18,6 +20,7 @@ const GalleryServer = async ({
     initialFetchSize = 50,
     initialQuery = INITIAL_QUERY,
     similarTo,
+    embedded,
 }: Props) => {
     const fetchImages = async (
         intialFetchSize: number,
@@ -67,6 +70,7 @@ const GalleryServer = async ({
             initReachedEnd={initReachedEnd}
             initialQuery={initialQuery}
             initialSimilar={similar}
+            embedded={embedded}
         />
     );
 };
