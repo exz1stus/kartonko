@@ -2,6 +2,9 @@
 
 import { useState, DragEvent } from "react";
 import { GALLERY_IMAGES_MIME, readDraggedImageIds, readDraggedSourceBoardId, readDraggedSourceScope } from "@/lib/image/galleryDrag";
+import { readDroppedFiles } from "@/lib/image/folderFiles";
+import { useTranslations } from "@/contexts/LocaleContext";
+import { toast } from "sonner";
 
 interface DragDropZoneProps {
     children: React.ReactNode;
@@ -13,6 +16,7 @@ interface DragDropZoneProps {
 
 const DragDropZone = ({ children, onFilesDropped, onImagesDropped, className = "h-full", label = "Drop images" }: DragDropZoneProps) => {
     const [dragOver, setDragOver] = useState(false);
+    const { t } = useTranslations();
 
     const accepts = (event: DragEvent<HTMLDivElement>) =>
         event.dataTransfer.types.includes(GALLERY_IMAGES_MIME)
@@ -41,13 +45,14 @@ const DragDropZone = ({ children, onFilesDropped, onImagesDropped, className = "
         e.stopPropagation();
         setDragOver(false);
 
-        const files = Array.from(e.dataTransfer.files);
-
         const imageIds = readDraggedImageIds(e.dataTransfer);
         if (imageIds.length > 0 && onImagesDropped) {
             onImagesDropped(imageIds, readDraggedSourceBoardId(e.dataTransfer), readDraggedSourceScope(e.dataTransfer));
-        } else if (files.length > 0) {
-            onFilesDropped(files);
+        } else if (e.dataTransfer.files.length > 0) {
+            readDroppedFiles(e.dataTransfer).then(onFilesDropped, (error) => {
+                console.error(error);
+                toast.error(t("upload.folderFailed"));
+            });
         }
     };
 

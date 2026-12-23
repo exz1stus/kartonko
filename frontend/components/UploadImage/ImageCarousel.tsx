@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import { CheckCircle2, Tags, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import useUploadStore, { UploadItem } from "@/hooks/useUploadStore";
+import ConversionLabel from "./ConversionLabel";
+import FilePreview from "./FilePreview";
 import TagSelector from "../Tags/TagSelector";
 import Scrollbar from "../template/Scrollbar";
 import { cn } from "@/lib/utils";
@@ -194,15 +195,14 @@ const ImageCarousel = ({
                                       : "border-transparent hover:border-surface-30"
                             }`}
                         >
-                            <Image
-                                src={getFileUrl(img.file)}
+                            <FilePreview
+                                file={img.file}
+                                url={getFileUrl(img.file)}
                                 alt={img.name}
-                                fill
-                                sizes="96px"
-                                className="loaded-content object-cover pointer-events-none"
-                                unoptimized
-                                draggable={false}
+                                className="loaded-content w-full h-full object-cover pointer-events-none"
+                                compact
                             />
+                            {!isSelected && !img.uploadedImageId && <ConversionLabel file={img.file} compact />}
 
                             {/* Checkbox badge overlay matches base row selection rules */}
                             <div

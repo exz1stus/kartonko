@@ -66,15 +66,6 @@ func handleThumbnail(c *gin.Context, fetch func(context.Context) (io.ReadCloser,
 	}, getRawContentType)
 }
 
-func getFormatFromHeader(fileHeader *multipart.FileHeader) (image.Format, error) {
-	format, err := image.FormatFromMIME(fileHeader.Header.Get("Content-Type"))
-	if err != nil || !format.IsSupported() {
-		return image.FormatInvalid, errors.ErrUnsupportedFormat
-	}
-
-	return format, nil
-}
-
 func getImageBytesFromHeader(fileHeader *multipart.FileHeader) ([]byte, error) {
 	f, err := fileHeader.Open()
 	if err != nil {
@@ -90,20 +81,22 @@ func getImageBytesFromHeader(fileHeader *multipart.FileHeader) ([]byte, error) {
 	return data, nil
 }
 
-func HandleUpload(c *gin.Context, images image.ImageService, postRequest ImagePostRequest, fileHeader *multipart.FileHeader) (*image.ImageMetadata, error) {
-	if err := isImageRequestValid(fileHeader); err != nil {
-		return nil, errors.WrapBadRequest(err)
+// readImage reads an uploaded file and converts it if browsers cannot show its
+// format. The declared type is ignored, because it is often wrong.
+func readImage(fileHeader *multipart.FileHeader) (image.Format, []byte, error) {
+	data, err := getImageBytesFromHeader(fileHeader)
+	if err != nil {
+		return image.FormatInvalid, nil, err
 	}
+	return image.ToSupportedFormat(data)
+}
 
+func HandleUpload(c *gin.Context, images image.ImageService, postRequest ImagePostRequest, fileHeader *multipart.FileHeader) (*image.ImageMetadata, error) {
 	user, err := auth.GetUserFromContext(c)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", errors.ErrUnauthorized, err)
 	}
-	format, err := getFormatFromHeader(fileHeader)
-	if err != nil {
-		return nil, err
-	}
-	data, err := getImageBytesFromHeader(fileHeader)
+	format, data, err := readImage(fileHeader)
 	if err != nil {
 		return nil, err
 	}
@@ -143,22 +136,7 @@ func HandleBatchUpload(c *gin.Context, images image.ImageService, metadata strin
 			continue
 		}
 
-		if err := isImageRequestValid(files[i]); err != nil {
-			response.Results = append(response.Results, ImagePostBatchResult{ClientID: meta.ClientID, Error: err.Error()})
-			response.Failures = append(response.Failures, ImageError{
-				Name:  meta.Name,
-				Error: err.Error(),
-			})
-			continue
-		}
-
-		format, err := getFormatFromHeader(files[i])
-		if err != nil {
-			response.Results = append(response.Results, ImagePostBatchResult{ClientID: meta.ClientID, Error: err.Error()})
-			response.Failures = append(response.Failures, ImageError{Name: meta.Name, Error: err.Error()})
-			continue
-		}
-		data, err := getImageBytesFromHeader(files[i])
+		format, data, err := readImage(files[i])
 		if err != nil {
 			response.Results = append(response.Results, ImagePostBatchResult{ClientID: meta.ClientID, Error: err.Error()})
 			response.Failures = append(response.Failures, ImageError{Name: meta.Name, Error: err.Error()})
@@ -430,6 +408,10 @@ func readSmallImage(c *gin.Context) ([]byte, error) {
 	if err != nil {
 		return nil, errors.WrapBadRequest(err)
 	}
+	_, data, err = image.ToSupportedFormat(data)
+	if err != nil {
+		return nil, err
+	}
 	width, height, err := image.GetDimensionsBytes(data)
 	if err != nil || uint64(width)*uint64(height) > maxSimilarImagePixels {
 		return nil, errors.ErrUnsupportedFormat
@@ -671,11 +653,7 @@ func (h *Handler) PutImageFile(c *gin.Context) {
 		if err != nil {
 			return errors.WrapBadRequest(err)
 		}
-		format, err := getFormatFromHeader(fileHeader)
-		if err != nil {
-			return err
-		}
-		data, err := getImageBytesFromHeader(fileHeader)
+		format, data, err := readImage(fileHeader)
 		if err != nil {
 			return err
 		}
@@ -776,19 +754,6 @@ func (h *Handler) PostImagesBatch(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, response)
-}
-
-func isImageRequestValid(fileHeader *multipart.FileHeader) error {
-	imgFormat, err := image.FormatFromMIME(fileHeader.Header.Get("Content-Type"))
-	if err != nil {
-		return fmt.Errorf("image format parsing error: %w", err)
-	}
-
-	if !imgFormat.IsSupported() {
-		return fmt.Errorf("unsupported image format: %s", imgFormat.String())
-	}
-
-	return nil
 }
 
 // ParseSimilar reads the vector of the image to compare with, if there is one.

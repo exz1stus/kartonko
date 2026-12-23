@@ -1,15 +1,16 @@
 "use client";
 import AuthGuard from "@/components/AuthGuard";
 import DragDropZone from "@/components/UploadImage/DragDropZone";
+import ConversionLabel from "@/components/UploadImage/ConversionLabel";
+import FilePreview from "@/components/UploadImage/FilePreview";
 import UploadImageForm from "@/components/UploadImage/UploadImageForm";
 import FancySpan from "@/components/template/FancySpan";
 import useUploadStore, {
     selectGlobalNewTags,
     UploadItem,
 } from "@/hooks/useUploadStore";
-import { ArrowLeft, ArrowRight, UploadIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, FolderUp, UploadIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import usePreUpload from "@/hooks/usePreUpload";
 import useDuplicateDialog from "@/hooks/useDuplicateDialog";
@@ -23,6 +24,8 @@ import { ImageBatchUploadRequest, createUploadSession, uploadImageBatch } from "
 import ProgressBarToast from "@/components/ProgressBarToast";
 import { Progress } from "@/components/ui/progress";
 import { runUploadAction } from "@/lib/image/runUploadAction";
+import { IMAGE_ACCEPT } from "@/lib/image/imageFormats";
+import { pickedFolderImages } from "@/lib/image/folderFiles";
 import { uploadActionKey } from "@/lib/image/uploadIntent";
 import Loading from "@/components/Loading";
 import UploadBoardActions from "@/components/UploadImage/UploadBoardActions";
@@ -155,20 +158,38 @@ const UploadPage = () => {
         };
     }, [selectedIndices.length, removeSelectedImages]);
 
+    const browseClass = "inline-flex items-center gap-2 px-2 py-1 border border-surface-20 hover:border-surface-30 rounded-3xl cursor-pointer glass";
     const browseImages = (
-        <label className="inline-flex items-center gap-2 px-2 py-1 border border-surface-20 hover:border-surface-30 rounded-3xl cursor-pointer glass">
-            <UploadIcon />
-            Browse files
-            <input
-                type="file"
-                className="hidden"
-                multiple
-                accept="image/*"
-                onChange={(e) =>
-                    handleDroppedFiles(Array.from(e.target.files || []))
-                }
-            />
-        </label>
+        <div className="flex flex-wrap items-center gap-2">
+            <label className={browseClass}>
+                <UploadIcon />
+                {t("upload.browseFiles")}
+                <input
+                    type="file"
+                    className="hidden"
+                    multiple
+                    accept={IMAGE_ACCEPT}
+                    onChange={(e) =>
+                        handleDroppedFiles(Array.from(e.target.files || []))
+                    }
+                />
+            </label>
+            <label className={browseClass}>
+                <FolderUp />
+                {t("upload.browseFolder")}
+                <input
+                    type="file"
+                    className="hidden"
+                    webkitdirectory=""
+                    onChange={(e) => {
+                        const files = Array.from(e.target.files || []);
+                        // Otherwise picking the same folder again does nothing.
+                        e.target.value = "";
+                        handleDroppedFiles(pickedFolderImages(files));
+                    }}
+                />
+            </label>
+        </div>
     );
 
     const onFormChange = useCallback(
@@ -426,16 +447,13 @@ const UploadPage = () => {
                                         "lg:w-[60%] lg:h-full",
                                     )}
                                 >
-                                    <Image
-                                        src={imageUrl}
+                                    {selectedFile && <FilePreview
+                                        file={selectedFile}
+                                        url={imageUrl}
                                         alt={storeImages[imageIndex]?.name}
                                         className="loaded-content rounded-t-2xl lg:rounded-l-2xl lg:rounded-tr-none w-full h-full object-contain"
-                                        draggable={false}
-                                        width={1000}
-                                        height={1000}
                                         onWheel={handleWheel}
-                                        unoptimized
-                                    />
+                                    />}
                                 </div>
 
                                 <div className="flex flex-col gap-6 p-5 lg:p-8 border-l w-full lg:w-[40%] min-h-0 overflow-y-auto">
@@ -478,6 +496,8 @@ const UploadPage = () => {
                                             onChange={(actions) => useUploadStore.getState().setCommonActions(actions)}
                                         />
                                     </section>
+
+                                    {selectedFile && !storeImages[imageIndex]?.uploadedImageId && <ConversionLabel file={selectedFile} />}
 
                                     <UploadImageForm
                                         key={storeImages[imageIndex]?.id}

@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"strings"
 
+	"server/internal/errors"
+	"server/internal/image/convert"
+
 	"github.com/disintegration/imaging"
 )
 
@@ -90,4 +93,15 @@ func ParseFormat(s string) (Format, error) {
 	}
 
 	return FormatFromExtension(s)
+}
+
+// ToSupportedFormat converts an image file unless it already has a supported
+// format. The result is what gets hashed and stored.
+func ToSupportedFormat(data []byte) (Format, []byte, error) {
+	converted, extension, err := convert.ToWeb(data)
+	if err != nil {
+		return FormatInvalid, nil, fmt.Errorf("%w: %v", errors.ErrUnsupportedFormat, err)
+	}
+	format, err := FormatFromExtension(extension)
+	return format, converted, err
 }

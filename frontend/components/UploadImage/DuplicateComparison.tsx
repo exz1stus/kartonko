@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "@/contexts/LocaleContext";
+import FilePreview from "./FilePreview";
 import useObjectUrl from "@/hooks/useObjectUrl";
 import { ImageDuplicate } from "@/lib/api/generated/model";
 import { imagePath } from "@/lib/image/imagePath";
@@ -25,8 +26,7 @@ export default function DuplicateComparison({ file, duplicates }: Props) {
             <div className="gap-3 grid grid-cols-2 text-sm">
                 <figure className="space-y-1 min-w-0">
                     <div className={frame}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {url && <img src={url} alt={file.name} className={picture} />}
+                        {url && <FilePreview file={file} url={url} alt={file.name} className={picture} />}
                     </div>
                     <figcaption className="truncate">{t("upload.yourImage")}</figcaption>
                 </figure>

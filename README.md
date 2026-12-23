@@ -34,6 +34,19 @@ again after a change. Queue them once the new embedding service is running:
 docker exec -i postgresql sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < deploy/reembed.sql
 ```
 
+## Image formats
+
+JPEG, PNG and GIF are stored as they are. The backend converts the others, going
+by the content of the file and not by its name:
+
+| Format | Becomes |
+|---|---|
+| WebP, AVIF, HEIC, JPEG XL | JPEG, or PNG if transparent |
+| Animated WebP and AVIF | GIF |
+| BMP, TIFF, ICO, PSD | PNG |
+
+The reasons are in `docs/decisions/2026-12-23-image-conversion.md`.
+
 ## Duplicates
 
 A new image is compared with the uploaded ones, even if it was recompressed,

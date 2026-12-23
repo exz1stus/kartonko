@@ -1,7 +1,7 @@
 "use client";
 import { toast } from "sonner";
 import { sanitizeName } from "../sanitizeName";
-import isAllowed from "./allowedFormats";
+import { declaredFormat, formatLabel } from "./imageFormats";
 import { hashFile } from "./image";
 import { getImageByHash } from "@/lib/api/generated/client";
 import ApiError from "@/lib/api/error";
@@ -30,9 +30,9 @@ export function sanitizeNames(files: File[]): File[] {
 }
 export function sanitizeFormats(files: File[]): File[] {
     return files.filter((file) => {
-        const format = file.type.split("/")[1];
-        if (!isAllowed(format)) toast.error(`format ${format} is not allowed`);
-        return isAllowed(format);
+        const allowed = declaredFormat(file) !== undefined;
+        if (!allowed) toast.error(`format ${formatLabel(file)} is not allowed`);
+        return allowed;
     });
 }
 
