@@ -25,6 +25,9 @@ type ImageRepository interface {
 	DeleteByIDs(ctx context.Context, ids []uint) error
 
 	Search(ctx context.Context, query *Query) ([]ImageMetadata, error)
+	// FilterIDs returns those of ids that match the filters of query, in no
+	// particular order. Cursor and limit are ignored.
+	FilterIDs(ctx context.Context, query *Query, ids []uint) ([]uint, error)
 	Count(ctx context.Context, query *Query) (int64, error)
 
 	ExistsByHash(ctx context.Context, hash string) (bool, error)
@@ -94,6 +97,18 @@ func (r *imageRepository) Search(ctx context.Context, query *Query) ([]ImageMeta
 	}
 
 	return images, nil
+}
+
+func (r *imageRepository) FilterIDs(ctx context.Context, query *Query, ids []uint) ([]uint, error) {
+	filters := *query
+	filters.IDs = ids
+	filters.Cursor = 0
+	filters.Limit = 0
+
+	matching := make([]uint, 0, len(ids))
+	err := applyFilters(r.db.WithContext(ctx).Model(&ImageMetadata{}), &filters).
+		Pluck("image_metadata.id", &matching).Error
+	return matching, err
 }
 
 func (r *imageRepository) Delete(ctx context.Context, id uint) error {
@@ -198,7 +213,11 @@ func (r *imageRepository) ReplaceTags(ctx context.Context, imageID uint, tags []
 
 func applyFilters(db *gorm.DB, query *Query) *gorm.DB {
 	if query.Prefix != "" {
-		db = db.Where("filename LIKE ?", query.Prefix+"%")
+		db = WherePrefix(db, "image_metadata.filename", query.Prefix)
+	}
+
+	if query.IDs != nil {
+		db = db.Where("image_metadata.id IN ?", query.IDs)
 	}
 
 	if len(query.Tags) > 0 {

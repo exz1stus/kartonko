@@ -23,7 +23,10 @@ type BoardRepository interface {
 
 	List(ctx context.Context, name string, userID uint, cursor, limit int) ([]Board, error)
 
-	ListItems(ctx context.Context, boardID uint, prefix string, tags []string, cursor, limit int) ([]BoardItem, error)
+	ListItems(ctx context.Context, boardID uint, query *image.Query) ([]BoardItem, error)
+	// FilterImageIDs returns those of ids that are on the board and match the
+	// filters of query, in no particular order. Cursor and limit are ignored.
+	FilterImageIDs(ctx context.Context, boardID uint, query *image.Query, ids []uint) ([]uint, error)
 	ImageIDs(ctx context.Context, boardID uint) ([]uint, error)
 	BoardIDsForImage(ctx context.Context, imageID uint) ([]uint, error)
 
@@ -155,32 +158,48 @@ func (r *boardRepository) GetItem(ctx context.Context, boardID uint, imageID uin
 	return &item, err
 }
 
-func (r *boardRepository) ListItems(ctx context.Context, boardID uint, prefix string, tags []string, cursor, limit int) ([]BoardItem, error) {
-	var items []BoardItem
-
+func (r *boardRepository) filterItems(ctx context.Context, boardID uint, query *image.Query) *gorm.DB {
 	db := r.db.WithContext(ctx).Model(&BoardItem{}).
 		Joins("JOIN image_metadata ON image_metadata.id = board_items.image_id AND image_metadata.deleted_at IS NULL").
 		Where("board_items.board_id = ?", boardID)
-	if prefix != "" {
-		db = db.Where("image_metadata.filename LIKE ?", prefix+"%")
+	if query.Prefix != "" {
+		db = image.WherePrefix(db, "image_metadata.filename", query.Prefix)
 	}
-	if len(tags) > 0 {
+	if query.User != nil {
+		db = db.Where("image_metadata.user_id = ?", query.User.ID)
+	}
+	if query.IDs != nil {
+		db = db.Where("board_items.image_id IN ?", query.IDs)
+	}
+	if len(query.Tags) > 0 {
 		matchingImages := r.db.Table("image_tags").
 			Select("image_tags.image_metadata_id").
 			Joins("JOIN tags ON tags.id = image_tags.tag_id AND tags.deleted_at IS NULL").
-			Where("tags.name IN ?", tags).
+			Where("tags.name IN ?", query.Tags).
 			Group("image_tags.image_metadata_id").
-			Having("COUNT(DISTINCT tags.name) = ?", len(tags))
+			Having("COUNT(DISTINCT tags.name) = ?", len(query.Tags))
 		db = db.Where("board_items.image_id IN (?)", matchingImages)
 	}
+	return db
+}
 
-	err := image.ApplyCursorLimit(db, cursor, limit).
+func (r *boardRepository) ListItems(ctx context.Context, boardID uint, query *image.Query) ([]BoardItem, error) {
+	var items []BoardItem
+	err := image.ApplyCursorLimit(r.filterItems(ctx, boardID, query), query.Cursor, query.Limit).
 		Preload("Image").
 		Preload("Image.Tags").
 		Order("board_items.id DESC").
 		Find(&items).Error
 
 	return items, err
+}
+
+func (r *boardRepository) FilterImageIDs(ctx context.Context, boardID uint, query *image.Query, ids []uint) ([]uint, error) {
+	filters := *query
+	filters.IDs = ids
+	matching := make([]uint, 0, len(ids))
+	err := r.filterItems(ctx, boardID, &filters).Pluck("board_items.image_id", &matching).Error
+	return matching, err
 }
 
 func (r *boardRepository) ImageIDs(ctx context.Context, boardID uint) ([]uint, error) {

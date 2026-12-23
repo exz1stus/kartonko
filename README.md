@@ -18,3 +18,20 @@ The development Compose file runs the embedding API and Qdrant. For an
 embedding API outside the Compose network, set `EMBEDDINGS_URL` to its base URL
 including `/api/v1` for both the backend and worker. The default is
 `http://embeddings:${EMBEDDINGS_PORT}/api/v1`.
+
+# Search
+
+The searchbar takes plain text and `key:value` filters, for example
+`prefix:pinterest_ tag:cat old man, smiling!`. Everything has to match.
+
+| Input | Finds |
+|---|---|
+| `old man, smiling!` | Images similar to the description, best match first. Any symbols are allowed |
+| `semantic:old_man` | The same as plain text; `_` stands for a space |
+| `prefix:pinterest_` | Images whose file name starts with the value |
+| `tag:cat` | Images with the tag. Repeat it to require several tags |
+| `user:alice` | Images uploaded by the user |
+
+Quote values with spaces: `semantic:"old man"`. Unknown keys are plain text.
+The API takes the same filters as the `text`, `prefix`, `tags` and `username`
+query parameters.

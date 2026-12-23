@@ -20,6 +20,7 @@ import { useDialog } from "@/contexts/AlertDialogContext";
 import useInfiniteScroll from "@/hooks/useInfiniteScroll";
 import InfiniteImageGrid from "@/components/Gallery/InfiniteImageGrid";
 import { ImageSearch, SearchQuery } from "@/components/Gallery/ImageSearch";
+import { emptyForUnknownUser, isQueryEmpty } from "@/lib/query";
 import Scrollbar from "@/components/template/Scrollbar";
 import BoardImagePicker from "./BoardImagePicker";
 import { toast } from "sonner";
@@ -33,7 +34,7 @@ import {
     ResizablePanelGroup,
 } from "@/components/ui/resizable";
 
-const emptySearch: SearchQuery = { prefix: "", tags: [] };
+const emptySearch: SearchQuery = {};
 
 export default function BoardDetail({
     initialBoard,
@@ -94,12 +95,10 @@ export default function BoardDetail({
         };
     }, []);
     const fetchPage = useCallback(
-        (query: string, cursor: number, limit: number) =>
-            listBoardImages(initialBoard.id, {
-                ...(JSON.parse(query) as SearchQuery),
-                cursor,
-                limit,
-            }),
+        (query: string, cursor: number, limit: number) => {
+            const parsed = JSON.parse(query) as SearchQuery;
+            return emptyForUnknownUser(parsed, listBoardImages(initialBoard.id, { ...parsed, cursor, limit }));
+        },
         [initialBoard.id],
     );
     const images = useInfiniteScroll({
@@ -136,8 +135,12 @@ export default function BoardDetail({
     const displayedItems = useMemo(() => {
         const seen = new Set<number>();
         const query = JSON.parse(search) as SearchQuery;
+        // Only the server can match text and uploader names, so images added
+        // during such a search show up with the next one.
         const matchingAdded = addedItems.filter(
             (item) =>
+                !query.text &&
+                !query.username &&
                 item.image_metadata.filename
                     .toLowerCase()
                     .startsWith((query.prefix ?? "").toLowerCase()) &&
@@ -423,7 +426,7 @@ export default function BoardDetail({
             retry={images.retry}
             sentinelRef={images.sentinelRef}
             emptyMessage={
-                search === JSON.stringify(emptySearch)
+                isQueryEmpty(JSON.parse(search) as SearchQuery)
                     ? t("boards.emptyDetail")
                     : t("gallery.noResults")
             }

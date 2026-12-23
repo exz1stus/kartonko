@@ -8,7 +8,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                 name="description"
                 content="Те, кому не нравятся слова ХУЙ и ПИЗДА, могут идти нахуй. Остальные пруцца!"
             />
-            <GalleryServer initialFetchSize={40} initialQuery={{ prefix: "", tags: tag ? [tag] : [] }} />
+            <GalleryServer initialFetchSize={40} initialQuery={tag ? { tags: [tag] } : {}} />
         </>
     );
 }

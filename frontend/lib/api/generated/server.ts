@@ -252,6 +252,14 @@ limit?: number;
  */
 prefix?: string;
 /**
+ * Natural-language semantic query, results are ordered by similarity
+ */
+text?: string;
+/**
+ * Filter by uploader username
+ */
+username?: string;
+/**
  * Image tags
  */
 tags?: string[];
@@ -265,9 +273,9 @@ export type GetImagesByQueryParams = {
  */
 prefix?: string;
 /**
- * Interpret prefix as a natural-language semantic query
+ * Natural-language semantic query, results are ordered by similarity
  */
-semantic?: boolean;
+text?: string;
 /**
  * Comma separated or array
  */

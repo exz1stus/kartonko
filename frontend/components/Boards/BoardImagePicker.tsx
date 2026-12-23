@@ -5,6 +5,7 @@ import { Check, EyeOff, Plus } from "lucide-react";
 import { getImagesByQuery, listBoardImageIDs, postBoardImage } from "@/lib/api/generated/client";
 import { BoardItemResponse, ImageMetadata } from "@/lib/api/generated/model";
 import { ImageSearch, SearchQuery } from "@/components/Gallery/ImageSearch";
+import { emptyForUnknownUser } from "@/lib/query";
 import InfiniteImageGrid from "@/components/Gallery/InfiniteImageGrid";
 import useInfiniteScroll from "@/hooks/useInfiniteScroll";
 import Scrollbar from "@/components/template/Scrollbar";
@@ -12,7 +13,7 @@ import GallerySelectionControls from "@/components/Gallery/GallerySelectionContr
 import { imagesDeletedEvent } from "@/lib/image/deletedImages";
 import { useTranslations } from "@/contexts/LocaleContext";
 
-const emptySearch: SearchQuery = { prefix: "", tags: [] };
+const emptySearch: SearchQuery = {};
 
 export default function BoardImagePicker({ boardId, boardName, initialImageIds, initialImages, onAdded, onImagesDropped }: {
     boardId: number;
@@ -31,8 +32,10 @@ export default function BoardImagePicker({ boardId, boardName, initialImageIds, 
     const [membershipError, setMembershipError] = useState<string | null>(null);
     const [membershipLoaded, setMembershipLoaded] = useState(initialImageIds !== undefined);
     const [addedIds, setAddedIds] = useState<Set<number>>(new Set(initialImageIds ?? []));
-    const fetchPage = useCallback((search: string, cursor: number, limit: number) =>
-        getImagesByQuery({ ...JSON.parse(search) as SearchQuery, semantic: true, cursor, limit }), []);
+    const fetchPage = useCallback((search: string, cursor: number, limit: number) => {
+        const parsed = JSON.parse(search) as SearchQuery;
+        return emptyForUnknownUser(parsed, getImagesByQuery({ ...parsed, cursor, limit }));
+    }, []);
     const results = useInfiniteScroll({
         query,
         fetchFn: fetchPage,

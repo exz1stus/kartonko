@@ -1,7 +1,7 @@
 "use client";
 import React, { useCallback, useEffect, useState } from "react";
 import { SearchQuery, ImageSearch } from "./ImageSearch";
-import { useDebounce } from "use-debounce";
+import { emptyForUnknownUser } from "@/lib/query";
 import Scrollbar from "@/components/template/Scrollbar";
 import InfiniteImageGrid from "@/components/Gallery/InfiniteImageGrid";
 import { ImageMetadata } from "@/lib/api/generated/model";
@@ -23,7 +23,6 @@ const Gallery: React.FC<Props> = ({
     initialQuery,
 }) => {
     const [searchQuery, setSearchQuery] = useState<SearchQuery>(initialQuery);
-    const [debouncedQuery] = useDebounce(searchQuery, 200);
 
     const fetchImages = useCallback(
         async (
@@ -31,12 +30,11 @@ const Gallery: React.FC<Props> = ({
             cursor: number,
             requestSize: number,
         ): Promise<ImageMetadata[]> => {
-            return await getImagesByQuery({
+            return await emptyForUnknownUser(searchQuery, getImagesByQuery({
                 ...searchQuery,
-                semantic: true,
                 cursor: cursor,
                 limit: requestSize,
-            });
+            }));
         },
         [],
     );
@@ -46,7 +44,7 @@ const Gallery: React.FC<Props> = ({
         ImageMetadata
     >({
         fetchFn: fetchImages,
-        query: debouncedQuery,
+        query: searchQuery,
         initialItems: initialImages,
         initialReachedEnd: initReachedEnd,
     });

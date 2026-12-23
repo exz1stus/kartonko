@@ -9,10 +9,7 @@ interface Props {
     initialQuery?: SearchQuery;
 }
 
-const INITIAL_QUERY: SearchQuery = {
-    prefix: "",
-    tags: [],
-};
+const INITIAL_QUERY: SearchQuery = {};
 
 const GalleryServer = async ({
     initialFetchSize = 50,

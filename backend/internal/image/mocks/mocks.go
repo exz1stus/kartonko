@@ -67,7 +67,7 @@ type MockObjectService_DeleteImageObjects_Call struct {
 //   - ctx context.Context
 //   - hash string
 //   - format string
-func (_e *MockObjectService_Expecter) DeleteImageObjects(ctx any, hash any, format any) *MockObjectService_DeleteImageObjects_Call {
+func (_e *MockObjectService_Expecter) DeleteImageObjects(ctx interface{}, hash interface{}, format interface{}) *MockObjectService_DeleteImageObjects_Call {
 	return &MockObjectService_DeleteImageObjects_Call{Call: _e.mock.On("DeleteImageObjects", ctx, hash, format)}
 }
 
@@ -148,7 +148,7 @@ type MockObjectService_GetRawImage_Call struct {
 // GetRawImage is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id uint
-func (_e *MockObjectService_Expecter) GetRawImage(ctx any, id any) *MockObjectService_GetRawImage_Call {
+func (_e *MockObjectService_Expecter) GetRawImage(ctx interface{}, id interface{}) *MockObjectService_GetRawImage_Call {
 	return &MockObjectService_GetRawImage_Call{Call: _e.mock.On("GetRawImage", ctx, id)}
 }
 
@@ -224,7 +224,7 @@ type MockObjectService_GetRawImageByHash_Call struct {
 // GetRawImageByHash is a helper method to define mock.On call
 //   - ctx context.Context
 //   - hash string
-func (_e *MockObjectService_Expecter) GetRawImageByHash(ctx any, hash any) *MockObjectService_GetRawImageByHash_Call {
+func (_e *MockObjectService_Expecter) GetRawImageByHash(ctx interface{}, hash interface{}) *MockObjectService_GetRawImageByHash_Call {
 	return &MockObjectService_GetRawImageByHash_Call{Call: _e.mock.On("GetRawImageByHash", ctx, hash)}
 }
 
@@ -292,7 +292,7 @@ type MockObjectService_GetRawImageData_Call struct {
 // GetRawImageData is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id uint
-func (_e *MockObjectService_Expecter) GetRawImageData(ctx any, id any) *MockObjectService_GetRawImageData_Call {
+func (_e *MockObjectService_Expecter) GetRawImageData(ctx interface{}, id interface{}) *MockObjectService_GetRawImageData_Call {
 	return &MockObjectService_GetRawImageData_Call{Call: _e.mock.On("GetRawImageData", ctx, id)}
 }
 
@@ -368,7 +368,7 @@ type MockObjectService_GetRawThumbnail_Call struct {
 // GetRawThumbnail is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id uint
-func (_e *MockObjectService_Expecter) GetRawThumbnail(ctx any, id any) *MockObjectService_GetRawThumbnail_Call {
+func (_e *MockObjectService_Expecter) GetRawThumbnail(ctx interface{}, id interface{}) *MockObjectService_GetRawThumbnail_Call {
 	return &MockObjectService_GetRawThumbnail_Call{Call: _e.mock.On("GetRawThumbnail", ctx, id)}
 }
 
@@ -444,7 +444,7 @@ type MockObjectService_GetRawThumbnailByHash_Call struct {
 // GetRawThumbnailByHash is a helper method to define mock.On call
 //   - ctx context.Context
 //   - hash string
-func (_e *MockObjectService_Expecter) GetRawThumbnailByHash(ctx any, hash any) *MockObjectService_GetRawThumbnailByHash_Call {
+func (_e *MockObjectService_Expecter) GetRawThumbnailByHash(ctx interface{}, hash interface{}) *MockObjectService_GetRawThumbnailByHash_Call {
 	return &MockObjectService_GetRawThumbnailByHash_Call{Call: _e.mock.On("GetRawThumbnailByHash", ctx, hash)}
 }
 
@@ -503,7 +503,7 @@ type MockObjectService_UploadImage_Call struct {
 //   - hash string
 //   - format image.Format
 //   - data []byte
-func (_e *MockObjectService_Expecter) UploadImage(ctx any, hash any, format any, data any) *MockObjectService_UploadImage_Call {
+func (_e *MockObjectService_Expecter) UploadImage(ctx interface{}, hash interface{}, format interface{}, data interface{}) *MockObjectService_UploadImage_Call {
 	return &MockObjectService_UploadImage_Call{Call: _e.mock.On("UploadImage", ctx, hash, format, data)}
 }
 
@@ -598,7 +598,7 @@ type MockImageRepository_AttachTags_Call struct {
 //   - ctx context.Context
 //   - imageID uint
 //   - tags []tag.Tag
-func (_e *MockImageRepository_Expecter) AttachTags(ctx any, imageID any, tags any) *MockImageRepository_AttachTags_Call {
+func (_e *MockImageRepository_Expecter) AttachTags(ctx interface{}, imageID interface{}, tags interface{}) *MockImageRepository_AttachTags_Call {
 	return &MockImageRepository_AttachTags_Call{Call: _e.mock.On("AttachTags", ctx, imageID, tags)}
 }
 
@@ -669,7 +669,7 @@ type MockImageRepository_Count_Call struct {
 // Count is a helper method to define mock.On call
 //   - ctx context.Context
 //   - query *image.Query
-func (_e *MockImageRepository_Expecter) Count(ctx any, query any) *MockImageRepository_Count_Call {
+func (_e *MockImageRepository_Expecter) Count(ctx interface{}, query interface{}) *MockImageRepository_Count_Call {
 	return &MockImageRepository_Count_Call{Call: _e.mock.On("Count", ctx, query)}
 }
 
@@ -726,7 +726,7 @@ type MockImageRepository_Create_Call struct {
 // Create is a helper method to define mock.On call
 //   - ctx context.Context
 //   - image1 *image.ImageMetadata
-func (_e *MockImageRepository_Expecter) Create(ctx any, image1 any) *MockImageRepository_Create_Call {
+func (_e *MockImageRepository_Expecter) Create(ctx interface{}, image1 interface{}) *MockImageRepository_Create_Call {
 	return &MockImageRepository_Create_Call{Call: _e.mock.On("Create", ctx, image1)}
 }
 
@@ -783,7 +783,7 @@ type MockImageRepository_Delete_Call struct {
 // Delete is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id uint
-func (_e *MockImageRepository_Expecter) Delete(ctx any, id any) *MockImageRepository_Delete_Call {
+func (_e *MockImageRepository_Expecter) Delete(ctx interface{}, id interface{}) *MockImageRepository_Delete_Call {
 	return &MockImageRepository_Delete_Call{Call: _e.mock.On("Delete", ctx, id)}
 }
 
@@ -840,7 +840,7 @@ type MockImageRepository_DeleteByIDs_Call struct {
 // DeleteByIDs is a helper method to define mock.On call
 //   - ctx context.Context
 //   - ids []uint
-func (_e *MockImageRepository_Expecter) DeleteByIDs(ctx any, ids any) *MockImageRepository_DeleteByIDs_Call {
+func (_e *MockImageRepository_Expecter) DeleteByIDs(ctx interface{}, ids interface{}) *MockImageRepository_DeleteByIDs_Call {
 	return &MockImageRepository_DeleteByIDs_Call{Call: _e.mock.On("DeleteByIDs", ctx, ids)}
 }
 
@@ -906,7 +906,7 @@ type MockImageRepository_ExistsByHash_Call struct {
 // ExistsByHash is a helper method to define mock.On call
 //   - ctx context.Context
 //   - hash string
-func (_e *MockImageRepository_Expecter) ExistsByHash(ctx any, hash any) *MockImageRepository_ExistsByHash_Call {
+func (_e *MockImageRepository_Expecter) ExistsByHash(ctx interface{}, hash interface{}) *MockImageRepository_ExistsByHash_Call {
 	return &MockImageRepository_ExistsByHash_Call{Call: _e.mock.On("ExistsByHash", ctx, hash)}
 }
 
@@ -972,7 +972,7 @@ type MockImageRepository_ExistsByName_Call struct {
 // ExistsByName is a helper method to define mock.On call
 //   - ctx context.Context
 //   - name string
-func (_e *MockImageRepository_Expecter) ExistsByName(ctx any, name any) *MockImageRepository_ExistsByName_Call {
+func (_e *MockImageRepository_Expecter) ExistsByName(ctx interface{}, name interface{}) *MockImageRepository_ExistsByName_Call {
 	return &MockImageRepository_ExistsByName_Call{Call: _e.mock.On("ExistsByName", ctx, name)}
 }
 
@@ -1000,6 +1000,80 @@ func (_c *MockImageRepository_ExistsByName_Call) Return(b bool, err error) *Mock
 }
 
 func (_c *MockImageRepository_ExistsByName_Call) RunAndReturn(run func(ctx context.Context, name string) (bool, error)) *MockImageRepository_ExistsByName_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// FilterIDs provides a mock function for the type MockImageRepository
+func (_mock *MockImageRepository) FilterIDs(ctx context.Context, query *image.Query, ids []uint) ([]uint, error) {
+	ret := _mock.Called(ctx, query, ids)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FilterIDs")
+	}
+
+	var r0 []uint
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *image.Query, []uint) ([]uint, error)); ok {
+		return returnFunc(ctx, query, ids)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *image.Query, []uint) []uint); ok {
+		r0 = returnFunc(ctx, query, ids)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uint)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *image.Query, []uint) error); ok {
+		r1 = returnFunc(ctx, query, ids)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockImageRepository_FilterIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FilterIDs'
+type MockImageRepository_FilterIDs_Call struct {
+	*mock.Call
+}
+
+// FilterIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - query *image.Query
+//   - ids []uint
+func (_e *MockImageRepository_Expecter) FilterIDs(ctx interface{}, query interface{}, ids interface{}) *MockImageRepository_FilterIDs_Call {
+	return &MockImageRepository_FilterIDs_Call{Call: _e.mock.On("FilterIDs", ctx, query, ids)}
+}
+
+func (_c *MockImageRepository_FilterIDs_Call) Run(run func(ctx context.Context, query *image.Query, ids []uint)) *MockImageRepository_FilterIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *image.Query
+		if args[1] != nil {
+			arg1 = args[1].(*image.Query)
+		}
+		var arg2 []uint
+		if args[2] != nil {
+			arg2 = args[2].([]uint)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockImageRepository_FilterIDs_Call) Return(uints []uint, err error) *MockImageRepository_FilterIDs_Call {
+	_c.Call.Return(uints, err)
+	return _c
+}
+
+func (_c *MockImageRepository_FilterIDs_Call) RunAndReturn(run func(ctx context.Context, query *image.Query, ids []uint) ([]uint, error)) *MockImageRepository_FilterIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1040,7 +1114,7 @@ type MockImageRepository_Get_Call struct {
 // Get is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id uint
-func (_e *MockImageRepository_Expecter) Get(ctx any, id any) *MockImageRepository_Get_Call {
+func (_e *MockImageRepository_Expecter) Get(ctx interface{}, id interface{}) *MockImageRepository_Get_Call {
 	return &MockImageRepository_Get_Call{Call: _e.mock.On("Get", ctx, id)}
 }
 
@@ -1108,7 +1182,7 @@ type MockImageRepository_GetByHash_Call struct {
 // GetByHash is a helper method to define mock.On call
 //   - ctx context.Context
 //   - hash string
-func (_e *MockImageRepository_Expecter) GetByHash(ctx any, hash any) *MockImageRepository_GetByHash_Call {
+func (_e *MockImageRepository_Expecter) GetByHash(ctx interface{}, hash interface{}) *MockImageRepository_GetByHash_Call {
 	return &MockImageRepository_GetByHash_Call{Call: _e.mock.On("GetByHash", ctx, hash)}
 }
 
@@ -1176,7 +1250,7 @@ type MockImageRepository_GetByName_Call struct {
 // GetByName is a helper method to define mock.On call
 //   - ctx context.Context
 //   - name string
-func (_e *MockImageRepository_Expecter) GetByName(ctx any, name any) *MockImageRepository_GetByName_Call {
+func (_e *MockImageRepository_Expecter) GetByName(ctx interface{}, name interface{}) *MockImageRepository_GetByName_Call {
 	return &MockImageRepository_GetByName_Call{Call: _e.mock.On("GetByName", ctx, name)}
 }
 
@@ -1234,7 +1308,7 @@ type MockImageRepository_ReplaceTags_Call struct {
 //   - ctx context.Context
 //   - imageID uint
 //   - tags []tag.Tag
-func (_e *MockImageRepository_Expecter) ReplaceTags(ctx any, imageID any, tags any) *MockImageRepository_ReplaceTags_Call {
+func (_e *MockImageRepository_Expecter) ReplaceTags(ctx interface{}, imageID interface{}, tags interface{}) *MockImageRepository_ReplaceTags_Call {
 	return &MockImageRepository_ReplaceTags_Call{Call: _e.mock.On("ReplaceTags", ctx, imageID, tags)}
 }
 
@@ -1307,7 +1381,7 @@ type MockImageRepository_Search_Call struct {
 // Search is a helper method to define mock.On call
 //   - ctx context.Context
 //   - query *image.Query
-func (_e *MockImageRepository_Expecter) Search(ctx any, query any) *MockImageRepository_Search_Call {
+func (_e *MockImageRepository_Expecter) Search(ctx interface{}, query interface{}) *MockImageRepository_Search_Call {
 	return &MockImageRepository_Search_Call{Call: _e.mock.On("Search", ctx, query)}
 }
 
@@ -1364,7 +1438,7 @@ type MockImageRepository_Update_Call struct {
 // Update is a helper method to define mock.On call
 //   - ctx context.Context
 //   - image1 *image.ImageMetadata
-func (_e *MockImageRepository_Expecter) Update(ctx any, image1 any) *MockImageRepository_Update_Call {
+func (_e *MockImageRepository_Expecter) Update(ctx interface{}, image1 interface{}) *MockImageRepository_Update_Call {
 	return &MockImageRepository_Update_Call{Call: _e.mock.On("Update", ctx, image1)}
 }
 
@@ -1422,7 +1496,7 @@ type MockImageRepository_WithTx_Call struct {
 
 // WithTx is a helper method to define mock.On call
 //   - tx *gorm.DB
-func (_e *MockImageRepository_Expecter) WithTx(tx any) *MockImageRepository_WithTx_Call {
+func (_e *MockImageRepository_Expecter) WithTx(tx interface{}) *MockImageRepository_WithTx_Call {
 	return &MockImageRepository_WithTx_Call{Call: _e.mock.On("WithTx", tx)}
 }
 
@@ -1510,7 +1584,7 @@ type MockImageService_Count_Call struct {
 // Count is a helper method to define mock.On call
 //   - ctx context.Context
 //   - query *image.Query
-func (_e *MockImageService_Expecter) Count(ctx any, query any) *MockImageService_Count_Call {
+func (_e *MockImageService_Expecter) Count(ctx interface{}, query interface{}) *MockImageService_Count_Call {
 	return &MockImageService_Count_Call{Call: _e.mock.On("Count", ctx, query)}
 }
 
@@ -1568,7 +1642,7 @@ type MockImageService_Delete_Call struct {
 //   - ctx context.Context
 //   - userID uint
 //   - id uint
-func (_e *MockImageService_Expecter) Delete(ctx any, userID any, id any) *MockImageService_Delete_Call {
+func (_e *MockImageService_Expecter) Delete(ctx interface{}, userID interface{}, id interface{}) *MockImageService_Delete_Call {
 	return &MockImageService_Delete_Call{Call: _e.mock.On("Delete", ctx, userID, id)}
 }
 
@@ -1631,7 +1705,7 @@ type MockImageService_DeleteByName_Call struct {
 //   - ctx context.Context
 //   - userID uint
 //   - name string
-func (_e *MockImageService_Expecter) DeleteByName(ctx any, userID any, name any) *MockImageService_DeleteByName_Call {
+func (_e *MockImageService_Expecter) DeleteByName(ctx interface{}, userID interface{}, name interface{}) *MockImageService_DeleteByName_Call {
 	return &MockImageService_DeleteByName_Call{Call: _e.mock.On("DeleteByName", ctx, userID, name)}
 }
 
@@ -1696,7 +1770,7 @@ type MockImageService_DeleteByQuery_Call struct {
 //   - ctx context.Context
 //   - userID uint
 //   - query *image.Query
-func (_e *MockImageService_Expecter) DeleteByQuery(ctx any, userID any, query any) *MockImageService_DeleteByQuery_Call {
+func (_e *MockImageService_Expecter) DeleteByQuery(ctx interface{}, userID interface{}, query interface{}) *MockImageService_DeleteByQuery_Call {
 	return &MockImageService_DeleteByQuery_Call{Call: _e.mock.On("DeleteByQuery", ctx, userID, query)}
 }
 
@@ -1767,7 +1841,7 @@ type MockImageService_ExistsByHash_Call struct {
 // ExistsByHash is a helper method to define mock.On call
 //   - ctx context.Context
 //   - hash string
-func (_e *MockImageService_Expecter) ExistsByHash(ctx any, hash any) *MockImageService_ExistsByHash_Call {
+func (_e *MockImageService_Expecter) ExistsByHash(ctx interface{}, hash interface{}) *MockImageService_ExistsByHash_Call {
 	return &MockImageService_ExistsByHash_Call{Call: _e.mock.On("ExistsByHash", ctx, hash)}
 }
 
@@ -1833,7 +1907,7 @@ type MockImageService_ExistsByName_Call struct {
 // ExistsByName is a helper method to define mock.On call
 //   - ctx context.Context
 //   - name string
-func (_e *MockImageService_Expecter) ExistsByName(ctx any, name any) *MockImageService_ExistsByName_Call {
+func (_e *MockImageService_Expecter) ExistsByName(ctx interface{}, name interface{}) *MockImageService_ExistsByName_Call {
 	return &MockImageService_ExistsByName_Call{Call: _e.mock.On("ExistsByName", ctx, name)}
 }
 
@@ -1901,7 +1975,7 @@ type MockImageService_Get_Call struct {
 // Get is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id uint
-func (_e *MockImageService_Expecter) Get(ctx any, id any) *MockImageService_Get_Call {
+func (_e *MockImageService_Expecter) Get(ctx interface{}, id interface{}) *MockImageService_Get_Call {
 	return &MockImageService_Get_Call{Call: _e.mock.On("Get", ctx, id)}
 }
 
@@ -1969,7 +2043,7 @@ type MockImageService_GetByHash_Call struct {
 // GetByHash is a helper method to define mock.On call
 //   - ctx context.Context
 //   - hash string
-func (_e *MockImageService_Expecter) GetByHash(ctx any, hash any) *MockImageService_GetByHash_Call {
+func (_e *MockImageService_Expecter) GetByHash(ctx interface{}, hash interface{}) *MockImageService_GetByHash_Call {
 	return &MockImageService_GetByHash_Call{Call: _e.mock.On("GetByHash", ctx, hash)}
 }
 
@@ -2037,7 +2111,7 @@ type MockImageService_GetByName_Call struct {
 // GetByName is a helper method to define mock.On call
 //   - ctx context.Context
 //   - name string
-func (_e *MockImageService_Expecter) GetByName(ctx any, name any) *MockImageService_GetByName_Call {
+func (_e *MockImageService_Expecter) GetByName(ctx interface{}, name interface{}) *MockImageService_GetByName_Call {
 	return &MockImageService_GetByName_Call{Call: _e.mock.On("GetByName", ctx, name)}
 }
 
@@ -2105,7 +2179,7 @@ type MockImageService_Search_Call struct {
 // Search is a helper method to define mock.On call
 //   - ctx context.Context
 //   - query *image.Query
-func (_e *MockImageService_Expecter) Search(ctx any, query any) *MockImageService_Search_Call {
+func (_e *MockImageService_Expecter) Search(ctx interface{}, query interface{}) *MockImageService_Search_Call {
 	return &MockImageService_Search_Call{Call: _e.mock.On("Search", ctx, query)}
 }
 
@@ -2175,7 +2249,7 @@ type MockImageService_Update_Call struct {
 //   - userID uint
 //   - imageID uint
 //   - image1 *image.ImagePatchRequest
-func (_e *MockImageService_Expecter) Update(ctx any, userID any, imageID any, image1 any) *MockImageService_Update_Call {
+func (_e *MockImageService_Expecter) Update(ctx interface{}, userID interface{}, imageID interface{}, image1 interface{}) *MockImageService_Update_Call {
 	return &MockImageService_Update_Call{Call: _e.mock.On("Update", ctx, userID, imageID, image1)}
 }
 
@@ -2256,7 +2330,7 @@ type MockImageService_Upload_Call struct {
 //   - req image.UploadRequest
 //   - format image.Format
 //   - data []byte
-func (_e *MockImageService_Expecter) Upload(ctx any, userID any, req any, format any, data any) *MockImageService_Upload_Call {
+func (_e *MockImageService_Expecter) Upload(ctx interface{}, userID interface{}, req interface{}, format interface{}, data interface{}) *MockImageService_Upload_Call {
 	return &MockImageService_Upload_Call{Call: _e.mock.On("Upload", ctx, userID, req, format, data)}
 }
 

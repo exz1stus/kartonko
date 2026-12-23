@@ -6,7 +6,6 @@ import (
 	"mime/multipart"
 	"net/textproto"
 	"server/internal/api/transaction"
-	embeddings "server/internal/embedding"
 	"server/internal/image"
 	"server/internal/processing"
 	"server/internal/tag"
@@ -156,33 +155,41 @@ func TestUpload_RejectsDuplicateHash(t *testing.T) {
 	require.ErrorContains(t, err, "duplicate hash")
 }
 
-func TestSearch_SemanticUsesVectorResultIDsInRankOrder(t *testing.T) {
-	imageRepo := imageMocks.NewMockImageRepository(t)
-	imageRepo.EXPECT().
-		Get(mock.Anything, uint(42)).
-		Return(&image.ImageMetadata{Model: gorm.Model{ID: 42}, Filename: "dog.png"}, nil).
-		Once()
-	imageRepo.EXPECT().
-		Get(mock.Anything, uint(7)).
-		Return(&image.ImageMetadata{Model: gorm.Model{ID: 7}, Filename: "cat.png"}, nil).
-		Once()
+func TestSearch_TextFiltersBeforePagingAndKeepsRankOrder(t *testing.T) {
+	query := image.NewQueryBuilder().
+		Text("a playful pet").
+		Prefix("pinterest_").
+		Tags([]string{"pet"}).
+		Cursor(1).
+		Limit(2).
+		Build()
 
 	embeddingsService := embeddingMocks.NewMockEmbeddingsService(t)
 	embeddingsService.EXPECT().
-		Search(context.Background(), "a playful pet", uint(2)).
-		Return([]embeddings.SearchResult{
-			{ID: float64(42)},
-			{ID: float64(7)},
-		}, nil).
+		SearchIDs(mock.Anything, "a playful pet").
+		Return([]uint{5, 42, 6, 7, 3}, nil).
+		Once()
+
+	imageRepo := imageMocks.NewMockImageRepository(t)
+	imageRepo.EXPECT().
+		FilterIDs(mock.Anything, query, []uint{5, 42, 6, 7, 3}).
+		Return([]uint{3, 5, 7, 42}, nil).
+		Once()
+	imageRepo.EXPECT().
+		Search(mock.Anything, &image.Query{IDs: []uint{42, 7}}).
+		Return([]image.ImageMetadata{{Model: gorm.Model{ID: 7}}, {Model: gorm.Model{ID: 42}}}, nil).
 		Once()
 
 	service := image.NewImageService(imageRepo, nil, nil, nil, embeddingsService, nil, nil)
-	results, err := service.Search(context.Background(), image.NewQueryBuilder().
-		Prefix("a playful pet").
-		Semantic(true).
-		Limit(2).
-		Build())
+	results, err := service.Search(context.Background(), query)
 
 	require.NoError(t, err)
+	require.Len(t, results, 2)
 	require.Equal(t, []uint{42, 7}, []uint{results[0].ID, results[1].ID})
+}
+
+func TestDeleteByQuery_RejectsText(t *testing.T) {
+	service := image.NewImageService(imageMocks.NewMockImageRepository(t), nil, nil, nil, nil, nil, nil)
+	errs := service.DeleteByQuery(context.Background(), 1, image.NewQueryBuilder().Prefix("a").Text("cat").Build())
+	require.Len(t, errs, 1)
 }

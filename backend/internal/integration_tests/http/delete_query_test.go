@@ -74,6 +74,13 @@ func TestDeleteImageByQuery(t *testing.T) {
 			expectedDeleted: 0,
 		},
 		{
+			name:            "text query is rejected",
+			query:           `prefix=ima&text=dog`,
+			userID:          1,
+			wantStatus:      http.StatusBadRequest,
+			expectedDeleted: 0,
+		},
+		{
 			name:            "paging alone is rejected",
 			query:           `limit=10&cursor=0`,
 			userID:          1,

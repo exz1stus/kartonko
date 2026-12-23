@@ -585,6 +585,22 @@
                         }
                     },
                     {
+                        "description": "Natural-language semantic query, results are ordered by similarity",
+                        "name": "text",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Filter by uploader username",
+                        "name": "username",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
                         "description": "Image tags",
                         "name": "tags",
                         "in": "query",
@@ -911,11 +927,11 @@
                         }
                     },
                     {
-                        "description": "Interpret prefix as a natural-language semantic query",
-                        "name": "semantic",
+                        "description": "Natural-language semantic query, results are ordered by similarity",
+                        "name": "text",
                         "in": "query",
                         "schema": {
-                            "type": "boolean"
+                            "type": "string"
                         }
                     },
                     {

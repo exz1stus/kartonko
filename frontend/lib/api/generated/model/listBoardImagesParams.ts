@@ -20,6 +20,14 @@ limit?: number;
  */
 prefix?: string;
 /**
+ * Natural-language semantic query, results are ordered by similarity
+ */
+text?: string;
+/**
+ * Filter by uploader username
+ */
+username?: string;
+/**
  * Image tags
  */
 tags?: string[];

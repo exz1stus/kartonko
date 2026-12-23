@@ -11,7 +11,7 @@ import (
 	"server/internal/processing"
 	"server/internal/tag"
 	userpkg "server/internal/user"
-	"strconv"
+	"slices"
 	"strings"
 	"time"
 
@@ -140,102 +140,43 @@ func (s *imageService) Update(ctx context.Context, userID uint, imageID uint, re
 }
 
 func (s *imageService) Search(ctx context.Context, query *Query) ([]ImageMetadata, error) {
-	if !query.Semantic || query.Prefix == "" {
+	if query.Text == "" {
 		return s.images.Search(ctx, query)
 	}
 
-	// Fetch enough candidates to apply relational filters locally and then apply
-	// cursor pagination without changing the filename search semantics.
 	limit := query.Limit
 	if limit <= 0 {
 		limit = 20
 	}
-	results, err := s.embeddings.Search(ctx, query.Prefix, uint(limit+query.Cursor))
+	ranked, err := s.embeddings.SearchIDs(ctx, query.Text)
 	if err != nil {
 		return nil, fmt.Errorf("failed to search embeddings: %w", err)
 	}
-
-	imgs := make([]ImageMetadata, 0, limit)
-	skipped := 0
-	for _, result := range results {
-		id, err := parseSearchResultID(result)
-		if err != nil {
-			continue
-		}
-		img, err := s.Get(ctx, id)
-		if err != nil {
-			continue
-		}
-		if !matchesSemanticFilters(img, query) {
-			continue
-		}
-		if skipped < query.Cursor {
-			skipped++
-			continue
-		}
-		imgs = append(imgs, *img)
-		if len(imgs) == limit {
-			break
-		}
-	}
-	return imgs, nil
-}
-
-func parseSearchResultID(result embeddingspkg.SearchResult) (uint, error) {
-	if id, ok := result.Payload["image_id"]; ok {
-		return parseImageID(id)
-	}
-	return parseImageID(result.ID)
-}
-
-func parseImageID(value any) (uint, error) {
-	switch id := value.(type) {
-	case float64:
-		if id < 0 || id != float64(uint(id)) {
-			return 0, fmt.Errorf("invalid image ID %v", value)
-		}
-		return uint(id), nil
-	case float32:
-		if id < 0 || id != float32(uint(id)) {
-			return 0, fmt.Errorf("invalid image ID %v", value)
-		}
-		return uint(id), nil
-	case int:
-		if id < 0 {
-			return 0, fmt.Errorf("invalid image ID %d", id)
-		}
-		return uint(id), nil
-	case uint:
-		return id, nil
-	case string:
-		parsed, err := strconv.ParseUint(id, 10, 0)
-		if err != nil {
-			return 0, fmt.Errorf("invalid image ID %q: %w", id, err)
-		}
-		return uint(parsed), nil
-	default:
-		return 0, fmt.Errorf("invalid image ID type %T", value)
-	}
-}
-
-func matchesSemanticFilters(img *ImageMetadata, query *Query) bool {
-	if query.User != nil && img.UserID != query.User.ID {
-		return false
-	}
-	if len(query.Tags) == 0 {
-		return true
+	if len(ranked) == 0 {
+		return []ImageMetadata{}, nil
 	}
 
-	imageTags := make(map[string]struct{}, len(img.Tags))
-	for _, tag := range img.Tags {
-		imageTags[tag.Name] = struct{}{}
+	// Filter every candidate before paging, so a page is only short when the
+	// results really end.
+	matching, err := s.images.FilterIDs(ctx, query, ranked)
+	if err != nil {
+		return nil, fmt.Errorf("failed to filter search results: %w", err)
 	}
-	for _, wanted := range query.Tags {
-		if _, ok := imageTags[wanted]; !ok {
-			return false
-		}
+	page := PageRanked(ranked, matching, query.Cursor, limit)
+	if len(page) == 0 {
+		return []ImageMetadata{}, nil
 	}
-	return true
+
+	found, err := s.images.Search(ctx, &Query{IDs: page})
+	if err != nil {
+		return nil, err
+	}
+	rank := make(map[uint]int, len(page))
+	for i, id := range page {
+		rank[id] = i
+	}
+	slices.SortFunc(found, func(a, b ImageMetadata) int { return rank[a.ID] - rank[b.ID] })
+	return found, nil
 }
 
 func (s *imageService) Count(ctx context.Context, query *Query) (int64, error) {
@@ -324,6 +265,9 @@ func (s *imageService) checkUserPermissionForMany(ctx context.Context, images []
 }
 
 func (s *imageService) DeleteByQuery(ctx context.Context, userID uint, query *Query) []error {
+	if query != nil && query.Text != "" {
+		return []error{errors.WrapBadRequest(fmt.Errorf("images cannot be deleted by a text query"))}
+	}
 	if query == nil || !query.HasFilter() {
 		return []error{errors.WrapBadRequest(fmt.Errorf("at least one filter is required to delete images"))}
 	}

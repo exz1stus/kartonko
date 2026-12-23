@@ -3,7 +3,10 @@ package board
 import (
 	"context"
 	"errors"
+	embeddings "server/internal/embedding"
 	apperrors "server/internal/errors"
+	"server/internal/image"
+	"slices"
 	"testing"
 
 	"github.com/glebarez/sqlite"
@@ -67,15 +70,15 @@ func TestListFiltersAndCountsImages(t *testing.T) {
 		t.Fatalf("unexpected board detail: %+v, %v", board, err)
 	}
 
-	items, err := repo.ListItems(context.Background(), 1, "", nil, 0, 10)
+	items, err := repo.ListItems(context.Background(), 1, &image.Query{Limit: 10})
 	if err != nil || len(items) != 2 || items[0].Image.ID != 11 || items[1].Image.ID != 10 {
 		t.Fatalf("unexpected board images: %+v, %v", items, err)
 	}
-	filtered, err := repo.ListItems(context.Background(), 1, "a", []string{"red", "art"}, 0, 10)
+	filtered, err := repo.ListItems(context.Background(), 1, &image.Query{Prefix: "a", Tags: []string{"red", "art"}, Limit: 10})
 	if err != nil || len(filtered) != 1 || filtered[0].Image.ID != 10 {
 		t.Fatalf("unexpected filtered board images: %+v, %v", filtered, err)
 	}
-	filtered, err = repo.ListItems(context.Background(), 1, "", []string{"art"}, 1, 1)
+	filtered, err = repo.ListItems(context.Background(), 1, &image.Query{Tags: []string{"art"}, Cursor: 1, Limit: 1})
 	if err != nil || len(filtered) != 1 || filtered[0].Image.ID != 10 {
 		t.Fatalf("unexpected filtered board page: %+v, %v", filtered, err)
 	}
@@ -110,5 +113,75 @@ func TestAddItemRejectsDuplicateImage(t *testing.T) {
 	}
 	if err := repo.AddItem(context.Background(), 1, &BoardItem{ImageID: 10}); !errors.Is(err, apperrors.ErrAlreadyExists) {
 		t.Fatalf("duplicate image should be rejected: %v", err)
+	}
+}
+
+func newItemsDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range []string{
+		"CREATE TABLE users (id integer primary key, username text, deleted_at datetime)",
+		"CREATE TABLE board_items (id integer primary key, board_id integer, image_id integer, created_at datetime)",
+		"CREATE TABLE image_metadata (id integer primary key, filename text, user_id integer, deleted_at datetime)",
+		"CREATE TABLE tags (id integer primary key, name text, deleted_at datetime)",
+		"CREATE TABLE image_tags (image_metadata_id integer, tag_id integer)",
+		"INSERT INTO image_metadata (id, filename, user_id) VALUES (10, 'pin_a.png', 1), (11, 'pinxb.png', 1), (12, 'pin_c.png', 2), (13, 'pin_d.png', 1)",
+		"INSERT INTO board_items (id, board_id, image_id) VALUES (1, 1, 10), (2, 1, 11), (3, 1, 12), (4, 2, 13)",
+	} {
+		if err := db.Exec(statement).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	return db
+}
+
+func itemImageIDs(items []BoardItem) []uint {
+	ids := make([]uint, 0, len(items))
+	for _, item := range items {
+		ids = append(ids, item.ImageID)
+	}
+	return ids
+}
+
+func TestListItemsTakesPrefixWildcardsLiterally(t *testing.T) {
+	items, err := NewBoardRepository(newItemsDB(t)).ListItems(context.Background(), 1, &image.Query{Prefix: "pin_", Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := itemImageIDs(items); !slices.Equal(got, []uint{12, 10}) {
+		t.Fatalf("unexpected images: %v", got)
+	}
+}
+
+type rankedEmbeddings struct {
+	embeddings.EmbeddingsService
+	ids []uint
+}
+
+func (r rankedEmbeddings) SearchIDs(context.Context, string) ([]uint, error) { return r.ids, nil }
+
+func TestListImagesByTextKeepsRankWithinBoard(t *testing.T) {
+	service := NewBoardService(NewBoardRepository(newItemsDB(t)), nil, nil, nil, rankedEmbeddings{ids: []uint{13, 11, 10, 99, 12}})
+	list := func(query image.Query) []uint {
+		t.Helper()
+		query.Text = "old man"
+		items, err := service.ListImages(context.Background(), 1, &query, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return itemImageIDs(items)
+	}
+
+	if got := list(image.Query{Limit: 2}); !slices.Equal(got, []uint{11, 10}) {
+		t.Fatalf("unexpected first page: %v", got)
+	}
+	if got := list(image.Query{Limit: 2, Cursor: 2}); !slices.Equal(got, []uint{12}) {
+		t.Fatalf("unexpected second page: %v", got)
+	}
+	if got := list(image.Query{Prefix: "pin_", Limit: 10}); !slices.Equal(got, []uint{10, 12}) {
+		t.Fatalf("unexpected filtered images: %v", got)
 	}
 }

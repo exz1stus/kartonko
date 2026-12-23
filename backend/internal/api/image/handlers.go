@@ -378,7 +378,7 @@ func (h *Handler) GetRawThumbnailByHash(c *gin.Context) {
 // @Tags images
 // @Produce json
 // @Param prefix query string false "Filter by name prefix"
-// @Param semantic query bool false "Interpret prefix as a natural-language semantic query"
+// @Param text query string false "Natural-language semantic query, results are ordered by similarity"
 // @Param tags query []string false "Comma separated or array" Example:"tags=animal,cat" or "tags=animal&tags=cat"
 // @Param username query string false "Filter by username"
 // @Param user_id query uint false "Filter by user ID"
@@ -624,16 +624,13 @@ func (h *Handler) newQueryFromContext(c *gin.Context) (*image.Query, error) {
 	}
 
 	prefix := c.Query("prefix")
-	semantic, err := strconv.ParseBool(c.DefaultQuery("semantic", "false"))
-	if err != nil {
-		return nil, errors.WrapBadRequest(fmt.Errorf("invalid semantic value: %w", err))
-	}
+	text := strings.TrimSpace(c.Query("text"))
 	username := c.Query("username")
 	userIDStr := c.Query("user_id")
 
 	builder := image.NewQueryBuilder().
 		Prefix(prefix).
-		Semantic(semantic).
+		Text(text).
 		Cursor(cursor).
 		Limit(limit)
 
@@ -665,7 +662,7 @@ func (h *Handler) newQueryFromContext(c *gin.Context) (*image.Query, error) {
 	}
 
 	if len(filtered) > 0 {
-		builder.Tags(tags)
+		builder.Tags(filtered)
 	}
 
 	if userIDStr != "" {

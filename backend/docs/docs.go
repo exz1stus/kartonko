@@ -517,6 +517,18 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "Natural-language semantic query, results are ordered by similarity",
+                        "name": "text",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by uploader username",
+                        "name": "username",
+                        "in": "query"
+                    },
+                    {
                         "type": "array",
                         "items": {
                             "type": "string"
@@ -782,9 +794,9 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "boolean",
-                        "description": "Interpret prefix as a natural-language semantic query",
-                        "name": "semantic",
+                        "type": "string",
+                        "description": "Natural-language semantic query, results are ordered by similarity",
+                        "name": "text",
                         "in": "query"
                     },
                     {

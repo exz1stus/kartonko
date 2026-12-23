@@ -677,6 +677,14 @@ paths:
         in: query
         name: prefix
         type: string
+      - description: Natural-language semantic query, results are ordered by similarity
+        in: query
+        name: text
+        type: string
+      - description: Filter by uploader username
+        in: query
+        name: username
+        type: string
       - collectionFormat: csv
         description: Image tags
         in: query
@@ -944,10 +952,10 @@ paths:
         in: query
         name: prefix
         type: string
-      - description: Interpret prefix as a natural-language semantic query
+      - description: Natural-language semantic query, results are ordered by similarity
         in: query
-        name: semantic
-        type: boolean
+        name: text
+        type: string
       - collectionFormat: csv
         description: Comma separated or array
         in: query

@@ -5,6 +5,7 @@ import (
 	"server/internal/api/helpers"
 	"server/internal/board"
 	"server/internal/errors"
+	"server/internal/image"
 	"server/internal/user"
 	"strconv"
 	"strings"
@@ -243,6 +244,8 @@ func (h *Handler) DeleteBoard(c *gin.Context) {
 // @Param cursor query int false "Pagination cursor"
 // @Param limit query int false "Limit results" default(20)
 // @Param prefix query string false "Image filename prefix"
+// @Param text query string false "Natural-language semantic query, results are ordered by similarity"
+// @Param username query string false "Filter by uploader username"
 // @Param tags query []string false "Image tags" collectionFormat(csv)
 // @Success 200 {array} BoardItemResponse
 // @Failure 400 {object} errors.ErrorResponse
@@ -269,7 +272,14 @@ func (h *Handler) ListBoardImages(c *gin.Context) {
 			}
 		}
 	}
-	items, err := h.boardService.ListImages(c, boardID, c.Query("prefix"), tags, cursor, limit)
+	query := image.NewQueryBuilder().
+		Prefix(c.Query("prefix")).
+		Text(strings.TrimSpace(c.Query("text"))).
+		Tags(tags).
+		Cursor(cursor).
+		Limit(limit).
+		Build()
+	items, err := h.boardService.ListImages(c, boardID, query, c.Query("username"))
 	if err != nil {
 		errors.RespondError(c, err)
 		return

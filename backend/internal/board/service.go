@@ -3,10 +3,14 @@ package board
 import (
 	"context"
 	stderrors "errors"
+	"fmt"
 	"server/internal/api/transaction"
+	embeddings "server/internal/embedding"
 	"server/internal/errors"
+	"server/internal/image"
 	"server/internal/log"
 	userpkg "server/internal/user"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -27,7 +31,9 @@ type BoardService interface {
 	GetImage(ctx context.Context, boardID, imageID uint) (*BoardItem, error)
 	RemoveImage(ctx context.Context, boardID, imageID, userID uint) error
 
-	ListImages(ctx context.Context, boardID uint, prefix string, tags []string, cursor, limit int) ([]BoardItem, error)
+	// ListImages lists the board items matching query. A non-empty username
+	// limits them to images uploaded by that user.
+	ListImages(ctx context.Context, boardID uint, query *image.Query, username string) ([]BoardItem, error)
 	ImageIDs(ctx context.Context, boardID uint) ([]uint, error)
 	BoardIDsForImage(ctx context.Context, imageID uint) ([]uint, error)
 }
@@ -37,10 +43,11 @@ type boardService struct {
 	users        userpkg.UserRepository
 	logs         log.LogService
 	transactions transaction.Runner
+	embeddings   embeddings.EmbeddingsService
 }
 
-func NewBoardService(boards BoardRepository, users userpkg.UserRepository, logs log.LogService, transactions transaction.Runner) BoardService {
-	return &boardService{boards: boards, users: users, logs: logs, transactions: transactions}
+func NewBoardService(boards BoardRepository, users userpkg.UserRepository, logs log.LogService, transactions transaction.Runner, embeddings embeddings.EmbeddingsService) BoardService {
+	return &boardService{boards: boards, users: users, logs: logs, transactions: transactions, embeddings: embeddings}
 }
 
 func (s *boardService) List(ctx context.Context, name string, userID uint, cursor, limit int) ([]Board, error) {
@@ -181,8 +188,44 @@ func (s *boardService) GetImage(ctx context.Context, boardID, imageID uint) (*Bo
 	return s.boards.GetItem(ctx, boardID, imageID)
 }
 
-func (s *boardService) ListImages(ctx context.Context, boardID uint, prefix string, tags []string, cursor, limit int) ([]BoardItem, error) {
-	return s.boards.ListItems(ctx, boardID, prefix, tags, cursor, limit)
+func (s *boardService) ListImages(ctx context.Context, boardID uint, query *image.Query, username string) ([]BoardItem, error) {
+	if username != "" {
+		uploader, err := s.users.GetByUsername(ctx, username)
+		if err != nil {
+			return nil, err
+		}
+		query.User = uploader
+	}
+	if query.Text == "" {
+		return s.boards.ListItems(ctx, boardID, query)
+	}
+
+	ranked, err := s.embeddings.SearchIDs(ctx, query.Text)
+	if err != nil {
+		return nil, fmt.Errorf("failed to search embeddings: %w", err)
+	}
+	if len(ranked) == 0 {
+		return nil, nil
+	}
+	matching, err := s.boards.FilterImageIDs(ctx, boardID, query, ranked)
+	if err != nil {
+		return nil, fmt.Errorf("failed to filter search results: %w", err)
+	}
+	page := image.PageRanked(ranked, matching, query.Cursor, query.Limit)
+	if len(page) == 0 {
+		return nil, nil
+	}
+
+	items, err := s.boards.ListItems(ctx, boardID, &image.Query{IDs: page})
+	if err != nil {
+		return nil, err
+	}
+	rank := make(map[uint]int, len(page))
+	for i, id := range page {
+		rank[id] = i
+	}
+	slices.SortFunc(items, func(a, b BoardItem) int { return rank[a.ImageID] - rank[b.ImageID] })
+	return items, nil
 }
 
 func (s *boardService) ImageIDs(ctx context.Context, boardID uint) ([]uint, error) {
