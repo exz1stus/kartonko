@@ -22,8 +22,9 @@ logger = logging.getLogger(__name__)
 class QdrantVectorRepository(VectorRepository):
     """Qdrant implementation of VectorRepository protocol."""
 
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, vector_size: int):
         self.settings = settings
+        self.vector_size = vector_size
         self._client: QdrantClient | None = None
 
     @property
@@ -57,7 +58,7 @@ class QdrantVectorRepository(VectorRepository):
             self.client.create_collection(
                 collection_name=self.settings.qdrant_collection,
                 vectors_config=VectorParams(
-                    size=self.settings.qdrant_vector_size, distance=distance
+                    size=self.vector_size, distance=distance
                 ),
             )
             logger.info(f"Created collection '{self.settings.qdrant_collection}'")

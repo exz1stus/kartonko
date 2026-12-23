@@ -4,4 +4,4 @@ services:
     embeddings:
         gpus: !reset null
         environment:
-            CLIP_DEVICE: cpu
+            EMBEDDING_DEVICE: cpu

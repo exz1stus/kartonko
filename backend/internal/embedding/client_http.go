@@ -160,10 +160,11 @@ func (h *httpEmbeddingClient) SearchVector(ctx context.Context, embedding []floa
 		return nil, err
 	}
 
-	// Text-to-image CLIP similarities are much lower than near-duplicate
-	// image-to-image similarities. SearchVector is used for semantic text
-	// search; keep SearchImage at its stricter 0.7 threshold.
-	scoreThreshold := 0.1
+	// SearchVector ranks images for semantic text search. Text-to-image scores
+	// are low even for decent matches, so a cutoff would drop images that other
+	// filters asked for. SearchImage looks for
+	// near-duplicates and keeps its strict 0.7 threshold.
+	scoreThreshold := -1.0
 
 	searchURL := fmt.Sprintf("%s/search/vector?limit=%d&score_threshold=%g", h.baseURL, limit, scoreThreshold)
 	req, err := http.NewRequestWithContext(

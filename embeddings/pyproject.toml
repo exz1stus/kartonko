@@ -10,7 +10,7 @@ dependencies = [
     "torch==2.13.0",
     "torchvision==0.28.0",
     "qdrant-client==1.18.0",
-    "clip @ git+https://github.com/openai/CLIP.git@d05afc436d78f1c48dc0dbf8e5980a9d471f35f6",
+    "transformers==5.27.1",
     "python-multipart==0.0.32",
     "pydantic==2.13.4",
     "pydantic-settings==2.10.0",

@@ -7,29 +7,6 @@ from typing import Protocol
 from PIL import Image
 
 
-class EmbeddingModel(Protocol):
-    """Protocol for CLIP embedding model."""
-
-    @abstractmethod
-    def encode_image(self, image_input) -> "torch.Tensor":
-        """Encode image tensor to embedding."""
-        ...
-
-    @abstractmethod
-    def encode_text(self, text_input) -> "torch.Tensor":
-        """Encode text tokens to embedding."""
-        ...
-
-
-class Preprocessor(Protocol):
-    """Protocol for CLIP image preprocessor."""
-
-    @abstractmethod
-    def __call__(self, image: Image.Image) -> "torch.Tensor":
-        """Preprocess PIL image to model input tensor."""
-        ...
-
-
 class VectorRepository(Protocol):
     """Protocol for vector storage operations."""
 

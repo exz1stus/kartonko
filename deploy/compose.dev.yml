@@ -202,7 +202,7 @@ services:
         # in the image, while Python changes trigger a Uvicorn reload.
         volumes:
             - ../embeddings/app:/app/app
-            - clipcache:/home/app/.cache/clip
+            - modelcache:/home/app/.cache/huggingface
         command: uvicorn app.main:app --host 0.0.0.0 --port ${EMBEDDINGS_PORT} --reload --reload-dir /app/app
         depends_on:
             - qdrant
@@ -224,7 +224,7 @@ volumes:
     pgdata:
     garagedata:
     qdrantdata:
-    clipcache:
+    modelcache:
 
 networks:
     public:

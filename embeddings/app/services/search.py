@@ -10,7 +10,7 @@ from app.protocols import EmbeddingService, SearchService, VectorRepository
 logger = logging.getLogger(__name__)
 
 
-class ClipSearchService(SearchService):
+class VectorSearchService(SearchService):
     """Search service combining embedding generation and vector search."""
 
     def __init__(

@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import get_clip_client, get_vector_repository, router
+from app.api.routes import get_model_client, get_vector_repository, router
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -17,20 +17,20 @@ async def lifespan(app: FastAPI):
     # Create the same cached dependencies used by request handlers and warm the
     # model once. This moves the unavoidable CUDA/model initialization cost out
     # of the first upload request.
-    logger.info("Starting CLIP Embedding Service...")
-    clip_client = get_clip_client()
+    logger.info("Starting Embedding Service...")
+    model_client = get_model_client()
     vector_repo = get_vector_repository()
-    _ = clip_client.model
+    model_client.load()
     _ = vector_repo.client
     logger.info("Service started")
 
     yield
 
     # Shutdown
-    logger.info("Shutting down CLIP Embedding Service...")
-    clip_client.close()
+    logger.info("Shutting down Embedding Service...")
+    model_client.close()
     vector_repo.close()
-    get_clip_client.cache_clear()
+    get_model_client.cache_clear()
     get_vector_repository.cache_clear()
     logger.info("Service stopped")
 
@@ -40,8 +40,8 @@ def create_app() -> FastAPI:
     settings = get_settings()
 
     app = FastAPI(
-        title="CLIP Embedding Service",
-        description="Generate CLIP embeddings and search similar images via Qdrant",
+        title="Embedding Service",
+        description="Generate multilingual image and text embeddings and search similar images via Qdrant",
         version="0.1.0",
         lifespan=lifespan,
         docs_url="/docs",

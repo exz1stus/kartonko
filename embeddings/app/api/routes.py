@@ -7,12 +7,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from PIL import Image
 
-from app.clients.clip import ClipClient
+from app.clients.gemma import GemmaClient
 from app.clients.qdrant import QdrantVectorRepository
 from app.config import Settings, get_settings
 from app.protocols import EmbeddingService, SearchService, VectorRepository
-from app.services.embeddings import ClipEmbeddingService
-from app.services.search import ClipSearchService
+from app.services.embeddings import ModelEmbeddingService
+from app.services.search import VectorSearchService
 
 logger = logging.getLogger(__name__)
 
@@ -20,30 +20,29 @@ router = APIRouter()
 
 
 # Dependency providers. FastAPI calls dependencies for every request, so these
-# must be process-scoped: constructing a ClipClient per request makes its lazy
+# must be process-scoped: constructing a GemmaClient per request makes its lazy
 # model load happen per request as well.
 @lru_cache(maxsize=1)
-def get_clip_client() -> ClipClient:
-    return ClipClient(get_settings())
+def get_model_client() -> GemmaClient:
+    return GemmaClient(get_settings())
 
 
 @lru_cache(maxsize=1)
-def get_vector_repository(
-) -> VectorRepository:
-    return QdrantVectorRepository(get_settings())
+def get_vector_repository() -> VectorRepository:
+    return QdrantVectorRepository(get_settings(), get_model_client().dimension)
 
 
 def get_embedding_service(
-    clip_client: Annotated[ClipClient, Depends(get_clip_client)],
+    model_client: Annotated[GemmaClient, Depends(get_model_client)],
 ) -> EmbeddingService:
-    return ClipEmbeddingService(clip_client)
+    return ModelEmbeddingService(model_client)
 
 
 def get_search_service(
     embedding_service: Annotated[EmbeddingService, Depends(get_embedding_service)],
     vector_repository: Annotated[VectorRepository, Depends(get_vector_repository)],
 ) -> SearchService:
-    return ClipSearchService(embedding_service, vector_repository)
+    return VectorSearchService(embedding_service, vector_repository)
 
 
 # Image processing helper
@@ -63,8 +62,8 @@ async def health_check(settings: Annotated[Settings, Depends(get_settings)]):
     """Health check endpoint."""
     return {
         "status": "ok",
-        "device": settings.clip_device,
-        "model": settings.clip_model_name,
+        "device": settings.embedding_device,
+        "model": settings.embedding_model,
     }
 
 
@@ -73,7 +72,7 @@ async def generate_embedding(
     file: Annotated[UploadFile, File(...)],
     embedding_service: Annotated[EmbeddingService, Depends(get_embedding_service)],
 ):
-    """Generate CLIP embedding for an uploaded image."""
+    """Generate embedding for an uploaded image."""
     image = await read_image(file)
     embedding = await embedding_service.generate(image)
     return {"embedding": embedding, "dimension": len(embedding)}
@@ -94,7 +93,7 @@ async def generate_embedding_text(
     text: str,
     embedding_service: Annotated[EmbeddingService, Depends(get_embedding_service)],
 ):
-    """Generate CLIP embedding for a text query."""
+    """Generate embedding for a text query."""
     embedding = await embedding_service.generate_query(text)
     return {"embedding": embedding, "dimension": len(embedding)}
 
@@ -104,7 +103,7 @@ async def generate_embeddings_batch(
     files: Annotated[list[UploadFile], File(...)],
     embedding_service: Annotated[EmbeddingService, Depends(get_embedding_service)],
 ):
-    """Generate CLIP embeddings for multiple images."""
+    """Generate embeddings for multiple images."""
     images = [await read_image(f) for f in files]
     embeddings = await embedding_service.generate_batch(images)
     return {

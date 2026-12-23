@@ -38,7 +38,7 @@ COPY app ./app
 
 # Create non-root user
 RUN useradd --create-home --shell /bin/bash app && \
-    mkdir -p /home/app/.cache/clip && \
+    mkdir -p /home/app/.cache/huggingface && \
     chown -R app:app /home/app /app
 USER app
 

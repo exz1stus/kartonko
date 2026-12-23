@@ -19,6 +19,21 @@ embedding API outside the Compose network, set `EMBEDDINGS_URL` to its base URL
 including `/api/v1` for both the backend and worker. The default is
 `http://embeddings:${EMBEDDINGS_PORT}/api/v1`.
 
+## Changing the embedding model
+
+Text and images are embedded with EmbeddingGemma 2, which understands English,
+Ukrainian, Macedonian and many other languages. The model is downloaded on the
+first start (1.5 GB) and needs about 1 GB of GPU memory, or 3.5 GB of RAM on the
+CPU. It is set in `embeddings/app/config.py` and used by
+`embeddings/app/clients/gemma.py`.
+
+Every model has its own Qdrant collection, so all images have to be embedded
+again after a change. Queue them once the new embedding service is running:
+
+```sh
+docker exec -i postgresql sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < deploy/reembed.sql
+```
+
 # Search
 
 The searchbar takes plain text and `key:value` filters, for example
