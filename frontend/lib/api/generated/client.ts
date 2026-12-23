@@ -14,6 +14,8 @@ import type {
   BoardPostRequest,
   BoardResponse,
   DeleteImagesByQueryParams,
+  DiscoverFeed,
+  DiscoverFeedRequest,
   DiscoverPage,
   DiscoverPageEvent,
   DiscoverSaveRequest,
@@ -547,6 +549,60 @@ export const streamDiscoverItems = async (params: StreamDiscoverItemsParams, opt
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export const getGetDiscoverFeedUrl = () => {
+
+
+
+
+  return `/discover/feed`
+}
+
+/**
+ * @summary Get the name of the user's feed and what can be added to it
+ */
+export const getDiscoverFeed = async ( options?: Parameters<typeof clientMutator>[1]): Promise<DiscoverFeed> => {
+
+  return clientMutator<DiscoverFeed>(getGetDiscoverFeedUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getPutDiscoverFeedUrl = () => {
+
+
+
+
+  return `/discover/feed`
+}
+
+/**
+ * @summary Rename the user's feed
+ */
+export const putDiscoverFeed = async (discoverFeedRequest: DiscoverFeedRequest, options?: Parameters<typeof clientMutator>[1]): Promise<DiscoverFeed> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return clientMutator<DiscoverFeed>(getPutDiscoverFeedUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(discoverFeedRequest)
   }
 );}
 

@@ -38,6 +38,7 @@ func InitGorm(dialector gorm.Dialector, config *gorm.Config) (*gorm.DB, error) {
 		&board.BoardItem{},
 		&discover.Source{},
 		&discover.Save{},
+		&discover.Feed{},
 		&telegram.GroupImage{},
 		&telegram.GroupMember{},
 	)

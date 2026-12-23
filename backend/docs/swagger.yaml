@@ -128,6 +128,28 @@ definitions:
     - slug
     - user_id
     type: object
+  DiscoverFeed:
+    properties:
+      name:
+        description: Empty if the user did not choose one.
+        type: string
+      providers:
+        description: Kinds of sources that can be added on this server.
+        items:
+          type: string
+        type: array
+    required:
+    - name
+    - providers
+    type: object
+  DiscoverFeedRequest:
+    properties:
+      name:
+        description: Empty for the default name.
+        type: string
+    required:
+    - name
+    type: object
   DiscoverItem:
     properties:
       caption:
@@ -1119,6 +1141,56 @@ paths:
       security:
       - BearerAuth: []
       summary: Stream the newest images of one or more sources
+      tags:
+      - discover
+  /discover/feed:
+    get:
+      operationId: GetDiscoverFeed
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/DiscoverFeed'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get the name of the user's feed and what can be added to it
+      tags:
+      - discover
+    put:
+      consumes:
+      - application/json
+      operationId: PutDiscoverFeed
+      parameters:
+      - description: Feed
+        in: body
+        name: feed
+        required: true
+        schema:
+          $ref: '#/definitions/DiscoverFeedRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/DiscoverFeed'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Rename the user's feed
       tags:
       - discover
   /discover/sources:

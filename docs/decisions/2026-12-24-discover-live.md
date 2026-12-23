@@ -27,3 +27,13 @@ browser that connects again needs nothing else.
 - Discord fits `discover.Provider`. Telegram groups work differently, see
   `2026-12-24-discover-telegram-groups.md`.
 - Files are only downloaded from the hosts in `telegram.go`, also after redirects.
+
+## Constructing the feed
+
+A user has one feed: a name and a list of sources. The menu on the page lists
+providers from `frontend/components/Discover/providers/`, each with its own form,
+because they are added in different ways: channels by name, a group through
+Telegram. The backend only tells which kinds are set up (`GET /discover/feed`).
+
+What a source covers belongs in its `ref`. Discord, for example, can use the
+server for all channels and server/channel for one, without another table.

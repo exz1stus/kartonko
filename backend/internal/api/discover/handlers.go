@@ -35,6 +35,8 @@ func (h *Handler) RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterG
 	public.POST("/telegram/updates", h.PostTelegramUpdate)
 	protected.POST("/telegram/link", h.PostTelegramLink)
 	protected.GET("/events", h.StreamItems)
+	protected.GET("/feed", h.GetFeed)
+	protected.PUT("/feed", h.PutFeed)
 	protected.GET("/sources", h.ListSources)
 	protected.POST("/sources", h.PostSource)
 	protected.DELETE("/sources/:id", h.DeleteSource)
@@ -100,6 +102,53 @@ func (h *Handler) PostTelegramLink(c *gin.Context) {
 			return err
 		}
 		helpers.RespondJSON(c, http.StatusOK, TelegramLinkResponse{URL: link.URL, NeedsAdmin: link.NeedsAdmin})
+		return nil
+	})
+}
+
+// GetFeed godoc
+// @Summary Get the name of the user's feed and what can be added to it
+// @Tags discover
+// @Security BearerAuth
+// @Produce json
+// @Success 200 {object} FeedResponse
+// @Failure 401 {object} errors.ErrorResponse
+// @Router /discover/feed [get]
+// @ID GetDiscoverFeed
+func (h *Handler) GetFeed(c *gin.Context) {
+	helpers.WithUser(c, func(user *user.User) error {
+		name, err := h.service.FeedName(c, user.ID)
+		if err != nil {
+			return err
+		}
+		helpers.RespondJSON(c, http.StatusOK, FeedResponse{Name: name, Providers: h.service.Providers()})
+		return nil
+	})
+}
+
+// PutFeed godoc
+// @Summary Rename the user's feed
+// @Tags discover
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param feed body FeedRequest true "Feed"
+// @Success 200 {object} FeedResponse
+// @Failure 400 {object} errors.ErrorResponse
+// @Failure 401 {object} errors.ErrorResponse
+// @Router /discover/feed [put]
+// @ID PutDiscoverFeed
+func (h *Handler) PutFeed(c *gin.Context) {
+	helpers.WithUser(c, func(user *user.User) error {
+		var request FeedRequest
+		if err := helpers.GetJSON(c, &request); err != nil {
+			return err
+		}
+		name, err := h.service.RenameFeed(c, user.ID, request.Name)
+		if err != nil {
+			return err
+		}
+		helpers.RespondJSON(c, http.StatusOK, FeedResponse{Name: name, Providers: h.service.Providers()})
 		return nil
 	})
 }

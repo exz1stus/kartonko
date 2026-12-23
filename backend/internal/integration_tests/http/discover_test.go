@@ -126,6 +126,29 @@ func TestDiscoverSources(t *testing.T) {
 	ctx.AssertStatus(ctx.discover(http.MethodPost, "/sources", `{"provider":"fake","ref":"more"}`, 2), http.StatusBadRequest)
 }
 
+func TestDiscoverFeedName(t *testing.T) {
+	ctx, cleanup := setupContext(t, fakeChannels{})
+	defer cleanup()
+	name := func(userID uint64) string {
+		rec := ctx.discover(http.MethodGet, "/feed", "", userID)
+		ctx.AssertStatus(rec, http.StatusOK)
+		var feed discoverapi.FeedResponse
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &feed))
+		require.Equal(t, []string{"fake"}, feed.Providers)
+		return feed.Name
+	}
+	require.Empty(t, name(2))
+	for _, change := range [][2]string{{"  My   cats ", "My cats"}, {strings.Repeat("ж", 40), strings.Repeat("ж", 40)}, {"", ""}, {"Dogs", "Dogs"}} {
+		ctx.AssertStatus(ctx.discover(http.MethodPut, "/feed", fmt.Sprintf(`{"name":%q}`, change[0]), 2), http.StatusOK)
+		require.Equal(t, change[1], name(2))
+	}
+	ctx.AssertStatus(ctx.discover(http.MethodPut, "/feed", fmt.Sprintf(`{"name":%q}`, strings.Repeat("a", 41)), 2), http.StatusBadRequest)
+	require.Equal(t, "Dogs", name(2))
+	require.Empty(t, name(3), "every user has their own")
+	ctx.AssertStatus(ctx.discover(http.MethodGet, "/feed", "", 0), http.StatusUnauthorized)
+	ctx.AssertStatus(ctx.discover(http.MethodPut, "/feed", `{"name":"a"}`, 0), http.StatusUnauthorized)
+}
+
 func TestDiscoverSave(t *testing.T) {
 	first := testutil.MakeUniqueTestPNG(t, 10, 10, 1)
 	ctx, cleanup := setupContext(t, fakeChannels{files: map[string][]byte{

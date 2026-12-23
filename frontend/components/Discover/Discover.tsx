@@ -1,136 +1,101 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
-import { Plus, Users, X } from "lucide-react";
-import { toast } from "sonner";
+import { useCallback, useEffect, useState } from "react";
+import { SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "@/contexts/LocaleContext";
-import { deleteDiscoverSource, listDiscoverSources, postDiscoverSource, postDiscoverTelegramLink } from "@/lib/api/generated/client";
-import { DiscoverSource, DiscoverTelegramLink } from "@/lib/api/generated/model";
+import { getDiscoverFeed, listDiscoverSources } from "@/lib/api/generated/client";
+import { DiscoverFeed as FeedSettings, DiscoverSource } from "@/lib/api/generated/model";
+import ConstructFeed from "./ConstructFeed";
 import DiscoverFeed from "./DiscoverFeed";
 import SourceIcon from "./SourceIcon";
 
-const message = (error: unknown) => error instanceof Error ? error.message : String(error);
-
 const chip = (active: boolean) =>
-    `inline-flex h-10 items-center gap-1 rounded-xl border px-3 text-sm transition cursor-pointer ${active ? "gallery-selection-toggle-selected" : "border-surface-30 hover:bg-surface-20"}`;
+    `inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm transition cursor-pointer ${active ? "gallery-selection-toggle-selected" : "border-surface-30 hover:bg-surface-20"}`;
 
-/** Images of the sources that the user follows. */
+/** The feed that the user constructed, or one of its sources. */
 export default function Discover() {
     const { t } = useTranslations();
+    const [feed, setFeed] = useState<FeedSettings | null>(null);
     const [sources, setSources] = useState<DiscoverSource[] | null>(null);
     const [error, setError] = useState<string | null>(null);
-    /** Null shows all sources. */
+    /** Null shows the whole feed. */
     const [activeId, setActiveId] = useState<number | null>(null);
-    const [input, setInput] = useState("");
-    const [adding, setAdding] = useState(false);
-    const [groupLink, setGroupLink] = useState<DiscoverTelegramLink | null>(null);
+    const [constructing, setConstructing] = useState(false);
     const active = sources?.find((source) => source.id === activeId);
     const shown = active ? [active] : sources ?? [];
 
-    useEffect(() => {
-        const load = () => listDiscoverSources().then((loaded) => {
+    const load = useCallback(async () => {
+        try {
+            const [settings, loaded] = await Promise.all([getDiscoverFeed(), listDiscoverSources()]);
+            setFeed(settings);
             setSources(loaded);
             setError(null);
-        }, (cause) => setError(message(cause)));
+        } catch (cause) {
+            setError(cause instanceof Error ? cause.message : String(cause));
+        }
+    }, []);
+
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- Only after the request.
         void load();
-        // Groups are connected in Telegram, so look again when the user comes back.
+        // Sources can also change elsewhere, such as in Telegram.
         const onVisibility = () => {
             if (!document.hidden) void load();
         };
         document.addEventListener("visibilitychange", onVisibility);
         return () => document.removeEventListener("visibilitychange", onVisibility);
-    }, []);
+    }, [load]);
 
-    const connectGroup = async () => {
-        if (groupLink) {
-            setGroupLink(null);
-            return;
-        }
-        try {
-            setGroupLink(await postDiscoverTelegramLink());
-        } catch (cause) {
-            toast.error(message(cause));
-        }
-    };
-
-    const add = async (event: FormEvent) => {
-        event.preventDefault();
-        if (!input.trim() || adding) return;
-        setAdding(true);
-        try {
-            const source = await postDiscoverSource({ provider: "telegram_channel", ref: input });
-            setSources((current) => [...(current ?? []).filter(({ id }) => id !== source.id), source]);
-            setActiveId(source.id);
-            setInput("");
-        } catch (cause) {
-            toast.error(message(cause));
-        } finally {
-            setAdding(false);
-        }
-    };
-
-    const remove = async (source: DiscoverSource) => {
-        try {
-            await deleteDiscoverSource(source.id);
-            setSources((current) => (current ?? []).filter(({ id }) => id !== source.id));
-        } catch (cause) {
-            toast.error(message(cause));
-        }
-    };
+    const constructButton = (
+        <button type="button" aria-label={t("discover.construct")} title={t("discover.construct")} onClick={() => setConstructing(true)} className={chip(false)}>
+            <SlidersHorizontal size={16} /><span className={sources?.length ? "hidden sm:inline" : ""}>{t("discover.construct")}</span>
+        </button>
+    );
 
     return (
         <div className="flex flex-col h-full">
-            <div className="flex flex-wrap items-center gap-2 p-4 border-surface-20 border-b shrink-0">
-                <div role="group" aria-label={t("discover.sources")} className="flex flex-wrap gap-2">
-                    {!!sources?.length && (
-                        <button type="button" aria-pressed={!active} onClick={() => setActiveId(null)} className={chip(!active)}>
-                            {t("discover.all")}
-                        </button>
-                    )}
-                    {sources?.map((source) => (
-                        <span
-                            key={source.id}
-                            className={chip(source === active)}
-                        >
-                            <button type="button" aria-pressed={source === active} title={source.ref} onClick={() => setActiveId(source.id)} className="inline-flex items-center gap-2 max-w-48 cursor-pointer">
-                                <SourceIcon source={source} />
-                                <span className="truncate">{source.title}</span>
-                            </button>
-                            <button type="button" aria-label={t("discover.remove", { name: source.title })} title={t("discover.remove", { name: source.title })} onClick={() => void remove(source)} className="opacity-60 hover:opacity-100 cursor-pointer">
-                                <X size={14} />
-                            </button>
-                        </span>
-                    ))}
-                </div>
-                <form onSubmit={(event) => void add(event)} className="flex gap-2">
-                    <input
-                        value={input}
-                        onChange={(event) => setInput(event.target.value)}
-                        placeholder={t("discover.addPlaceholder")}
-                        aria-label={t("discover.addLabel")}
-                        autoComplete="off"
-                        spellCheck={false}
-                        className="px-3 py-2 w-56 text-sm control-shell"
-                    />
-                    <button disabled={adding || !input.trim()} className="inline-flex items-center gap-1 hover:bg-surface-20 disabled:opacity-50 px-3 py-2 border border-surface-30 rounded-xl text-sm">
-                        <Plus size={16} />{t("discover.add")}
+            {feed && !!sources?.length && (
+                <div className="flex items-center gap-2 p-4 border-surface-20 border-b shrink-0">
+                    <button type="button" aria-pressed={!active} title={feed.name || undefined} onClick={() => setActiveId(null)} className={chip(!active)}>
+                        <span className="max-w-32 sm:max-w-48 font-medium truncate">{feed.name || t("discover.defaultName")}</span>
                     </button>
-                </form>
-                <button type="button" aria-expanded={groupLink !== null} onClick={() => void connectGroup()} className="inline-flex items-center gap-1 hover:bg-surface-20 px-3 py-2 border border-surface-30 rounded-xl text-sm cursor-pointer">
-                    <Users size={16} />{t("discover.connectGroup")}
-                </button>
-                {groupLink && (
-                    <div className="space-y-2 bg-surface-10 p-3 border border-surface-20 rounded-xl w-full text-sm">
-                        <p>{t("discover.groupHelp")}</p>
-                        {groupLink.needs_admin && <p>{t("discover.groupAdmin")}</p>}
-                        <a href={groupLink.url} target="_blank" rel="noreferrer" className="inline-block bg-primary-0 px-3 py-2 rounded-lg font-medium text-primary-foreground">{t("discover.chooseGroup")}</a>
+                    <div
+                        role="group"
+                        aria-label={t("discover.sources")}
+                        // Lets a normal mouse wheel scroll it sideways.
+                        onWheel={(event) => { if (!event.deltaX) event.currentTarget.scrollLeft += event.deltaY; }}
+                        className="flex flex-1 gap-2 px-2 border-surface-20 border-x min-w-0 overflow-x-auto [scrollbar-width:thin]"
+                    >
+                        {sources.map((source) => (
+                            <button key={source.id} type="button" aria-pressed={source === active} title={source.title} onClick={() => setActiveId(source.id)} className={chip(source === active)}>
+                                <SourceIcon source={source} />
+                                <span className="max-w-48 truncate">{source.title}</span>
+                            </button>
+                        ))}
                     </div>
-                )}
-            </div>
+                    {constructButton}
+                </div>
+            )}
             {error && <p role="alert" className="p-6 text-red-500 text-center">{error}</p>}
             {!error && sources === null && <p role="status" className="p-6 text-muted-foreground text-center">{t("common.loading")}</p>}
-            {sources?.length === 0 && <p className="p-6 text-muted-foreground text-center">{t("discover.empty")}</p>}
+            {sources?.length === 0 && (
+                <div className="flex flex-col items-center gap-4 p-6 text-muted-foreground text-center">
+                    <p>{t("discover.empty")}</p>
+                    {constructButton}
+                </div>
+            )}
             {shown.length > 0 && <DiscoverFeed key={shown.map(({ id }) => id).join()} sources={shown} />}
+            {constructing && feed && (
+                <ConstructFeed
+                    feed={feed}
+                    sources={sources ?? []}
+                    onRenamed={setFeed}
+                    onAdded={(source) => setSources((current) => [...(current ?? []).filter(({ id }) => id !== source.id), source])}
+                    onRemoved={(source) => setSources((current) => (current ?? []).filter(({ id }) => id !== source.id))}
+                    reload={load}
+                    onClose={() => setConstructing(false)}
+                />
+            )}
         </div>
     );
 }

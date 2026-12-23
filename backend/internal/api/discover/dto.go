@@ -9,6 +9,18 @@ import (
 	"server/internal/discover"
 )
 
+type FeedRequest struct {
+	// Empty for the default name.
+	Name string `json:"name"`
+} // @name DiscoverFeedRequest
+
+type FeedResponse struct {
+	// Empty if the user did not choose one.
+	Name string `json:"name"`
+	// Kinds of sources that can be added on this server.
+	Providers []string `json:"providers"`
+} // @name DiscoverFeed
+
 type SourceRequest struct {
 	Provider string `json:"provider" example:"telegram_channel"`
 	// A name or link, as the user typed it.

@@ -11,6 +11,18 @@ type repository struct {
 	db *gorm.DB
 }
 
+// feedName is empty if the user did not choose one.
+func (r *repository) feedName(ctx context.Context, userID uint) (string, error) {
+	var feed Feed
+	err := r.db.WithContext(ctx).Where("user_id = ?", userID).Limit(1).Find(&feed).Error
+	return feed.Name, err
+}
+
+func (r *repository) setFeedName(ctx context.Context, userID uint, name string) error {
+	return r.db.WithContext(ctx).Omit("User").Clauses(clause.OnConflict{UpdateAll: true}).
+		Create(&Feed{UserID: userID, Name: name}).Error
+}
+
 func (r *repository) sources(ctx context.Context, userID uint) ([]Source, error) {
 	var sources []Source
 	err := r.db.WithContext(ctx).Where("user_id = ?", userID).Order("id").Find(&sources).Error

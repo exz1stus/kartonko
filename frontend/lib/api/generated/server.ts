@@ -78,6 +78,18 @@ export interface BoardResponse {
   user_id: number;
 }
 
+export interface DiscoverFeed {
+  /** Empty if the user did not choose one. */
+  name: string;
+  /** Kinds of sources that can be added on this server. */
+  providers: string[];
+}
+
+export interface DiscoverFeedRequest {
+  /** Empty for the default name. */
+  name: string;
+}
+
 export interface DiscoverItem {
   caption: string;
   height: number;
@@ -1014,6 +1026,60 @@ export const streamDiscoverItems = async (params: StreamDiscoverItemsParams, opt
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export const getGetDiscoverFeedUrl = () => {
+
+
+
+
+  return `/discover/feed`
+}
+
+/**
+ * @summary Get the name of the user's feed and what can be added to it
+ */
+export const getDiscoverFeed = async ( options?: Parameters<typeof serverMutator>[1]): Promise<DiscoverFeed> => {
+
+  return serverMutator<DiscoverFeed>(getGetDiscoverFeedUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getPutDiscoverFeedUrl = () => {
+
+
+
+
+  return `/discover/feed`
+}
+
+/**
+ * @summary Rename the user's feed
+ */
+export const putDiscoverFeed = async (discoverFeedRequest: DiscoverFeedRequest, options?: Parameters<typeof serverMutator>[1]): Promise<DiscoverFeed> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return serverMutator<DiscoverFeed>(getPutDiscoverFeedUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(discoverFeedRequest)
   }
 );}
 

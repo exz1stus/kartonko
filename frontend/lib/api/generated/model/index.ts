@@ -18,6 +18,8 @@ export * from './boardPostRequest';
 export * from './boardResponse';
 export * from './deleteImageParams';
 export * from './deleteImagesByQueryParams';
+export * from './discoverFeed';
+export * from './discoverFeedRequest';
 export * from './discoverItem';
 export * from './discoverPage';
 export * from './discoverPageEvent';

@@ -34,3 +34,12 @@ type Save struct {
 }
 
 func (Save) TableName() string { return "discover_saves" }
+
+// Feed has what a user chose for their feed besides the sources.
+type Feed struct {
+	UserID uint      `gorm:"primaryKey;autoIncrement:false"`
+	User   user.User `gorm:"constraint:OnDelete:CASCADE"`
+	Name   string    `gorm:"not null"`
+}
+
+func (Feed) TableName() string { return "discover_feeds" }

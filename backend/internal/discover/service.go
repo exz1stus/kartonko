@@ -5,6 +5,10 @@ import (
 	stderrors "errors"
 	"fmt"
 	"log"
+	"maps"
+	"slices"
+	"strings"
+	"unicode/utf8"
 
 	"server/internal/errors"
 	"server/internal/image"
@@ -12,7 +16,10 @@ import (
 	"gorm.io/gorm"
 )
 
-const maxSources = 20
+const (
+	maxSources  = 20
+	maxFeedName = 40 // Characters.
+)
 
 type Service struct {
 	providers map[string]Provider
@@ -35,6 +42,24 @@ func NewService(db *gorm.DB, images image.ImageService, providers ...Provider) *
 		service.providers[provider.Kind()] = provider
 	}
 	return service
+}
+
+// Providers returns the kinds of sources that can be added on this server.
+func (s *Service) Providers() []string {
+	return slices.Sorted(maps.Keys(s.providers))
+}
+
+// FeedName is empty if the user did not choose one.
+func (s *Service) FeedName(ctx context.Context, userID uint) (string, error) {
+	return s.sources.feedName(ctx, userID)
+}
+
+func (s *Service) RenameFeed(ctx context.Context, userID uint, name string) (string, error) {
+	name = strings.Join(strings.Fields(name), " ")
+	if utf8.RuneCountInString(name) > maxFeedName {
+		return "", errors.WrapBadRequest(fmt.Errorf("the name can have up to %d characters", maxFeedName))
+	}
+	return name, s.sources.setFeedName(ctx, userID, name)
 }
 
 // Sources returns what a user follows. Those they may not see anymore are removed.
