@@ -29,7 +29,8 @@ interface Props {
     initialQuery?: SearchQuery;
     /** Image to start with, or "failed" if it could not be prepared. */
     initialSimilar?: SimilarImage | "failed";
-    onQueryChange: (query: SearchQuery) => void;
+    /** Also gets the image that the query compares with. */
+    onQueryChange: (query: SearchQuery, similar?: SimilarImage) => void;
     className?: string;
 }
 
@@ -62,7 +63,7 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
     const sendQuery = useDebouncedCallback((key: string) => {
         if (key === sentKey.current) return;
         sentKey.current = key;
-        onQueryChange(JSON.parse(key) as SearchQuery);
+        onQueryChange(JSON.parse(key) as SearchQuery, similar ?? undefined);
     }, 200);
     useEffect(() => sendQuery(queryKey), [queryKey, sendQuery]);
 

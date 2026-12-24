@@ -24,6 +24,7 @@ interface Props {
     onImagesDropped?: (imageIds: number[], sourceBoardId?: number, sourceScope?: string) => void;
     dragSourceBoardId?: number;
     selectionScope?: string;
+    gridRef?: Ref<HTMLDivElement>;
 }
 
 export default function InfiniteImageGrid({
@@ -42,6 +43,7 @@ export default function InfiniteImageGrid({
     onImagesDropped,
     dragSourceBoardId,
     selectionScope,
+    gridRef,
 }: Props) {
     const { t } = useTranslations();
     const queueFiles = usePreUpload();
@@ -57,6 +59,7 @@ export default function InfiniteImageGrid({
             }
         >
             <GalleryImageGrid
+                gridRef={gridRef}
                 images={images}
                 renderAction={renderAction}
                 onImageClick={onImageClick}
