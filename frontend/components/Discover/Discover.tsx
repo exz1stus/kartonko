@@ -5,9 +5,12 @@ import { SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "@/contexts/LocaleContext";
 import { getDiscoverFeed, listDiscoverSources } from "@/lib/api/generated/client";
 import { DiscoverFeed as FeedSettings, DiscoverSource } from "@/lib/api/generated/model";
+import { recall, remember } from "@/lib/gallery/memory";
 import ConstructFeed from "./ConstructFeed";
 import DiscoverFeed from "./DiscoverFeed";
 import SourceIcon from "./SourceIcon";
+
+const ACTIVE_KEY = "discover:active";
 
 const chip = (active: boolean) =>
     `inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm transition cursor-pointer ${active ? "gallery-selection-toggle-selected" : "border-surface-30 hover:bg-surface-20"}`;
@@ -19,7 +22,11 @@ export default function Discover() {
     const [sources, setSources] = useState<DiscoverSource[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     /** Null shows the whole feed. */
-    const [activeId, setActiveId] = useState<number | null>(null);
+    const [activeId, setActiveId] = useState<number | null>(() => recall<number>(ACTIVE_KEY) ?? null);
+    const show = (id: number | null) => {
+        setActiveId(id);
+        remember(ACTIVE_KEY, id);
+    };
     const [constructing, setConstructing] = useState(false);
     const active = sources?.find((source) => source.id === activeId);
     const shown = active ? [active] : sources ?? [];
@@ -56,7 +63,7 @@ export default function Discover() {
         <div className="flex flex-col h-full">
             {feed && !!sources?.length && (
                 <div className="flex items-center gap-2 p-4 border-surface-20 border-b shrink-0">
-                    <button type="button" aria-pressed={!active} title={feed.name || undefined} onClick={() => setActiveId(null)} className={chip(!active)}>
+                    <button type="button" aria-pressed={!active} title={feed.name || undefined} onClick={() => show(null)} className={chip(!active)}>
                         <span className="max-w-32 sm:max-w-48 font-medium truncate">{feed.name || t("discover.defaultName")}</span>
                     </button>
                     <div
@@ -67,7 +74,7 @@ export default function Discover() {
                         className="flex flex-1 gap-2 px-2 border-surface-20 border-x min-w-0 overflow-x-auto [scrollbar-width:thin]"
                     >
                         {sources.map((source) => (
-                            <button key={source.id} type="button" aria-pressed={source === active} title={source.title} onClick={() => setActiveId(source.id)} className={chip(source === active)}>
+                            <button key={source.id} type="button" aria-pressed={source === active} title={source.title} onClick={() => show(source.id)} className={chip(source === active)}>
                                 <SourceIcon source={source} />
                                 <span className="max-w-48 truncate">{source.title}</span>
                             </button>

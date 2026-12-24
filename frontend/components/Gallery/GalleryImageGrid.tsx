@@ -1,6 +1,6 @@
 "use client";
 
-import { PointerEvent, ReactNode } from "react";
+import { PointerEvent, ReactNode, Ref } from "react";
 import { ImageMetadata } from "@/lib/api/generated/model";
 import Masonry, { MasonryItem } from "@/components/template/Masonry";
 import ImageCard from "./ImageCard";
@@ -18,9 +18,10 @@ interface Props {
     selectionScope?: string;
     /** For images that are not uploaded. */
     getExternalSrc?: (image: ImageMetadata) => string;
+    gridRef?: Ref<HTMLDivElement>;
 }
 
-export default function GalleryImageGrid({ images, getKey, renderAction, onImageClick, actionClickThrough, edgeToEdge = false, dragSourceBoardId, selectionScope = "home", getExternalSrc }: Props) {
+export default function GalleryImageGrid({ images, getKey, renderAction, onImageClick, actionClickThrough, edgeToEdge = false, dragSourceBoardId, selectionScope = "home", getExternalSrc, gridRef }: Props) {
     const selectionMode = useGallerySelection(selectionScope, (state) => state.selectionMode);
     const beginSpatialSelection = useGallerySelection(selectionScope, (state) => state.beginSpatialSelection);
     const extendSpatialSelection = useGallerySelection(selectionScope, (state) => state.extendSpatialSelection);
@@ -47,7 +48,7 @@ export default function GalleryImageGrid({ images, getKey, renderAction, onImage
         trackGalleryMarquee(grid, startX, startY, (ids, nextBounds) => extendSpatialSelection(ids, nextBounds), endSelection);
     };
 
-    return <div data-gallery-grid data-gallery-selection-scope={selectionScope} onPointerDown={startBlankSelection} className={edgeToEdge ? "flex w-full p-3 sm:p-4 lg:p-6 2xl:p-8" : "flex justify-center p-4"}>
+    return <div ref={gridRef} data-gallery-grid data-gallery-selection-scope={selectionScope} onPointerDown={startBlankSelection} className={edgeToEdge ? "flex w-full p-3 sm:p-4 lg:p-6 2xl:p-8" : "flex justify-center p-4"}>
         <Masonry items={masonryItems} colWidthPx={180} maxColWidthPx={edgeToEdge ? 0 : 320} minCols={2} />
     </div>;
 }

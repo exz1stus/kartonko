@@ -11,6 +11,7 @@ import {
 import { UserDataResponse } from "@/lib/api/generated/model/userDataResponse";
 import { getMe, postLogout } from "@/lib/api/generated/client";
 import ApiError from "@/lib/api/error";
+import { forgetAll } from "@/lib/gallery/memory";
 
 interface AuthContextType {
     user: UserDataResponse | null;
@@ -91,6 +92,7 @@ const useProvideAuth = () => {
 
     const logout = async () => {
         await postLogout();
+        forgetAll();
         setUser(null);
         router.refresh();
     };

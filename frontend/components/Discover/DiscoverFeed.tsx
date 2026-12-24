@@ -1,6 +1,6 @@
 "use client";
 
-import { MouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import { MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
 import { useInView } from "react-intersection-observer";
 import { toast } from "sonner";
@@ -9,13 +9,15 @@ import GallerySelectionControls from "@/components/Gallery/GallerySelectionContr
 import Scrollbar from "@/components/template/Scrollbar";
 import { useTranslations } from "@/contexts/LocaleContext";
 import useDiscoverFeed from "@/hooks/useDiscoverFeed";
+import useGalleryPlace, { Anchor, GALLERY_TOP_PX } from "@/hooks/useGalleryPlace";
 import { getGallerySelectionState, useGallerySelection } from "@/hooks/useGallerySelection";
 import usePreUpload from "@/hooks/usePreUpload";
 import useUploadedItems from "@/hooks/useUploadedItems";
 import { getGetDiscoverItemThumbnailUrl, getGetRawDiscoverItemUrl } from "@/lib/api/generated/client";
 import { DiscoverSource, ImageMetadata } from "@/lib/api/generated/model";
-import { FeedItem } from "@/lib/discover/feed";
+import { Feed, FeedItem } from "@/lib/discover/feed";
 import { DISCOVER_SCOPE, selectionId } from "@/lib/discover/selection";
+import { recall, remember } from "@/lib/gallery/memory";
 import DiscoverPreview from "./DiscoverPreview";
 import DiscoverTray from "./DiscoverTray";
 import SourceIcon from "./SourceIcon";
@@ -23,6 +25,13 @@ import UploadedLink from "./UploadedLink";
 
 /** How often to check which older items are on screen and need a refresh. */
 const VISIBLE_CHECK_MS = 5000;
+
+/** Where a feed was left. */
+interface Place {
+    feeds: Map<number, Feed>;
+    heldAfter: string | null;
+    anchors: Anchor[];
+}
 
 const numberOf = ({ sourceId, item }: FeedItem) => selectionId(sourceId, item.id);
 /**
@@ -38,12 +47,15 @@ const rawUrl = ({ sourceId, item }: FeedItem) => `/api${getGetRawDiscoverItemUrl
 /** Images of the sources in one list. Needs a new key when the sources change. */
 export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] }) {
     const { t } = useTranslations();
-    const { items: all, hasOlder, loaded, delayed, loadingOlder, error, paused, loadOlder, refreshItems, setSaved } =
-        useDiscoverFeed(sources.map((source) => source.id));
+    const place = `place:discover:${sources.map((source) => source.id).join()}`;
+    const [saved] = useState(() => recall<Place>(place));
+    const { anchors, gridRef } = useGalleryPlace(saved?.anchors);
+    const { feeds, items: all, hasOlder, loaded, delayed, loadingOlder, error, paused, loadOlder, refreshItems, setSaved } =
+        useDiscoverFeed(sources.map((source) => source.id), saved?.feeds);
     const queueUpload = usePreUpload();
     const scrollRef = useRef<HTMLDivElement>(null);
     // Newer items wait while the user is scrolled down, so that nothing moves.
-    const [heldAfter, setHeldAfter] = useState<string | null>(null);
+    const [heldAfter, setHeldAfter] = useState<string | null>(saved?.heldAfter ?? null);
     const [previewId, setPreviewId] = useState<number | null>(null);
     const selectedIds = useGallerySelection(DISCOVER_SCOPE, (state) => state.selectedIds);
     const { ref: sentinelRef, inView } = useInView({ rootMargin: "400px" });
@@ -69,6 +81,12 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
 
     const selected = selectedIds.flatMap((id) => byNumber.get(id) ?? []);
     const preview = previewId === null ? undefined : byNumber.get(previewId);
+
+    const savePlace = useRef(() => {});
+    useLayoutEffect(() => {
+        savePlace.current = () => remember<Place>(place, anchors.current.length ? { feeds, heldAfter, anchors: anchors.current } : null);
+    });
+    useLayoutEffect(() => () => savePlace.current(), []);
 
     useEffect(() => {
         if (inView && hasOlder && !loadingOlder && !error && !paused) void loadOlder();
@@ -101,7 +119,7 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
         const element = scrollRef.current;
         if (!element) return;
         const onScroll = () => {
-            if (element.scrollTop <= 50) setHeldAfter(null);
+            if (element.scrollTop <= GALLERY_TOP_PX) setHeldAfter(null);
             else setHeldAfter((current) => current ?? all[0]?.item.posted_at ?? null);
         };
         element.addEventListener("scroll", onScroll, { passive: true });
@@ -158,6 +176,7 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
             )}
             <Scrollbar ref={scrollRef} className="min-h-0 overflow-x-hidden overscroll-contain">
                 <div onContextMenu={onContextMenu} onLoadCapture={onImageLoad}><GalleryImageGrid
+                    gridRef={gridRef}
                     images={images}
                     selectionScope={DISCOVER_SCOPE}
                     getExternalSrc={(image) => thumbnailUrl(byNumber.get(image.id)!)}

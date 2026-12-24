@@ -1,12 +1,13 @@
 "use client";
 import React, { useCallback, useEffect, useState } from "react";
 import { SearchQuery, ImageSearch } from "./ImageSearch";
-import { emptyForUnknownUser } from "@/lib/query";
+import { emptyForUnknownUser, isQueryEmpty } from "@/lib/query";
 import { SimilarImage } from "@/lib/image/similar";
 import Scrollbar from "@/components/template/Scrollbar";
 import InfiniteImageGrid from "@/components/Gallery/InfiniteImageGrid";
 import { ImageMetadata } from "@/lib/api/generated/model";
 import useInfiniteScroll from "@/hooks/useInfiniteScroll";
+import useRememberedSearch from "@/hooks/useRememberedSearch";
 import { ImageIcon } from "lucide-react";
 import { getImagesByQuery } from "@/lib/api/generated/client";
 import GallerySelectionControls from "@/components/Gallery/GallerySelectionControls";
@@ -29,7 +30,11 @@ const Gallery: React.FC<Props> = ({
     initialSimilar,
     embedded = false,
 }) => {
-    const [searchQuery, setSearchQuery] = useState<SearchQuery>(initialQuery);
+    const page = `gallery:${JSON.stringify(initialQuery)}`;
+    const { search, saveSearch } = useRememberedSearch(page);
+    // A link to a search shows that search, whatever it was changed to before.
+    const restored = isQueryEmpty(initialQuery) ? search : undefined;
+    const [searchQuery, setSearchQuery] = useState<SearchQuery>(restored?.query ?? initialQuery);
 
     const fetchImages = useCallback(
         async (
@@ -46,14 +51,15 @@ const Gallery: React.FC<Props> = ({
         [],
     );
 
-    const { items, loading, reachedEnd, error, retry, removeItems, sentinelRef } = useInfiniteScroll<
+    const { items, loading, reachedEnd, error, retry, removeItems, sentinelRef, gridRef } = useInfiniteScroll<
         SearchQuery,
         ImageMetadata
     >({
         fetchFn: fetchImages,
         query: searchQuery,
-        initialItems: initialImages,
-        initialReachedEnd: initReachedEnd,
+        initialItems: restored ? [] : initialImages,
+        initialReachedEnd: !restored && initReachedEnd,
+        page,
     });
 
     useEffect(() => {
@@ -74,7 +80,7 @@ const Gallery: React.FC<Props> = ({
 
     const grid = (
         <>
-            <InfiniteImageGrid images={items} loading={loading} reachedEnd={reachedEnd} error={error} retry={retry} sentinelRef={sentinelRef} dropIntent={{ tags: searchQuery.tags }} />
+            <InfiniteImageGrid gridRef={gridRef} images={items} loading={loading} reachedEnd={reachedEnd} error={error} retry={retry} sentinelRef={sentinelRef} dropIntent={{ tags: searchQuery.tags }} />
             {reachedEnd && footer}
         </>
     );
@@ -83,9 +89,12 @@ const Gallery: React.FC<Props> = ({
         <div className={cn("flex flex-col", !embedded && "h-full")}>
             <div className={cn("flex shrink-0 items-center border-b border-surface-20", embedded && "top-0 z-20 sticky bg-background rounded-t-xl")}>
                 <ImageSearch
-                    initialQuery={initialQuery}
-                    initialSimilar={initialSimilar}
-                    onQueryChange={(query: SearchQuery) => setSearchQuery(query)}
+                    initialQuery={{ ...(restored?.query ?? initialQuery), user_id: initialQuery.user_id }}
+                    initialSimilar={restored ? restored.similar : initialSimilar}
+                    onQueryChange={(query, similar) => {
+                        setSearchQuery(query);
+                        saveSearch(query, similar);
+                    }}
                     className="min-w-0 flex-1 p-4"
                 />
                 <GallerySelectionControls scope="home" images={items} />

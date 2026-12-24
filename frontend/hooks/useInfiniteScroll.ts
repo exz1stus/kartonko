@@ -1,7 +1,9 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useInView } from "react-intersection-observer";
+import useGalleryPlace, { Anchor } from "@/hooks/useGalleryPlace";
 import { appendUnique } from "@/lib/appendUnique";
+import { recall, remember } from "@/lib/gallery/memory";
 
 interface Props<TQuery, TItem> {
     fetchFn: (query: TQuery, cursor: number, limit: number) => Promise<TItem[]>;
@@ -10,7 +12,21 @@ interface Props<TQuery, TItem> {
     initRequestSize?: number;
     initialItems?: TItem[];
     initialReachedEnd?: boolean;
+    /** Remembers the place in every search of this page. Needs gridRef. */
+    page?: string;
 }
+
+/** The server does not return more at once. */
+const MAX_PAGE = 100;
+
+/** Where a list was left. */
+interface Place<TItem> {
+    items: TItem[];
+    reachedEnd: boolean;
+    anchors: Anchor[];
+}
+
+const placeKey = (page: string, queryKey: string) => `place:${page}:${queryKey}`;
 
 export default function useInfiniteScroll<TQuery, TItem extends { id: string | number }>({
     fetchFn,
@@ -19,7 +35,14 @@ export default function useInfiniteScroll<TQuery, TItem extends { id: string | n
     initRequestSize = 40,
     initialItems = [],
     initialReachedEnd = false,
+    page,
 }: Props<TQuery, TItem>) {
+    const [saved] = useState(() => page ? recall<Place<TItem>>(placeKey(page, JSON.stringify(query))) : undefined);
+    if (saved) {
+        initialItems = saved.items;
+        initialReachedEnd = saved.reachedEnd;
+    }
+    const { anchors, gridRef } = useGalleryPlace(saved?.anchors);
     const [items, setItems] = useState<TItem[]>(initialItems);
     const [loading, setLoading] = useState(false);
     const [reachedEnd, setReachedEnd] = useState(initialReachedEnd);
@@ -35,30 +58,30 @@ export default function useInfiniteScroll<TQuery, TItem extends { id: string | n
     const queryKeyRef = useRef(JSON.stringify(query));
 
     const fetchItems = useCallback(
-        async (query: TQuery, limit: number) => {
-            if (fetchingRef.current || reachedEndRef.current || errorRef.current) return;
+        async (query: TQuery, limit: number, reload = false) => {
+            if (fetchingRef.current || (!reload && (reachedEndRef.current || errorRef.current))) return;
 
-            const cursor = cursorRef.current;
-            cursorRef.current += limit;
+            const cursor = reload ? 0 : cursorRef.current;
+            cursorRef.current = cursor + limit;
             fetchingRef.current = true;
             loadingRef.current = true;
             const myFetchId = fetchIdRef.current;
             setLoading(true);
 
             try {
-                const data = await fetchFn(query, cursor, limit);
-                if (!data) return;
+                const pages = [];
+                for (let offset = 0; offset < limit; offset += MAX_PAGE)
+                    pages.push(fetchFn(query, cursor + offset, Math.min(MAX_PAGE, limit - offset)));
+                const data = (await Promise.all(pages)).flatMap((page) => page ?? []);
                 if (myFetchId !== fetchIdRef.current) return;
                 setError(null);
-                setItems((prev) => appendUnique(prev, data));
-
-                if (data.length < limit) {
-                    reachedEndRef.current = true;
-                    setReachedEnd(true);
-                }
+                setItems((prev) => appendUnique(reload ? [] : prev, data));
+                reachedEndRef.current = data.length < limit;
+                setReachedEnd(reachedEndRef.current);
             } catch (error) {
                 console.error("useInfiniteScroll fetch error:", error);
-                if (myFetchId === fetchIdRef.current) {
+                // The saved items are still there if reading them again fails.
+                if (myFetchId === fetchIdRef.current && !reload) {
                     cursorRef.current = cursor;
                     errorRef.current = true;
                     setError(error instanceof Error ? error.message : "Could not load results");
@@ -81,11 +104,24 @@ export default function useInfiniteScroll<TQuery, TItem extends { id: string | n
         rootMargin: "400px",
     });
 
+    const savePlace = useRef(() => {});
+    useLayoutEffect(() => {
+        savePlace.current = () => {
+            if (page) remember<Place<TItem>>(placeKey(page, queryKeyRef.current), anchors.current.length
+                ? { items, reachedEnd: reachedEndRef.current, anchors: anchors.current }
+                : null);
+        };
+    });
+    useLayoutEffect(() => () => savePlace.current(), []);
+
     // Reset and re-fetch when query changes
     useEffect(() => {
         const queryKey = JSON.stringify(query);
         if (queryKey === queryKeyRef.current) return;
+        savePlace.current();
         queryKeyRef.current = queryKey;
+        const place = page ? recall<Place<TItem>>(placeKey(page, queryKey)) : undefined;
+        anchors.current = place?.anchors ?? [];
 
         queryRef.current = query;
         fetchIdRef.current++;
@@ -95,14 +131,20 @@ export default function useInfiniteScroll<TQuery, TItem extends { id: string | n
         errorRef.current = false;
         cursorRef.current = 0;
 
-        setItems([]);
+        setItems(place?.items ?? []);
         setReachedEnd(false);
         setError(null);
-        fetchItems(query, requestSize);
-    }, [fetchItems, query, requestSize]);
+        if (place) fetchItems(query, place.items.length, true);
+        else fetchItems(query, requestSize);
+    }, [anchors, fetchItems, page, query, requestSize]);
 
     // Initial fetch
     useEffect(() => {
+        if (saved) {
+            // Shows what was added, changed or deleted since.
+            fetchItems(query, saved.items.length, true);
+            return;
+        }
         if (initialItems.length > 0) return;
         fetchItems(query, initRequestSize);
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -148,5 +190,5 @@ export default function useInfiniteScroll<TQuery, TItem extends { id: string | n
         return removed;
     };
 
-    return { items, loading, reachedEnd, error, retry, refresh, removeItems, sentinelRef };
+    return { items, loading, reachedEnd, error, retry, refresh, removeItems, sentinelRef, gridRef };
 }

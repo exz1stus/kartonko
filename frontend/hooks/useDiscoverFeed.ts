@@ -14,9 +14,9 @@ const MAX_EMPTY_PAGES = 5;
  * Loads sources into one list and keeps it up to date while the tab is visible.
  * The sources must stay the same: use a key to change them.
  */
-export default function useDiscoverFeed(sourceIds: number[]) {
+export default function useDiscoverFeed(sourceIds: number[], initialFeeds?: Map<number, Feed>) {
     const [ids] = useState(sourceIds);
-    const [feeds, setFeeds] = useState<Map<number, Feed>>(new Map());
+    const [feeds, setFeeds] = useState<Map<number, Feed>>(() => initialFeeds ?? new Map());
     const [delayed, setDelayed] = useState<Set<number>>(new Set());
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -124,6 +124,7 @@ export default function useDiscoverFeed(sourceIds: number[]) {
 
     const merged = useMemo(() => mergeFeeds(feeds), [feeds]);
     return {
+        feeds,
         items: merged.items,
         hasOlder: merged.nextSource !== null,
         loaded: feeds.size > 0,

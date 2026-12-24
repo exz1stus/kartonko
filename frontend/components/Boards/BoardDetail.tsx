@@ -18,6 +18,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useDialog } from "@/contexts/AlertDialogContext";
 import useInfiniteScroll from "@/hooks/useInfiniteScroll";
+import useRememberedSearch from "@/hooks/useRememberedSearch";
 import InfiniteImageGrid from "@/components/Gallery/InfiniteImageGrid";
 import { ImageSearch, SearchQuery } from "@/components/Gallery/ImageSearch";
 import { emptyForUnknownUser, isQueryEmpty } from "@/lib/query";
@@ -58,7 +59,9 @@ export default function BoardDetail({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [addedItems, setAddedItems] = useState<BoardItemResponse[]>([]);
-    const [search, setSearch] = useState(JSON.stringify(emptySearch));
+    const page = `board:${initialBoard.id}`;
+    const { search: restored, saveSearch } = useRememberedSearch(page);
+    const [search, setSearch] = useState(JSON.stringify(restored?.query ?? emptySearch));
     const [membershipIds, setMembershipIds] = useState<Set<number>>(
         new Set(initialImageIds),
     );
@@ -106,8 +109,9 @@ export default function BoardDetail({
         fetchFn: fetchPage,
         requestSize: 24,
         initRequestSize: 24,
-        initialItems,
-        initialReachedEnd: initialItems.length < 24,
+        initialItems: restored ? [] : initialItems,
+        initialReachedEnd: !restored && initialItems.length < 24,
+        page,
     });
     const boardItems = images.items;
     const removeImageItems = images.removeItems;
@@ -406,8 +410,12 @@ export default function BoardDetail({
             )}
             <div className="flex items-center">
                 <ImageSearch
-                    initialQuery={emptySearch}
-                    onQueryChange={(next) => setSearch(JSON.stringify(next))}
+                    initialQuery={restored?.query ?? emptySearch}
+                    initialSimilar={restored?.similar}
+                    onQueryChange={(next, similar) => {
+                        setSearch(JSON.stringify(next));
+                        saveSearch(next, similar);
+                    }}
                     className="min-w-0 flex-1"
                 />
                 <GallerySelectionControls scope={`board:${board.id}:gallery`} images={displayedItems.map((item) => item.image_metadata)} />
@@ -428,6 +436,7 @@ export default function BoardDetail({
             error={images.error}
             retry={images.retry}
             sentinelRef={images.sentinelRef}
+            gridRef={images.gridRef}
             emptyMessage={
                 isQueryEmpty(JSON.parse(search) as SearchQuery)
                     ? t("boards.emptyDetail")
