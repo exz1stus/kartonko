@@ -1307,6 +1307,66 @@ const docTemplate = `{
                 }
             }
         },
+        "/discover/telegram/chats": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "List chats of the user's Telegram account",
+                "operationId": "ListDiscoverTelegramChats",
+                "parameters": [
+                    {
+                        "enum": [
+                            "telegram_dm",
+                            "telegram_my_group",
+                            "telegram_my_channel"
+                        ],
+                        "type": "string",
+                        "description": "Kind of chats",
+                        "name": "provider",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/DiscoverTelegramChat"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/discover/telegram/link": {
             "post": {
                 "security": [
@@ -1328,6 +1388,198 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/DiscoverTelegramLink"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/discover/telegram/profile": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Get the user's Telegram account and the state of signing in to it",
+                "operationId": "GetDiscoverTelegramProfile",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/DiscoverTelegramProfile"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Also removes its chats from the feed. Saved images stay.",
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Sign out of the user's Telegram account",
+                "operationId": "DeleteDiscoverTelegramProfile",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/discover/telegram/profile/login": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The code and what is needed next are in the profile. It has to be read again until the account is connected.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Start to sign in to a Telegram account with a QR code",
+                "operationId": "PostDiscoverTelegramLogin",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/DiscoverTelegramProfile"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Stop signing in to a Telegram account",
+                "operationId": "DeleteDiscoverTelegramLogin",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/discover/telegram/profile/password": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "It is only passed on to Telegram.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Enter the password of an account with two-step verification",
+                "operationId": "PostDiscoverTelegramPassword",
+                "parameters": [
+                    {
+                        "description": "Password",
+                        "name": "password",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/DiscoverTelegramPassword"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/DiscoverTelegramProfile"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
                         }
                     },
                     "401": {
@@ -3330,7 +3582,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "providers": {
-                    "description": "Kinds of sources that can be added on this server.",
+                    "description": "Kinds of sources that the user can add.",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -3514,6 +3766,22 @@ const docTemplate = `{
                 }
             }
         },
+        "DiscoverTelegramChat": {
+            "type": "object",
+            "required": [
+                "ref",
+                "title"
+            ],
+            "properties": {
+                "ref": {
+                    "description": "For adding it as a source.",
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
         "DiscoverTelegramLink": {
             "type": "object",
             "required": [
@@ -3527,6 +3795,86 @@ const docTemplate = `{
                 },
                 "url": {
                     "description": "Adds the bot to a group and connects the group to the user.",
+                    "type": "string"
+                }
+            }
+        },
+        "DiscoverTelegramLogin": {
+            "type": "object",
+            "required": [
+                "error",
+                "qr_code",
+                "status",
+                "wrong_password"
+            ],
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "qr_code": {
+                    "description": "Image of the QR code as a data URL. It changes about every 30 seconds.",
+                    "type": "string"
+                },
+                "status": {
+                    "enum": [
+                        "waiting",
+                        "qr",
+                        "password",
+                        "failed"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/profile.LoginStatus"
+                        }
+                    ]
+                },
+                "wrong_password": {
+                    "description": "The last password was wrong.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "DiscoverTelegramPassword": {
+            "type": "object",
+            "required": [
+                "password"
+            ],
+            "properties": {
+                "password": {
+                    "type": "string"
+                }
+            }
+        },
+        "DiscoverTelegramProfile": {
+            "type": "object",
+            "required": [
+                "available",
+                "connected",
+                "name",
+                "username"
+            ],
+            "properties": {
+                "available": {
+                    "description": "Accounts can be connected on this server.",
+                    "type": "boolean"
+                },
+                "connected": {
+                    "type": "boolean"
+                },
+                "login": {
+                    "description": "The sign-in that is going on, if any.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/DiscoverTelegramLogin"
+                        }
+                    ]
+                },
+                "name": {
+                    "description": "Empty if no account is connected.",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Empty if the account has none.",
                     "type": "string"
                 }
             }
@@ -3956,6 +4304,32 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        },
+        "profile.LoginStatus": {
+            "type": "string",
+            "enum": [
+                "waiting",
+                "qr",
+                "password",
+                "failed"
+            ],
+            "x-enum-comments": {
+                "LoginPassword": "For the password of the account.",
+                "LoginQR": "For the user to scan the code.",
+                "LoginWaiting": "For Telegram."
+            },
+            "x-enum-descriptions": [
+                "For Telegram.",
+                "For the user to scan the code.",
+                "For the password of the account.",
+                ""
+            ],
+            "x-enum-varnames": [
+                "LoginWaiting",
+                "LoginQR",
+                "LoginPassword",
+                "LoginFailed"
+            ]
         },
         "user.UserPatchRequest": {
             "type": "object",

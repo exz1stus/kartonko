@@ -35,6 +35,13 @@ type Private interface {
 	Forget(ctx context.Context, ref string) error
 }
 
+// Personal is a Provider that has nothing to offer to some users.
+type Personal interface {
+	Provider
+	// Offered tells whether a user can add sources of this provider.
+	Offered(ctx context.Context, userID uint) (bool, error)
+}
+
 // Info is what a source says about itself.
 type Info struct {
 	Title string

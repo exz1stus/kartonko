@@ -22,7 +22,10 @@ import type {
   DiscoverSaveResponse,
   DiscoverSource,
   DiscoverSourceRequest,
+  DiscoverTelegramChat,
   DiscoverTelegramLink,
+  DiscoverTelegramPassword,
+  DiscoverTelegramProfile,
   EntryResponse,
   GetAuditLogEntriesParams,
   GetAuditLogGroupsParams,
@@ -39,6 +42,7 @@ import type {
   ListBoardImagesParams,
   ListBoardsParams,
   ListDiscoverItemsParams,
+  ListDiscoverTelegramChatsParams,
   ListUploadersParams,
   LoginResponse,
   PostImageBody,
@@ -803,6 +807,37 @@ return clientMutator<DiscoverSaveResponse>(getSaveDiscoverItemUrl(id,item),
 
 
 
+export const getListDiscoverTelegramChatsUrl = (params: ListDiscoverTelegramChatsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/discover/telegram/chats?${stringifiedParams}` : `/discover/telegram/chats`
+}
+
+/**
+ * @summary List chats of the user's Telegram account
+ */
+export const listDiscoverTelegramChats = async (params: ListDiscoverTelegramChatsParams, options?: Parameters<typeof clientMutator>[1]): Promise<DiscoverTelegramChat[]> => {
+
+  return clientMutator<DiscoverTelegramChat[]>(getListDiscoverTelegramChatsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export const getPostDiscoverTelegramLinkUrl = () => {
 
 
@@ -823,6 +858,135 @@ export const postDiscoverTelegramLink = async ( options?: Parameters<typeof clie
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export const getGetDiscoverTelegramProfileUrl = () => {
+
+
+
+
+  return `/discover/telegram/profile`
+}
+
+/**
+ * @summary Get the user's Telegram account and the state of signing in to it
+ */
+export const getDiscoverTelegramProfile = async ( options?: Parameters<typeof clientMutator>[1]): Promise<DiscoverTelegramProfile> => {
+
+  return clientMutator<DiscoverTelegramProfile>(getGetDiscoverTelegramProfileUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getDeleteDiscoverTelegramProfileUrl = () => {
+
+
+
+
+  return `/discover/telegram/profile`
+}
+
+/**
+ * Also removes its chats from the feed. Saved images stay.
+ * @summary Sign out of the user's Telegram account
+ */
+export const deleteDiscoverTelegramProfile = async ( options?: Parameters<typeof clientMutator>[1]): Promise<void> => {
+
+  return clientMutator<void>(getDeleteDiscoverTelegramProfileUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getPostDiscoverTelegramLoginUrl = () => {
+
+
+
+
+  return `/discover/telegram/profile/login`
+}
+
+/**
+ * The code and what is needed next are in the profile. It has to be read again until the account is connected.
+ * @summary Start to sign in to a Telegram account with a QR code
+ */
+export const postDiscoverTelegramLogin = async ( options?: Parameters<typeof clientMutator>[1]): Promise<DiscoverTelegramProfile> => {
+
+  return clientMutator<DiscoverTelegramProfile>(getPostDiscoverTelegramLoginUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export const getDeleteDiscoverTelegramLoginUrl = () => {
+
+
+
+
+  return `/discover/telegram/profile/login`
+}
+
+/**
+ * @summary Stop signing in to a Telegram account
+ */
+export const deleteDiscoverTelegramLogin = async ( options?: Parameters<typeof clientMutator>[1]): Promise<void> => {
+
+  return clientMutator<void>(getDeleteDiscoverTelegramLoginUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export const getPostDiscoverTelegramPasswordUrl = () => {
+
+
+
+
+  return `/discover/telegram/profile/password`
+}
+
+/**
+ * It is only passed on to Telegram.
+ * @summary Enter the password of an account with two-step verification
+ */
+export const postDiscoverTelegramPassword = async (discoverTelegramPassword: DiscoverTelegramPassword, options?: Parameters<typeof clientMutator>[1]): Promise<DiscoverTelegramProfile> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return clientMutator<DiscoverTelegramProfile>(getPostDiscoverTelegramPasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(discoverTelegramPassword)
   }
 );}
 

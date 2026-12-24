@@ -59,7 +59,7 @@ func NewAPI(app *App, jwtSecret string) *Api {
 		logHandler,
 		boardHandler,
 
-		discoverapi.NewDiscoverHandler(app.DiscoverService, app.TelegramBot),
+		discoverapi.NewDiscoverHandler(app.DiscoverService, app.TelegramBot, app.TelegramProfiles),
 	}
 }
 

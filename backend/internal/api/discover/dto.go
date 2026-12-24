@@ -7,6 +7,7 @@ import (
 
 	imageapi "server/internal/api/image"
 	"server/internal/discover"
+	"server/internal/discover/telegram/profile"
 )
 
 type FeedRequest struct {
@@ -17,7 +18,7 @@ type FeedRequest struct {
 type FeedResponse struct {
 	// Empty if the user did not choose one.
 	Name string `json:"name"`
-	// Kinds of sources that can be added on this server.
+	// Kinds of sources that the user can add.
 	Providers []string `json:"providers"`
 } // @name DiscoverFeed
 
@@ -44,6 +45,37 @@ type TelegramLinkResponse struct {
 	// The bot has to be an admin of the group to see its messages.
 	NeedsAdmin bool `json:"needs_admin"`
 } // @name DiscoverTelegramLink
+
+type TelegramProfileResponse struct {
+	// Accounts can be connected on this server.
+	Available bool `json:"available"`
+	Connected bool `json:"connected"`
+	// Empty if no account is connected.
+	Name string `json:"name"`
+	// Empty if the account has none.
+	Username string `json:"username"`
+	// The sign-in that is going on, if any.
+	Login *TelegramLoginResponse `json:"login,omitempty" validate:"optional"`
+} // @name DiscoverTelegramProfile
+
+type TelegramLoginResponse struct {
+	Status profile.LoginStatus `json:"status" enums:"waiting,qr,password,failed"`
+	// Image of the QR code as a data URL. It changes about every 30 seconds.
+	QRCode string `json:"qr_code"`
+	// The last password was wrong.
+	WrongPassword bool   `json:"wrong_password"`
+	Error         string `json:"error"`
+} // @name DiscoverTelegramLogin
+
+type TelegramPasswordRequest struct {
+	Password string `json:"password"`
+} // @name DiscoverTelegramPassword
+
+type TelegramChatResponse struct {
+	// For adding it as a source.
+	Ref   string `json:"ref"`
+	Title string `json:"title"`
+} // @name DiscoverTelegramChat
 
 type ItemResponse struct {
 	ID string `json:"id"`

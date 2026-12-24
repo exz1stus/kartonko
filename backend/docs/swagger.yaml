@@ -134,7 +134,7 @@ definitions:
         description: Empty if the user did not choose one.
         type: string
       providers:
-        description: Kinds of sources that can be added on this server.
+        description: Kinds of sources that the user can add.
         items:
           type: string
         type: array
@@ -267,6 +267,17 @@ definitions:
     - provider
     - ref
     type: object
+  DiscoverTelegramChat:
+    properties:
+      ref:
+        description: For adding it as a source.
+        type: string
+      title:
+        type: string
+    required:
+    - ref
+    - title
+    type: object
   DiscoverTelegramLink:
     properties:
       needs_admin:
@@ -278,6 +289,61 @@ definitions:
     required:
     - needs_admin
     - url
+    type: object
+  DiscoverTelegramLogin:
+    properties:
+      error:
+        type: string
+      qr_code:
+        description: Image of the QR code as a data URL. It changes about every 30
+          seconds.
+        type: string
+      status:
+        allOf:
+        - $ref: '#/definitions/profile.LoginStatus'
+        enum:
+        - waiting
+        - qr
+        - password
+        - failed
+      wrong_password:
+        description: The last password was wrong.
+        type: boolean
+    required:
+    - error
+    - qr_code
+    - status
+    - wrong_password
+    type: object
+  DiscoverTelegramPassword:
+    properties:
+      password:
+        type: string
+    required:
+    - password
+    type: object
+  DiscoverTelegramProfile:
+    properties:
+      available:
+        description: Accounts can be connected on this server.
+        type: boolean
+      connected:
+        type: boolean
+      login:
+        allOf:
+        - $ref: '#/definitions/DiscoverTelegramLogin'
+        description: The sign-in that is going on, if any.
+      name:
+        description: Empty if no account is connected.
+        type: string
+      username:
+        description: Empty if the account has none.
+        type: string
+    required:
+    - available
+    - connected
+    - name
+    - username
     type: object
   EntryResponse:
     properties:
@@ -573,6 +639,27 @@ definitions:
     - privilege
     - username
     type: object
+  profile.LoginStatus:
+    enum:
+    - waiting
+    - qr
+    - password
+    - failed
+    type: string
+    x-enum-comments:
+      LoginPassword: For the password of the account.
+      LoginQR: For the user to scan the code.
+      LoginWaiting: For Telegram.
+    x-enum-descriptions:
+    - For Telegram.
+    - For the user to scan the code.
+    - For the password of the account.
+    - ""
+    x-enum-varnames:
+    - LoginWaiting
+    - LoginQR
+    - LoginPassword
+    - LoginFailed
   user.UserPatchRequest:
     properties:
       picture_url:
@@ -1455,6 +1542,45 @@ paths:
       summary: Upload an image of a source
       tags:
       - discover
+  /discover/telegram/chats:
+    get:
+      operationId: ListDiscoverTelegramChats
+      parameters:
+      - description: Kind of chats
+        enum:
+        - telegram_dm
+        - telegram_my_group
+        - telegram_my_channel
+        in: query
+        name: provider
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/DiscoverTelegramChat'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List chats of the user's Telegram account
+      tags:
+      - discover
   /discover/telegram/link:
     post:
       description: The link works for 15 minutes. Whoever opens it chooses a group,
@@ -1478,6 +1604,128 @@ paths:
       security:
       - BearerAuth: []
       summary: Create a link that connects a Telegram group
+      tags:
+      - discover
+  /discover/telegram/profile:
+    delete:
+      description: Also removes its chats from the feed. Saved images stay.
+      operationId: DeleteDiscoverTelegramProfile
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Sign out of the user's Telegram account
+      tags:
+      - discover
+    get:
+      operationId: GetDiscoverTelegramProfile
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/DiscoverTelegramProfile'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get the user's Telegram account and the state of signing in to it
+      tags:
+      - discover
+  /discover/telegram/profile/login:
+    delete:
+      operationId: DeleteDiscoverTelegramLogin
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Stop signing in to a Telegram account
+      tags:
+      - discover
+    post:
+      description: The code and what is needed next are in the profile. It has to
+        be read again until the account is connected.
+      operationId: PostDiscoverTelegramLogin
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/DiscoverTelegramProfile'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Start to sign in to a Telegram account with a QR code
+      tags:
+      - discover
+  /discover/telegram/profile/password:
+    post:
+      consumes:
+      - application/json
+      description: It is only passed on to Telegram.
+      operationId: PostDiscoverTelegramPassword
+      parameters:
+      - description: Password
+        in: body
+        name: password
+        required: true
+        schema:
+          $ref: '#/definitions/DiscoverTelegramPassword'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/DiscoverTelegramProfile'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Enter the password of an account with two-step verification
       tags:
       - discover
   /health:

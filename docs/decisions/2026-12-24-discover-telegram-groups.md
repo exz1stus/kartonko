@@ -29,3 +29,5 @@ enough to follow it, because groups are private.
 - `tgbot` waits while the backend is down, so that no images are lost. Inline
   search needs the backend anyway.
 - With another `BOT_TOKEN` the stored file IDs stop working.
+- Old images need a connected account, see
+  `2026-12-24-discover-telegram-profile.md`.

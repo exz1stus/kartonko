@@ -322,3 +322,21 @@ func TestDiscoverTelegramUpdates(t *testing.T) {
 	ctx.AssertStatus(send(ctx, secretOf("test"), fmt.Sprintf(`{"message":{"message_id":3,%s,"migrate_to_chat_id":-1006}}`, group)), http.StatusOK)
 	ctx.AssertStatus(ctx.discover(http.MethodDelete, fmt.Sprintf("/sources/%d", sources[0].ID), "", 2), http.StatusNoContent)
 }
+
+func TestDiscoverTelegramProfileNotSetUp(t *testing.T) {
+	ctx, cleanup := setupContext(t, fakeChannels{})
+	defer cleanup()
+	profile := ctx.discover(http.MethodGet, "/telegram/profile", "", 2)
+	ctx.AssertStatus(profile, http.StatusOK)
+	require.JSONEq(t, `{"available":false,"connected":false,"name":"","username":""}`, profile.Body.String())
+	requests := map[string]string{
+		"/telegram/profile":          http.MethodDelete,
+		"/telegram/profile/login":    http.MethodPost,
+		"/telegram/profile/password": http.MethodPost,
+		"/telegram/chats":            http.MethodGet,
+	}
+	for path, method := range requests {
+		ctx.AssertStatus(ctx.discover(method, path, `{"password":"a"}`, 2), http.StatusServiceUnavailable)
+		ctx.AssertStatus(ctx.discover(method, path, `{"password":"a"}`, 0), http.StatusUnauthorized)
+	}
+}

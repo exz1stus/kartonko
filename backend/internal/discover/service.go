@@ -44,9 +44,20 @@ func NewService(db *gorm.DB, images image.ImageService, providers ...Provider) *
 	return service
 }
 
-// Providers returns the kinds of sources that can be added on this server.
-func (s *Service) Providers() []string {
-	return slices.Sorted(maps.Keys(s.providers))
+// Providers returns the kinds of sources that a user can add.
+func (s *Service) Providers(ctx context.Context, userID uint) ([]string, error) {
+	kinds := []string{}
+	for _, kind := range slices.Sorted(maps.Keys(s.providers)) {
+		if personal, ok := s.providers[kind].(Personal); ok {
+			if offered, err := personal.Offered(ctx, userID); err != nil {
+				return nil, err
+			} else if !offered {
+				continue
+			}
+		}
+		kinds = append(kinds, kind)
+	}
+	return kinds, nil
 }
 
 // FeedName is empty if the user did not choose one.
@@ -99,6 +110,11 @@ func (s *Service) Follow(ctx context.Context, userID uint, kind, input string) (
 	ref, err := provider.ParseRef(input)
 	if err != nil {
 		return nil, err
+	}
+	if ok, err := s.allowed(ctx, &Source{UserID: userID, Provider: kind, Ref: ref}); err != nil {
+		return nil, err
+	} else if !ok {
+		return nil, fmt.Errorf("%w: this source is not yours to add", errors.ErrPermissionDenied)
 	}
 	return s.add(ctx, userID, kind, ref, func() (string, error) {
 		info, err := provider.Describe(ctx, ref)

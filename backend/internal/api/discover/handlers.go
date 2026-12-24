@@ -12,6 +12,7 @@ import (
 	imageapi "server/internal/api/image"
 	"server/internal/discover"
 	"server/internal/discover/telegram"
+	"server/internal/discover/telegram/profile"
 	"server/internal/errors"
 	"server/internal/image"
 	"server/internal/user"
@@ -23,17 +24,24 @@ import (
 const heartbeat = 15 * time.Second
 
 type Handler struct {
-	service *discover.Service
-	bot     *telegram.Bot // Nil if there is none.
+	service  *discover.Service
+	bot      *telegram.Bot     // Nil if there is none.
+	profiles *profile.Profiles // Nil if they are not set up.
 }
 
-func NewDiscoverHandler(service *discover.Service, bot *telegram.Bot) *Handler {
-	return &Handler{service: service, bot: bot}
+func NewDiscoverHandler(service *discover.Service, bot *telegram.Bot, profiles *profile.Profiles) *Handler {
+	return &Handler{service: service, bot: bot, profiles: profiles}
 }
 
 func (h *Handler) RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterGroup) {
 	public.POST("/telegram/updates", h.PostTelegramUpdate)
 	protected.POST("/telegram/link", h.PostTelegramLink)
+	protected.GET("/telegram/profile", h.GetTelegramProfile)
+	protected.DELETE("/telegram/profile", h.DeleteTelegramProfile)
+	protected.POST("/telegram/profile/login", h.PostTelegramLogin)
+	protected.DELETE("/telegram/profile/login", h.DeleteTelegramLogin)
+	protected.POST("/telegram/profile/password", h.PostTelegramPassword)
+	protected.GET("/telegram/chats", h.ListTelegramChats)
 	protected.GET("/events", h.StreamItems)
 	protected.GET("/feed", h.GetFeed)
 	protected.PUT("/feed", h.PutFeed)
@@ -106,6 +114,15 @@ func (h *Handler) PostTelegramLink(c *gin.Context) {
 	})
 }
 
+func (h *Handler) respondFeed(c *gin.Context, userID uint, name string) error {
+	providers, err := h.service.Providers(c, userID)
+	if err != nil {
+		return err
+	}
+	helpers.RespondJSON(c, http.StatusOK, FeedResponse{Name: name, Providers: providers})
+	return nil
+}
+
 // GetFeed godoc
 // @Summary Get the name of the user's feed and what can be added to it
 // @Tags discover
@@ -121,8 +138,7 @@ func (h *Handler) GetFeed(c *gin.Context) {
 		if err != nil {
 			return err
 		}
-		helpers.RespondJSON(c, http.StatusOK, FeedResponse{Name: name, Providers: h.service.Providers()})
-		return nil
+		return h.respondFeed(c, user.ID, name)
 	})
 }
 
@@ -148,8 +164,7 @@ func (h *Handler) PutFeed(c *gin.Context) {
 		if err != nil {
 			return err
 		}
-		helpers.RespondJSON(c, http.StatusOK, FeedResponse{Name: name, Providers: h.service.Providers()})
-		return nil
+		return h.respondFeed(c, user.ID, name)
 	})
 }
 

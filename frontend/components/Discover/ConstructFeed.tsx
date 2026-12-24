@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, UserRound, X } from "lucide-react";
 import { useTranslations } from "@/contexts/LocaleContext";
-import { deleteDiscoverSource, putDiscoverFeed } from "@/lib/api/generated/client";
-import { DiscoverFeed, DiscoverSource } from "@/lib/api/generated/model";
+import { deleteDiscoverSource, getDiscoverTelegramProfile, putDiscoverFeed } from "@/lib/api/generated/client";
+import { DiscoverFeed, DiscoverSource, DiscoverTelegramProfile } from "@/lib/api/generated/model";
 import { providers } from "./providers";
 import SourceIcon from "./SourceIcon";
+import TelegramProfile from "./TelegramProfile";
 
 interface Props {
     feed: DiscoverFeed;
@@ -24,13 +25,22 @@ export default function ConstructFeed({ feed, sources, onRenamed, onAdded, onRem
     const dialogRef = useRef<HTMLDialogElement>(null);
     const [name, setName] = useState(feed.name);
     const [openKind, setOpenKind] = useState<string | null>(null);
+    const [profile, setProfile] = useState<DiscoverTelegramProfile | null>(null);
+    const [profileOpen, setProfileOpen] = useState(false);
     const [confirming, setConfirming] = useState<number | null>(null);
     // Shown here, because the dialog covers toasts.
     const [error, setError] = useState<string | null>(null);
     const open = providers.find(({ kind }) => kind === openKind);
 
     useEffect(() => dialogRef.current?.showModal(), []);
-    const back = useCallback(() => setOpenKind(null), []);
+    const back = useCallback(() => {
+        setOpenKind(null);
+        setProfileOpen(false);
+    }, []);
+
+    useEffect(() => {
+        getDiscoverTelegramProfile().then(setProfile, (cause) => setError(cause instanceof Error ? cause.message : String(cause)));
+    }, []);
 
     const attempt = async (action: () => Promise<void>) => {
         setError(null);
@@ -64,12 +74,13 @@ export default function ConstructFeed({ feed, sources, onRenamed, onAdded, onRem
         >
             <div className="flex flex-col gap-4 p-4">
                 <div className="flex items-center gap-2">
-                    {open && <button type="button" aria-label={t("discover.back")} title={t("discover.back")} onClick={back} className="hover:bg-surface-20 p-1 rounded-lg cursor-pointer"><ArrowLeft size={18} /></button>}
-                    <h2 className="font-semibold text-lg">{open ? t(`discover.${open.kind}`) : t("discover.construct")}</h2>
+                    {(open || profileOpen) && <button type="button" aria-label={t("discover.back")} title={t("discover.back")} onClick={back} className="hover:bg-surface-20 p-1 rounded-lg cursor-pointer"><ArrowLeft size={18} /></button>}
+                    <h2 className="font-semibold text-lg">{open ? t(`discover.${open.kind}`) : t(profileOpen ? "discover.profile" : "discover.construct")}</h2>
                     <button type="button" aria-label={t("discover.close")} title={t("discover.close")} onClick={() => dialogRef.current?.close()} className="hover:bg-surface-20 ml-auto p-1 rounded-lg cursor-pointer"><X size={18} /></button>
                 </div>
                 {error && <p role="alert" className="text-red-500 text-sm">{error}</p>}
-                {open ? <open.Form sources={sources} onAdded={onAdded} reload={reload} onDone={back} /> : (
+                {open ? <open.Form kind={open.kind} sources={sources} onAdded={onAdded} reload={reload} onDone={back} />
+                    : profileOpen && profile ? <TelegramProfile profile={profile} onChanged={setProfile} reload={reload} /> : (
                     <>
                         <form onSubmit={(event) => { event.preventDefault(); void rename(); }}>
                             <label className="block space-y-1 text-sm">
@@ -118,7 +129,7 @@ export default function ConstructFeed({ feed, sources, onRenamed, onAdded, onRem
                         </section>
                         <section className="space-y-2">
                             <h3 className="text-muted-foreground text-sm">{t("discover.addToFeed")}</h3>
-                            {providers.map(({ kind, icon: Icon }) => {
+                            {providers.filter(({ kind, needsProfile }) => !needsProfile || feed.providers.includes(kind)).map(({ kind, icon: Icon }) => {
                                 const available = feed.providers.includes(kind);
                                 return (
                                     <button key={kind} type="button" disabled={!available} onClick={() => { setError(null); setOpenKind(kind); }} className="flex items-center gap-3 enabled:hover:bg-surface-20 disabled:opacity-50 px-3 py-2 border border-surface-30 rounded-xl w-full text-left enabled:cursor-pointer">
@@ -131,6 +142,16 @@ export default function ConstructFeed({ feed, sources, onRenamed, onAdded, onRem
                                     </button>
                                 );
                             })}
+                            {profile && (
+                                <button type="button" disabled={!profile.available} onClick={() => { setError(null); setProfileOpen(true); }} className="flex items-center gap-3 enabled:hover:bg-surface-20 disabled:opacity-50 px-3 py-2 border border-surface-30 border-dashed rounded-xl w-full text-left enabled:cursor-pointer">
+                                    <UserRound size={20} className="shrink-0" />
+                                    <span>
+                                        <span className="block">{t("discover.profile")}</span>
+                                        <span className="block text-muted-foreground text-xs">{!profile.available ? t("discover.notSetUp") : profile.connected ? t("discover.profile.connected", { name: profile.name }) : t("discover.profile.about")}</span>
+                                    </span>
+                                    <ChevronRight size={16} className="ml-auto shrink-0" />
+                                </button>
+                            )}
                         </section>
                     </>
                 )}

@@ -15,7 +15,8 @@ browser that connects again needs nothing else.
 - The preview is an unofficial page. If its HTML changes, sources show as not up
   to date, and `backend/internal/discover/telegram/parse.go` has to follow.
 - Photos are at most 800px, and videos and files are left out. Reading the
-  originals needs a provider that is logged in to a Telegram account.
+  originals needs a provider that is logged in to a Telegram account. See
+  `2026-12-24-discover-telegram-profile.md`.
 - A page has a time range (`since`, `until`). An item missing inside it was
   deleted; one outside it was only pushed out. See `frontend/lib/discover/feed.ts`.
 - All sources of a user share one stream, because browsers open only about 6

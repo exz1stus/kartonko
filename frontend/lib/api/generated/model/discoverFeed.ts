@@ -9,6 +9,6 @@
 export interface DiscoverFeed {
   /** Empty if the user did not choose one. */
   name: string;
-  /** Kinds of sources that can be added on this server. */
+  /** Kinds of sources that the user can add. */
   providers: string[];
 }

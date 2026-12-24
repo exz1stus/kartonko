@@ -8,6 +8,7 @@ import (
 	"server/internal/board"
 	"server/internal/discover"
 	"server/internal/discover/telegram"
+	"server/internal/discover/telegram/profile"
 	embeddings "server/internal/embedding"
 	"server/internal/image"
 	"server/internal/log"
@@ -43,7 +44,8 @@ type App struct {
 	EmbeddingsService embeddings.EmbeddingsService
 	BoardService      board.BoardService
 	DiscoverService   *discover.Service
-	TelegramBot       *telegram.Bot // Nil without BOT_TOKEN.
+	TelegramBot       *telegram.Bot     // Nil without BOT_TOKEN.
+	TelegramProfiles  *profile.Profiles // Nil without TELEGRAM_API_ID.
 	Storage           storage.Storage
 	Processing        processing.StatusReader
 }
@@ -55,11 +57,19 @@ func NewApp(
 	providers ...discover.Provider, // The real ones if empty.
 ) *App {
 	var groups *telegram.Groups
+	var profiles *profile.Profiles
 	if len(providers) == 0 {
 		providers = []discover.Provider{telegram.NewChannels()}
 		if token := os.Getenv("BOT_TOKEN"); token != "" {
 			groups = telegram.NewGroups(db, token)
 			providers = append(providers, groups)
+		}
+		var err error
+		if profiles, err = profile.FromEnv(db); err != nil {
+			panic(fmt.Errorf("failed to set up Telegram profiles: %w", err))
+		}
+		if profiles != nil {
+			providers = append(providers, profiles.Providers()...)
 		}
 	}
 
@@ -117,6 +127,7 @@ func NewApp(
 		BoardService:      boardService,
 		DiscoverService:   discoverService,
 		TelegramBot:       telegramBot,
+		TelegramProfiles:  profiles,
 		Storage:           storage,
 		Processing:        processing.GormStatusReader{DB: db},
 	}
