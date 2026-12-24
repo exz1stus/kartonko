@@ -273,10 +273,6 @@
     outline-offset: 1px;
 }
 
-[data-gallery-image-id]:not(.gallery-selection-outline):has([data-uploaded="similar"]) {
-    outline-style: dashed;
-}
-
 .gallery-selection-outline {
     outline: 2px solid color-mix(in srgb, var(--app-accent-color) 78%, transparent);
     outline-offset: 1px;

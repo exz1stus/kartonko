@@ -15,8 +15,8 @@ two at a time, and nobody waits for them.
 
 **Consequences:**
 
-- It is a hint, with a dashed outline. A solid one means that the item was saved
-  from the feed. Saving still compares the images properly, see
+- It is a hint, but looks the same as an item that was saved from the feed: a green
+  outline with a tick. Only the text of the link tells them apart. Saving still compares the images properly, see
   `2026-12-23-duplicate-images.md`.
 - Crops, mirrored copies and heavy edits are not marked. Memes with the same
   template may be marked by mistake. Hashes may differ in 6 bits; the closest
