@@ -1,8 +1,10 @@
 package profile_test
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"strings"
 	"sync"
 	"testing"
@@ -35,9 +37,11 @@ type server struct {
 	photos   []tg.MessageClass // Newest first.
 	files    []tg.MessageClass
 	searches int
-	err      error // Of the next searches.
-	expired  bool  // The file references until the message is read again.
-	refused  bool  // The session.
+	err      error    // Of the next searches.
+	expired  bool     // The file references until the message is read again.
+	refused  bool     // The session.
+	sizes    []string // Of the files that were downloaded.
+	content  []byte
 }
 
 func (s *server) Invoke(_ context.Context, input bin.Encoder, output bin.Decoder) error {
@@ -82,7 +86,19 @@ func (s *server) Invoke(_ context.Context, input bin.Encoder, output bin.Decoder
 		if s.expired {
 			return tgerr.New(400, "FILE_REFERENCE_EXPIRED")
 		}
-		output.(*tg.UploadFileBox).File = &tg.UploadFile{Type: &tg.StorageFileJpeg{}, Bytes: []byte("image")}
+		if input.Offset == 0 {
+			switch location := input.Location.(type) {
+			case *tg.InputPhotoFileLocation:
+				s.sizes = append(s.sizes, location.ThumbSize)
+			case *tg.InputDocumentFileLocation:
+				s.sizes = append(s.sizes, location.ThumbSize)
+			}
+		} else if s.err != nil {
+			return s.err
+		}
+		start := min(int(input.Offset), len(s.content))
+		end := min(start+input.Limit, len(s.content))
+		output.(*tg.UploadFileBox).File = &tg.UploadFile{Type: &tg.StorageFileJpeg{}, Bytes: s.content[start:end]}
 	case *tg.MessagesGetDialogsRequest:
 		result := &tg.MessagesDialogs{}
 		if input.FolderID == 0 {
@@ -131,7 +147,7 @@ type fixture struct {
 }
 
 func setup(t *testing.T) *fixture {
-	f := &fixture{T: t, db: database.SetupTestSqliteDB(t), server: &server{}}
+	f := &fixture{T: t, db: database.SetupTestSqliteDB(t), server: &server{content: []byte("image")}}
 	sqlDB, err := f.db.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1) // Every connection has its own memory database.
@@ -465,4 +481,56 @@ func TestWaitsWhenTelegramAsks(t *testing.T) {
 	_, err = provider.Fetch(t.Context(), ref, "")
 	require.ErrorIs(t, err, errors.ErrUnavailable)
 	require.Equal(t, searches, f.server.searches)
+}
+
+func TestPreviewsAreSmall(t *testing.T) {
+	f := setup(t)
+	big := photo(3, 300)
+	media := big.Media.(*tg.MessageMediaPhoto).Photo.(*tg.Photo)
+	media.Sizes = append(media.Sizes, &tg.PhotoSize{Type: "x", W: 800, H: 600})
+	document := file(2, 200, "image/png")
+	document.Media.(*tg.MessageMediaDocument).Document.(*tg.Document).SetThumbs([]tg.PhotoSizeClass{&tg.PhotoSize{Type: "m", W: 320, H: 240}})
+	f.server.photos = []tg.MessageClass{big}
+	f.server.files = []tg.MessageClass{document, file(1, 100, "image/png")}
+	f.connect()
+	provider, ref := f.profiles.Providers()[2].(discover.Streamer), f.channel()
+	page, err := provider.Fetch(t.Context(), ref, "")
+	require.NoError(t, err)
+	for _, preview := range []bool{true, false} {
+		for i := range page.Items {
+			require.NoError(t, provider.Stream(t.Context(), &page.Items[i], preview, io.Discard))
+		}
+	}
+	require.Equal(t, []string{"x", "m", "", "y", "", ""}, f.server.sizes)
+}
+
+func TestFilesAreSentInParts(t *testing.T) {
+	f := setup(t)
+	f.server.photos = []tg.MessageClass{photo(1, 100)}
+	f.server.content = bytes.Repeat([]byte("0123456789"), 60_000)
+	f.connect()
+	provider, ref := f.profiles.Providers()[2].(discover.Streamer), f.channel()
+	page, err := provider.Fetch(t.Context(), ref, "")
+	require.NoError(t, err)
+	var parts recorder
+	require.NoError(t, provider.Stream(t.Context(), &page.Items[0], false, &parts))
+	require.Greater(t, parts.writes, 1)
+	require.Equal(t, f.server.content, parts.Bytes())
+
+	// After a part was sent, starting again would damage the file.
+	f.server.err = tgerr.New(400, "FILE_REFERENCE_EXPIRED")
+	parts = recorder{}
+	require.Error(t, provider.Stream(t.Context(), &page.Items[0], false, &parts))
+	require.Less(t, parts.Len(), len(f.server.content))
+	require.Len(t, f.server.sizes, 2)
+}
+
+type recorder struct {
+	bytes.Buffer
+	writes int
+}
+
+func (r *recorder) Write(data []byte) (int, error) {
+	r.writes++
+	return r.Buffer.Write(data)
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	stderrors "errors"
 	"fmt"
+	"io"
 	"log"
 	"maps"
 	"slices"
@@ -341,12 +342,14 @@ func (s *Service) Icon(ctx context.Context, userID, sourceID uint) ([]byte, erro
 	return provider.Download(ctx, info.Icon)
 }
 
-func (s *Service) Raw(ctx context.Context, userID, sourceID uint, itemID string) ([]byte, error) {
+// WriteFile sends the file of an item to w, or a small version of it if preview
+// is set and there is one. After an error, w may have a part of the file.
+func (s *Service) WriteFile(ctx context.Context, userID, sourceID uint, itemID string, preview bool, w io.Writer) error {
 	source, provider, err := s.open(ctx, userID, sourceID)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return s.reader.download(ctx, provider, source.Ref, itemID)
+	return s.reader.write(ctx, provider, source.Ref, itemID, preview, w)
 }
 
 // Save uploads an item as it is now. If the same image is already uploaded, it

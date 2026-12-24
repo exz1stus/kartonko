@@ -3,6 +3,7 @@ package discover
 import (
 	"context"
 	stderrors "errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -133,14 +134,14 @@ func TestReaderFindsExpiredAddress(t *testing.T) {
 	_, err := reader.page(t.Context(), provider, "a", "")
 	require.NoError(t, err)
 
-	data, err := reader.download(t.Context(), provider, "a", "1")
-	require.NoError(t, err)
-	require.Equal(t, "old", string(data))
+	var data strings.Builder
+	require.NoError(t, reader.write(t.Context(), provider, "a", "1", false, &data))
+	require.Equal(t, "old", data.String())
 	require.Zero(t, provider.finds)
 
 	provider.expired = true
-	data, err = reader.download(t.Context(), provider, "a", "1")
-	require.NoError(t, err)
-	require.Equal(t, "new", string(data))
+	data.Reset()
+	require.NoError(t, reader.write(t.Context(), provider, "a", "1", false, &data))
+	require.Equal(t, "new", data.String())
 	require.Equal(t, 1, provider.finds)
 }

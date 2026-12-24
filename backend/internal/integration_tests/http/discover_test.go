@@ -113,7 +113,7 @@ func TestDiscoverSources(t *testing.T) {
 	}
 
 	path := fmt.Sprintf("/sources/%d", source.ID)
-	for _, request := range [][2]string{{"GET", "/items"}, {"GET", "/icon"}, {"GET", "/items/1/raw"}, {"POST", "/items/1/save"}, {"DELETE", ""}} {
+	for _, request := range [][2]string{{"GET", "/items"}, {"GET", "/icon"}, {"GET", "/items/1/raw"}, {"GET", "/items/1/thumb"}, {"POST", "/items/1/save"}, {"DELETE", ""}} {
 		ctx.AssertStatus(ctx.discover(request[0], path+request[1], "{}", 3), http.StatusNotFound)
 		ctx.AssertStatus(ctx.discover(request[0], path+request[1], "{}", 0), http.StatusUnauthorized)
 	}
@@ -187,10 +187,13 @@ func TestDiscoverSave(t *testing.T) {
 	other := ctx.follow("plain", 2)
 	ctx.AssertStatus(ctx.discover(http.MethodGet, fmt.Sprintf("/sources/%d/icon", other.ID), "", 2), http.StatusNotFound)
 
-	raw := ctx.discover(http.MethodGet, items+"/1/raw", "", 2)
-	ctx.AssertStatus(raw, http.StatusOK)
-	require.Equal(t, first, raw.Body.Bytes())
-	require.Equal(t, "image/png", raw.Header().Get("Content-Type"))
+	for _, size := range []string{"raw", "thumb"} { // This provider has no small version.
+		raw := ctx.discover(http.MethodGet, items+"/1/"+size, "", 2)
+		ctx.AssertStatus(raw, http.StatusOK)
+		require.Equal(t, first, raw.Body.Bytes())
+		require.Equal(t, "image/png", raw.Header().Get("Content-Type"))
+		require.Equal(t, "nosniff", raw.Header().Get("X-Content-Type-Options"))
+	}
 	ctx.AssertStatus(ctx.discover(http.MethodGet, items+"/3/raw", "", 2), http.StatusServiceUnavailable)
 
 	saved := save("1", `{"tags":["cat"]}`, http.StatusOK)

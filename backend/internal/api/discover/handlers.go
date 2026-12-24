@@ -51,6 +51,7 @@ func (h *Handler) RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterG
 	protected.GET("/sources/:id/items", h.ListItems)
 	protected.GET("/sources/:id/icon", h.GetSourceIcon)
 	protected.GET("/sources/:id/items/:item/raw", h.GetRawItem)
+	protected.GET("/sources/:id/items/:item/thumb", h.GetItemThumbnail)
 	protected.POST("/sources/:id/items/:item/save", h.SaveItem)
 }
 
@@ -343,15 +344,26 @@ func (h *Handler) StreamItems(c *gin.Context) {
 
 // respondImage sends a file from a source to the browser of the user.
 func respondImage(c *gin.Context, data []byte, maxAge time.Duration) error {
+	contentType, err := imageHeaders(c, data, maxAge)
+	if err != nil {
+		return err
+	}
+	c.Data(http.StatusOK, contentType, data)
+	return nil
+}
+
+var errNoImage = fmt.Errorf("%w: the source did not send an image", errors.ErrUnavailable)
+
+// imageHeaders needs the start of the file.
+func imageHeaders(c *gin.Context, data []byte, maxAge time.Duration) (contentType string, err error) {
 	// Files from elsewhere must never be shown as a page of this site.
-	contentType := http.DetectContentType(data)
+	contentType = http.DetectContentType(data)
 	if !strings.HasPrefix(contentType, "image/") {
-		return fmt.Errorf("%w: the source did not send an image", errors.ErrUnavailable)
+		return "", errNoImage
 	}
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Cache-Control", fmt.Sprintf("private, max-age=%d", int(maxAge.Seconds())))
-	c.Data(http.StatusOK, contentType, data)
-	return nil
+	return contentType, nil
 }
 
 // GetSourceIcon godoc
@@ -389,14 +401,68 @@ func (h *Handler) GetSourceIcon(c *gin.Context) {
 // @Failure 503 {object} errors.ErrorResponse
 // @Router /discover/sources/{id}/items/{item}/raw [get]
 // @ID GetRawDiscoverItem
-func (h *Handler) GetRawItem(c *gin.Context) {
+func (h *Handler) GetRawItem(c *gin.Context) { h.streamItem(c, false) }
+
+// GetItemThumbnail godoc
+// @Summary Get a small version of an image that is not saved
+// @Description It is the file itself if the source has no small version.
+// @Tags discover
+// @Security BearerAuth
+// @Produce application/octet-stream
+// @Param id path uint64 true "Source ID"
+// @Param item path string true "Item ID"
+// @Success 200 {file} binary "Image file"
+// @Failure 401 {object} errors.ErrorResponse
+// @Failure 404 {object} errors.ErrorResponse
+// @Failure 503 {object} errors.ErrorResponse
+// @Router /discover/sources/{id}/items/{item}/thumb [get]
+// @ID GetDiscoverItemThumbnail
+func (h *Handler) GetItemThumbnail(c *gin.Context) { h.streamItem(c, true) }
+
+func (h *Handler) streamItem(c *gin.Context, preview bool) {
 	withSource(c, func(userID, sourceID uint) error {
-		data, err := h.service.Raw(c, userID, sourceID, c.Param("item"))
-		if err != nil {
+		w := &imageWriter{c: c}
+		// This context ends when the browser no longer wants the image.
+		err := h.service.WriteFile(c.Request.Context(), userID, sourceID, c.Param("item"), preview, w)
+		if !w.started {
+			if err == nil {
+				err = errNoImage
+			}
 			return err
 		}
-		return respondImage(c, data, time.Hour)
+		if err != nil {
+			// The status is already sent. Without a proper end, the browser
+			// notices that the image is not complete.
+			if connection, _, hijackErr := http.NewResponseController(c.Writer).Hijack(); hijackErr == nil {
+				_ = connection.Close()
+			}
+		}
+		return nil
 	})
+}
+
+// imageWriter starts the response with the first part of the file.
+type imageWriter struct {
+	c       *gin.Context
+	started bool
+}
+
+func (w *imageWriter) Write(data []byte) (int, error) {
+	if len(data) == 0 {
+		return 0, nil
+	}
+	if !w.started {
+		contentType, err := imageHeaders(w.c, data, time.Hour)
+		if err != nil {
+			return 0, err
+		}
+		w.c.Header("Content-Type", contentType)
+		w.c.Status(http.StatusOK)
+		w.started = true
+	}
+	n, err := w.c.Writer.Write(data)
+	w.c.Writer.Flush()
+	return n, err
 }
 
 // SaveItem godoc

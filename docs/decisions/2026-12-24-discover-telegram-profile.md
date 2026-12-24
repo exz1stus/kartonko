@@ -20,6 +20,10 @@ code, and the backend reads it with the protocol of the apps (MTProto, `gotd/td`
   with a limit. Pages are kept for a minute, or until Telegram sends an update for
   the chat. If Telegram asks to wait, the whole account waits.
 - Photos and images sent as files need two searches, which are merged by page.
+- The grid loads a smaller version that Telegram already has (`thumb`), and the
+  original (`raw`) only opens in the preview. Files are passed on in parts.
+- Uploads from these chats are named `telegram_<message>`: refs have IDs of the
+  account, titles can be names of people, and others see the names of images.
 - Images that disappear after a time are left out: Telegram forbids keeping them.
 - When a group became a supergroup, its older messages stayed in the old group,
   which is not listed anymore. They are missing.

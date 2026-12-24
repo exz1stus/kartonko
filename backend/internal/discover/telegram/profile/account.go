@@ -19,6 +19,7 @@ const (
 	maxFiles     = 5000
 	maxPages     = 500
 	maxDownloads = 4
+	maxPreviews  = 8
 )
 
 type pageKey struct {
@@ -42,13 +43,14 @@ type account struct {
 	api       *tg.Client
 	err       error
 	downloads chan struct{}
+	previews  chan struct{}
 
 	mu      sync.Mutex
 	used    time.Time
 	changes int // Counts updates, so that a page read meanwhile is not kept.
 	pages   map[pageKey]cachedPage
 	// files has the current location of images by discover.Item.MediaURL.
-	files   map[string]tg.InputFileLocationClass
+	files   map[string]file
 	chats   []Chat
 	chatsAt time.Time
 }
@@ -59,9 +61,10 @@ func newAccount(profile *Profile, stop context.CancelFunc) *account {
 		stop:      stop,
 		ready:     make(chan struct{}),
 		downloads: make(chan struct{}, maxDownloads),
+		previews:  make(chan struct{}, maxPreviews),
 		used:      time.Now(),
 		pages:     map[pageKey]cachedPage{},
-		files:     map[string]tg.InputFileLocationClass{},
+		files:     map[string]file{},
 	}
 }
 
@@ -167,13 +170,20 @@ func (a *account) page(key pageKey, fetch func() (*discover.Page, error)) (*disc
 	return page, nil
 }
 
-func (a *account) file(mediaURL string) tg.InputFileLocationClass {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.files[mediaURL]
+// file is where Telegram has an image.
+type file struct {
+	full    tg.InputFileLocationClass
+	preview tg.InputFileLocationClass // Nil if there is no smaller one.
 }
 
-func (a *account) setFile(mediaURL string, location tg.InputFileLocationClass) {
+func (a *account) file(mediaURL string) (file, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	found, ok := a.files[mediaURL]
+	return found, ok
+}
+
+func (a *account) setFile(mediaURL string, location file) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if len(a.files) >= maxFiles {

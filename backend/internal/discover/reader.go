@@ -3,6 +3,7 @@ package discover
 import (
 	"context"
 	stderrors "errors"
+	"io"
 	"sync"
 	"time"
 
@@ -103,23 +104,51 @@ func (r *reader) sweep(now time.Time) {
 	}
 }
 
-// download returns the file of an item, looking up its address again if the
-// known one has expired.
-func (r *reader) download(ctx context.Context, provider Provider, ref, itemID string) ([]byte, error) {
+// write sends the file of an item to w, looking up its address again if the
+// known one has expired. After an error, w may have a part of the file.
+func (r *reader) write(ctx context.Context, provider Provider, ref, itemID string, preview bool, w io.Writer) error {
+	counted := &countingWriter{Writer: w}
 	r.mu.Lock()
 	entry, ok := r.items[cacheKey(provider, ref, itemID)]
 	r.mu.Unlock()
 	if ok && time.Since(entry.at) < itemAge {
-		data, err := provider.Download(ctx, entry.value)
-		if !stderrors.Is(err, errors.ErrNotFound) {
-			return data, err
+		err := stream(ctx, provider, entry.value, preview, counted)
+		if !stderrors.Is(err, errors.ErrNotFound) || counted.written > 0 {
+			return err
 		}
 	}
-	return r.downloadCurrent(ctx, provider, ref, itemID)
+	item, err := r.current(ctx, provider, ref, itemID)
+	if err != nil {
+		return err
+	}
+	return stream(ctx, provider, item, preview, counted)
 }
 
-// downloadCurrent returns the file that the item has right now.
-func (r *reader) downloadCurrent(ctx context.Context, provider Provider, ref, itemID string) ([]byte, error) {
+func stream(ctx context.Context, provider Provider, item *Item, preview bool, w io.Writer) error {
+	if streamer, ok := provider.(Streamer); ok {
+		return streamer.Stream(ctx, item, preview, w)
+	}
+	data, err := provider.Download(ctx, item)
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(data)
+	return err
+}
+
+type countingWriter struct {
+	io.Writer
+	written int
+}
+
+func (w *countingWriter) Write(data []byte) (int, error) {
+	n, err := w.Writer.Write(data)
+	w.written += n
+	return n, err
+}
+
+// current returns an item as it is right now.
+func (r *reader) current(ctx context.Context, provider Provider, ref, itemID string) (*Item, error) {
 	item, err := provider.Find(ctx, ref, itemID)
 	if err != nil {
 		return nil, err
@@ -127,5 +156,14 @@ func (r *reader) downloadCurrent(ctx context.Context, provider Provider, ref, it
 	r.mu.Lock()
 	r.items[cacheKey(provider, ref, itemID)] = cached[*Item]{item, time.Now()}
 	r.mu.Unlock()
+	return item, nil
+}
+
+// downloadCurrent returns the file that the item has right now.
+func (r *reader) downloadCurrent(ctx context.Context, provider Provider, ref, itemID string) ([]byte, error) {
+	item, err := r.current(ctx, provider, ref, itemID)
+	if err != nil {
+		return nil, err
+	}
 	return provider.Download(ctx, item)
 }

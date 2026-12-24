@@ -3,6 +3,7 @@ package telegram_test
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -166,9 +167,10 @@ func TestGroupImages(t *testing.T) {
 	require.Equal(t, 1280, page.Items[3].Width)
 	require.Equal(t, "https://t.me/c/1234/2", page.Items[3].URL)
 	require.Empty(t, page.Before)
-	data, err := f.service.Raw(t.Context(), 1, source.ID, page.Items[3].ID)
+	var data strings.Builder
+	err = f.service.WriteFile(t.Context(), 1, source.ID, page.Items[3].ID, true, &data)
 	require.NoError(t, err)
-	require.Equal(t, "photos/a2", string(data))
+	require.Equal(t, "photos/a2", data.String())
 
 	f.send(fmt.Sprintf(`{"message":{"message_id":8,%s,"new_chat_title":"Dogs"}}`, chat))
 	require.Equal(t, "Dogs", f.sources(1)[0].Title)
@@ -218,7 +220,7 @@ func TestGroupAccess(t *testing.T) {
 	f.groups.ForgetAccess()
 	_, err = f.service.Page(t.Context(), 1, first.ID, "")
 	require.ErrorIs(t, err, errors.ErrPermissionDenied)
-	_, err = f.service.Raw(t.Context(), 1, first.ID, "1")
+	err = f.service.WriteFile(t.Context(), 1, first.ID, "1", false, io.Discard)
 	require.ErrorIs(t, err, errors.ErrPermissionDenied)
 	require.Empty(t, f.sources(1))
 	require.Zero(t, f.stored(), "nobody follows the group anymore")

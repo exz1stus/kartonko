@@ -5,6 +5,7 @@ import (
 	"context"
 	stderrors "errors"
 	"fmt"
+	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,6 +22,12 @@ import (
 const (
 	pageSize     = 40
 	maxImageSize = 20 << 20
+	// partSize is how much is sent on at once.
+	partSize = 256 << 10
+	// downloadTimeout includes sending to a browser with a slow connection.
+	downloadTimeout = 5 * time.Minute
+	// previewSize is the width or height that is enough for the grid.
+	previewSize = 480
 )
 
 // imageTypes are the files that browsers can show.
@@ -119,7 +126,7 @@ func unpack(result tg.MessagesMessagesClass) (messages []tg.MessageClass, chats 
 }
 
 // image returns the image of a message and where its file is.
-func image(chat chatRef, message *tg.Message, chats []tg.ChatClass) (discover.Item, tg.InputFileLocationClass, bool) {
+func image(chat chatRef, message *tg.Message, chats []tg.ChatClass) (discover.Item, file, bool) {
 	item := discover.Item{
 		ID:       strconv.Itoa(message.ID),
 		URL:      messageURL(chat, message.ID, chats),
@@ -128,29 +135,36 @@ func image(chat chatRef, message *tg.Message, chats []tg.ChatClass) (discover.It
 		Width:    800, // If Telegram does not tell.
 		Height:   800,
 	}
-	var location tg.InputFileLocationClass
+	var location file
 	var fileID int64
 	switch media := message.Media.(type) {
 	case *tg.MessageMediaPhoto:
 		photo, ok := media.Photo.(*tg.Photo)
 		if !ok || media.TTLSeconds != 0 { // Images that disappear must not stay here.
-			return item, nil, false
+			return item, file{}, false
 		}
 		thumb, width, height := largest(photo.Sizes)
+		small := smallest(photo.Sizes)
 		if thumb == "" {
-			return item, nil, false
+			return item, file{}, false
 		}
 		fileID, item.Width, item.Height = photo.ID, width, height
-		location = &tg.InputPhotoFileLocation{ID: photo.ID, AccessHash: photo.AccessHash, FileReference: photo.FileReference, ThumbSize: thumb}
+		at := func(size string) tg.InputFileLocationClass {
+			return &tg.InputPhotoFileLocation{ID: photo.ID, AccessHash: photo.AccessHash, FileReference: photo.FileReference, ThumbSize: size}
+		}
+		location.full = at(thumb)
+		if small != "" && small != thumb {
+			location.preview = at(small)
+		}
 	case *tg.MessageMediaDocument:
 		document, ok := media.Document.(*tg.Document)
 		if !ok || media.TTLSeconds != 0 || !imageTypes[document.MimeType] || document.Size > maxImageSize {
-			return item, nil, false
+			return item, file{}, false
 		}
 		for _, attribute := range document.Attributes {
 			switch attribute := attribute.(type) {
 			case *tg.DocumentAttributeSticker, *tg.DocumentAttributeCustomEmoji:
-				return item, nil, false
+				return item, file{}, false
 			case *tg.DocumentAttributeImageSize:
 				if attribute.W > 0 && attribute.H > 0 {
 					item.Width, item.Height = attribute.W, attribute.H
@@ -158,13 +172,31 @@ func image(chat chatRef, message *tg.Message, chats []tg.ChatClass) (discover.It
 			}
 		}
 		fileID = document.ID
-		location = &tg.InputDocumentFileLocation{ID: document.ID, AccessHash: document.AccessHash, FileReference: document.FileReference}
+		at := func(size string) tg.InputFileLocationClass {
+			return &tg.InputDocumentFileLocation{ID: document.ID, AccessHash: document.AccessHash, FileReference: document.FileReference, ThumbSize: size}
+		}
+		location.full = at("")
+		// Telegram only makes small ones of files, but the files can be huge.
+		if thumb, _, _ := largest(document.Thumbs); thumb != "" {
+			location.preview = at(thumb)
+		}
 	default:
-		return item, nil, false
+		return item, file{}, false
 	}
 	// Only changes with the file, unlike its location.
 	item.MediaURL = fmt.Sprintf("%s/%d/%d", chat, message.ID, fileID)
 	return item, location, true
+}
+
+// smallest returns the smallest size that is enough for the grid, or nothing.
+func smallest(sizes []tg.PhotoSizeClass) (thumb string) {
+	best := 0
+	for _, size := range sizes {
+		if name, width, height := largest([]tg.PhotoSizeClass{size}); max(width, height) >= previewSize && (best == 0 || width*height < best) {
+			thumb, best = name, width*height
+		}
+	}
+	return thumb
 }
 
 func largest(sizes []tg.PhotoSizeClass) (thumb string, width, height int) {
@@ -233,55 +265,74 @@ func (a *account) find(ctx context.Context, chat chatRef, id int) (*discover.Ite
 }
 
 func (p *Provider) Download(ctx context.Context, item *discover.Item) ([]byte, error) {
+	var data bytes.Buffer
+	err := p.Stream(ctx, item, false, &data)
+	return data.Bytes(), err
+}
+
+func (p *Provider) Stream(ctx context.Context, item *discover.Item, preview bool, w io.Writer) error {
 	parts := strings.Split(item.MediaURL, "/")
 	if len(parts) != 3 {
-		return nil, errors.ErrNotFound
+		return errors.ErrNotFound
 	}
 	account, chat, err := p.open(ctx, parts[0])
 	if err != nil {
-		return nil, err
+		return err
+	}
+	// Previews do not wait for large files.
+	slots := account.downloads
+	if preview {
+		slots = account.previews
 	}
 	select {
-	case account.downloads <- struct{}{}:
-		defer func() { <-account.downloads }()
+	case slots <- struct{}{}:
+		defer func() { <-slots }()
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return ctx.Err()
 	}
 
-	location := account.file(item.MediaURL)
-	if location != nil {
-		data, err := account.download(ctx, location)
-		if !tgerr.Is(err, "FILE_REFERENCE_EXPIRED", "FILE_REFERENCE_INVALID", "FILE_REFERENCE_EMPTY") {
-			return data, translate(err)
+	if location, ok := account.file(item.MediaURL); ok {
+		started, err := account.download(ctx, location, preview, w)
+		if started || !tgerr.Is(err, "FILE_REFERENCE_EXPIRED", "FILE_REFERENCE_INVALID", "FILE_REFERENCE_EMPTY") {
+			return translate(err)
 		}
 	}
 	// Locations expire after some hours.
 	current, err := account.find(ctx, chat, messageID(parts[1]))
 	if err != nil {
-		return nil, translate(err)
+		return translate(err)
 	}
-	if current.MediaURL != item.MediaURL {
-		return nil, errors.ErrNotFound // The image was replaced.
+	location, ok := account.file(item.MediaURL)
+	if current.MediaURL != item.MediaURL || !ok {
+		return errors.ErrNotFound // The image was replaced.
 	}
-	data, err := account.download(ctx, account.file(item.MediaURL))
-	return data, translate(err)
+	_, err = account.download(ctx, location, preview, w)
+	return translate(err)
 }
 
-func (a *account) download(ctx context.Context, location tg.InputFileLocationClass) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+// download also tells whether anything was written.
+func (a *account) download(ctx context.Context, location file, preview bool, w io.Writer) (started bool, err error) {
+	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
 	defer cancel()
-	var file limitedBuffer
-	if _, err := downloader.NewDownloader().Download(a.api, location).Stream(ctx, &file); err != nil {
-		return nil, err
+	from := location.full
+	if preview && location.preview != nil {
+		from = location.preview
 	}
-	return file.Bytes(), nil
+	limited := &limitedWriter{w: w}
+	_, err = downloader.NewDownloader().WithPartSize(partSize).Download(a.api, from).Stream(ctx, limited)
+	return limited.written > 0, err
 }
 
-type limitedBuffer struct{ bytes.Buffer }
+type limitedWriter struct {
+	w       io.Writer
+	written int
+}
 
-func (b *limitedBuffer) Write(data []byte) (int, error) {
-	if b.Len()+len(data) > maxImageSize {
+func (l *limitedWriter) Write(data []byte) (int, error) {
+	if l.written+len(data) > maxImageSize {
 		return 0, stderrors.New("the image is too large")
 	}
-	return b.Buffer.Write(data)
+	n, err := l.w.Write(data)
+	l.written += n
+	return n, err
 }

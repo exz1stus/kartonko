@@ -807,6 +807,33 @@ return clientMutator<DiscoverSaveResponse>(getSaveDiscoverItemUrl(id,item),
 
 
 
+export const getGetDiscoverItemThumbnailUrl = (id: number,
+    item: string,) => {
+
+
+
+
+  return `/discover/sources/${id}/items/${item}/thumb`
+}
+
+/**
+ * It is the file itself if the source has no small version.
+ * @summary Get a small version of an image that is not saved
+ */
+export const getDiscoverItemThumbnail = async (id: number,
+    item: string, options?: Parameters<typeof clientMutator>[1]): Promise<Blob> => {
+
+  return clientMutator<Blob>(getGetDiscoverItemThumbnailUrl(id,item),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export const getListDiscoverTelegramChatsUrl = (params: ListDiscoverTelegramChatsParams,) => {
   const normalizedParams = new URLSearchParams();
 

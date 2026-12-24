@@ -12,7 +12,7 @@ import { useTranslations } from "@/contexts/LocaleContext";
 import useDiscoverFeed from "@/hooks/useDiscoverFeed";
 import { getGallerySelectionState, useGallerySelection } from "@/hooks/useGallerySelection";
 import usePreUpload from "@/hooks/usePreUpload";
-import { getGetRawDiscoverItemUrl } from "@/lib/api/generated/client";
+import { getGetDiscoverItemThumbnailUrl, getGetRawDiscoverItemUrl } from "@/lib/api/generated/client";
 import { DiscoverSource, ImageMetadata } from "@/lib/api/generated/model";
 import { FeedItem } from "@/lib/discover/feed";
 import { DISCOVER_SCOPE, selectionId } from "@/lib/discover/selection";
@@ -25,6 +25,14 @@ import SourceIcon from "./SourceIcon";
 const VISIBLE_CHECK_MS = 5000;
 
 const numberOf = ({ sourceId, item }: FeedItem) => selectionId(sourceId, item.id);
+/**
+ * What an upload is called, which others see. Refs of personal chats have IDs of
+ * the account, and their titles can be names of people.
+ */
+const fileName = ({ provider, ref, title }: DiscoverSource) =>
+    provider === "telegram_channel" ? ref : provider === "telegram_group" ? title : "telegram";
+
+const thumbnailUrl = ({ sourceId, item }: FeedItem) => `/api${getGetDiscoverItemThumbnailUrl(sourceId, item.id)}?v=${item.version}`;
 const rawUrl = ({ sourceId, item }: FeedItem) => `/api${getGetRawDiscoverItemUrl(sourceId, item.id)}?v=${item.version}`;
 
 /** Images of the sources in one list. Needs a new key when the sources change. */
@@ -106,7 +114,7 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
                 if (!response.ok) throw new Error(t("discover.failed", { count: 1, error: response.statusText || response.status }));
                 const blob = await response.blob();
                 const extension = blob.type.replace("image/", "").replace("jpeg", "jpg");
-                return new File([blob], `${sourceOf(entry).provider === "telegram_group" ? sourceOf(entry).title : sourceOf(entry).ref}_${entry.item.id}.${extension}`, {
+                return new File([blob], `${fileName(sourceOf(entry))}_${entry.item.id}.${extension}`, {
                     type: blob.type,
                     // The upload queue recognises files that it already has by this.
                     lastModified: new Date(entry.item.posted_at).getTime(),
@@ -151,7 +159,7 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
                 <div onContextMenu={onContextMenu}><GalleryImageGrid
                     images={images}
                     selectionScope={DISCOVER_SCOPE}
-                    getExternalSrc={(image) => rawUrl(byNumber.get(image.id)!)}
+                    getExternalSrc={(image) => thumbnailUrl(byNumber.get(image.id)!)}
                     onImageClick={(image) => setPreviewId(image.id)}
                     renderAction={(image) => {
                         const entry = byNumber.get(image.id)!;
@@ -177,7 +185,7 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
                 {hasOlder && <div ref={sentinelRef} className="h-1" />}
             </Scrollbar>
             {preview && <DiscoverPreview item={preview.item} source={sourceOf(preview)} src={rawUrl(preview)} onUpload={() => { setPreviewId(null); void addToUpload([preview]); }} onClose={() => setPreviewId(null)} />}
-            {selected.length > 0 && <DiscoverTray items={selected} getSrc={rawUrl} onSaved={setSaved} />}
+            {selected.length > 0 && <DiscoverTray items={selected} getSrc={thumbnailUrl} onSaved={setSaved} />}
         </div>
     );
 }

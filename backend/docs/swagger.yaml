@@ -1542,6 +1542,46 @@ paths:
       summary: Upload an image of a source
       tags:
       - discover
+  /discover/sources/{id}/items/{item}/thumb:
+    get:
+      description: It is the file itself if the source has no small version.
+      operationId: GetDiscoverItemThumbnail
+      parameters:
+      - description: Source ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Item ID
+        in: path
+        name: item
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: Image file
+          schema:
+            type: file
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get a small version of an image that is not saved
+      tags:
+      - discover
   /discover/telegram/chats:
     get:
       operationId: ListDiscoverTelegramChats

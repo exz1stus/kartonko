@@ -212,6 +212,7 @@ type Provider struct {
 var (
 	_ discover.Private  = (*Provider)(nil)
 	_ discover.Personal = (*Provider)(nil)
+	_ discover.Streamer = (*Provider)(nil)
 )
 
 func (p *Profiles) Providers() []discover.Provider {
@@ -278,7 +279,7 @@ func (p *Provider) Describe(ctx context.Context, ref string) (*discover.Info, er
 	info := &discover.Info{Title: title}
 	if photoID != 0 {
 		info.Icon = &discover.Item{MediaURL: fmt.Sprintf("%s/icon/%d", ref, photoID)}
-		account.setFile(info.Icon.MediaURL, &tg.InputPeerPhotoFileLocation{Peer: chat.peer(), PhotoID: photoID})
+		account.setFile(info.Icon.MediaURL, file{full: &tg.InputPeerPhotoFileLocation{Peer: chat.peer(), PhotoID: photoID}})
 	}
 	return info, nil
 }

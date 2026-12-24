@@ -4,6 +4,7 @@ package discover
 
 import (
 	"context"
+	"io"
 	"time"
 )
 
@@ -40,6 +41,15 @@ type Personal interface {
 	Provider
 	// Offered tells whether a user can add sources of this provider.
 	Offered(ctx context.Context, userID uint) (bool, error)
+}
+
+// Streamer is a Provider that sends files while it receives them, and has small
+// versions of them.
+type Streamer interface {
+	Provider
+	// Stream is Download into w. With preview set, it sends a version that is
+	// large enough for a grid, if there is one.
+	Stream(ctx context.Context, item *Item, preview bool, w io.Writer) error
 }
 
 // Info is what a source says about itself.
