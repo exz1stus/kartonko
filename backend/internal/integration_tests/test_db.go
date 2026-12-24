@@ -37,5 +37,5 @@ func MustRunPostgreSQLContainer(ctx context.Context) testcontainers.Container {
 }
 
 func CleanTestDB(db *gorm.DB) error {
-	return db.Exec("TRUNCATE TABLE jobs, image_tags, image_metadata, tags, users, audit_entries RESTART IDENTITY CASCADE").Error
+	return db.Exec("TRUNCATE TABLE discover_item_hashes, jobs, image_tags, image_metadata, tags, users, audit_entries RESTART IDENTITY CASCADE").Error
 }

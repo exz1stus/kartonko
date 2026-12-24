@@ -2,13 +2,14 @@ import { RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { listUploadedDiscoverItems } from "@/lib/api/generated/client";
 import { FeedItem } from "@/lib/discover/feed";
 
-/** Images come in bursts, so wait for more of them before asking. */
-const LOAD_DELAY_MS = 300;
+/** Images come in bursts. Ask about those that load within this time together. */
+const LOAD_DELAY_MS = 100;
 const CHECK_MS = 5000;
 /** How old an answer may get while its image is on screen. */
 const ANSWER_AGE_MS = 30_000;
-/** The most items that the server compares at once. */
-const MAX_ITEMS = 50;
+/** Few, because an answer waits for the slowest image in it. */
+const BATCH_SIZE = 6;
+const MAX_REQUESTS = 4;
 
 const keyOf = ({ sourceId, item }: FeedItem) => `${sourceId}/${item.id}`;
 
@@ -19,61 +20,78 @@ const keyOf = ({ sourceId, item }: FeedItem) => `${sourceId}/${item.id}`;
 export default function useUploadedItems(scrollRef: RefObject<HTMLElement | null>, byNumber: Map<number, FeedItem>) {
     const [found, setFound] = useState<Map<string, { version: string; imageId: number }>>(new Map());
     const asked = useRef(new Map<string, { version: string; at: number }>());
+    const queue = useRef<FeedItem[][]>([]);
+    const requests = useRef(0);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-    const check = useCallback(async () => {
+    const ask = useCallback(async () => {
+        if (requests.current >= MAX_REQUESTS) return;
+        requests.current++;
+        for (let batch = queue.current.shift(); batch; batch = queue.current.shift()) {
+            const entries = batch;
+            try {
+                const uploaded = await listUploadedDiscoverItems(entries[0].sourceId, { item: entries.map(({ item }) => item.id) });
+                const imageIds = new Map(uploaded.map((match) => [match.item_id, match.image_id]));
+                setFound((current) => {
+                    const next = new Map(current);
+                    for (const entry of entries) {
+                        const imageId = imageIds.get(entry.item.id);
+                        if (imageId) next.set(keyOf(entry), { version: entry.item.version, imageId });
+                        else next.delete(keyOf(entry));
+                    }
+                    return next;
+                });
+            } catch (cause) {
+                console.error(cause); // Only a hint. Asked again later.
+            }
+        }
+        requests.current--;
+    }, []);
+
+    const check = useCallback(() => {
         const view = scrollRef.current?.getBoundingClientRect();
         if (!view || document.hidden) return;
-        const due = new Map<number, FeedItem[]>();
+        const visible = new Map<number, FeedItem[]>();
+        const others = new Map<number, FeedItem[]>();
         for (const card of scrollRef.current!.querySelectorAll<HTMLElement>("[data-gallery-image-id]")) {
             const entry = byNumber.get(Number(card.dataset.galleryImageId));
             const image = card.querySelector("img");
             if (!entry || entry.item.image_id || !image?.complete || !image.naturalWidth) continue;
+            const rect = card.getBoundingClientRect();
+            const onScreen = rect.bottom > view.top && rect.top < view.bottom;
             const last = asked.current.get(keyOf(entry));
             if (last?.version === entry.item.version) {
-                if (Date.now() - last.at < ANSWER_AGE_MS) continue;
-                const rect = card.getBoundingClientRect();
-                if (rect.bottom <= view.top || rect.top >= view.bottom) continue;
+                if (Date.now() - last.at < ANSWER_AGE_MS || !onScreen) continue;
             }
+            const due = onScreen ? visible : others;
             due.set(entry.sourceId, [...due.get(entry.sourceId) ?? [], entry]);
             asked.current.set(keyOf(entry), { version: entry.item.version, at: Date.now() });
         }
-        for (const [sourceId, entries] of due) {
-            for (let start = 0; start < entries.length; start += MAX_ITEMS) {
-                const batch = entries.slice(start, start + MAX_ITEMS);
-                try {
-                    const uploaded = await listUploadedDiscoverItems(sourceId, { item: batch.map(({ item }) => item.id) });
-                    const imageIds = new Map(uploaded.map((match) => [match.item_id, match.image_id]));
-                    setFound((current) => {
-                        const next = new Map(current);
-                        for (const entry of batch) {
-                            const imageId = imageIds.get(entry.item.id);
-                            if (imageId) next.set(keyOf(entry), { version: entry.item.version, imageId });
-                            else next.delete(keyOf(entry));
-                        }
-                        return next;
-                    });
-                } catch (cause) {
-                    console.error(cause); // Only a hint. Asked again later.
-                }
-            }
-        }
-    }, [scrollRef, byNumber]);
+        const batches = (due: Map<number, FeedItem[]>) => [...due.values()].flatMap((entries) =>
+            Array.from({ length: Math.ceil(entries.length / BATCH_SIZE) }, (_, i) => entries.slice(i * BATCH_SIZE, (i + 1) * BATCH_SIZE)));
+        queue.current = [...batches(visible), ...queue.current, ...batches(others)];
+        for (let i = 0; i < Math.min(MAX_REQUESTS, queue.current.length); i++) void ask();
+    }, [ask, scrollRef, byNumber]);
 
     const latestCheck = useRef(check);
     useEffect(() => { latestCheck.current = check; }, [check]);
     useEffect(() => {
-        const interval = setInterval(() => void latestCheck.current(), CHECK_MS);
+        const interval = setInterval(() => latestCheck.current(), CHECK_MS);
         return () => {
             clearInterval(interval);
             clearTimeout(timer.current);
+            timer.current = undefined;
+            queue.current = [];
         };
     }, []);
 
     /** For the load events of the images. */
     const onImageLoad = useCallback(() => {
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => void latestCheck.current(), LOAD_DELAY_MS);
+        // Not started again by every image, or steady loading would put it off.
+        timer.current ??= setTimeout(() => {
+            timer.current = undefined;
+            latestCheck.current();
+        }, LOAD_DELAY_MS);
     }, []);
 
     /** ID of the uploaded image that an item looks the same as. */

@@ -25,12 +25,16 @@ import (
 
 	discoverapi "server/internal/api/discover"
 	imgapi "server/internal/api/image"
+	"server/internal/database"
 	"server/internal/discover"
 	"server/internal/errors"
 	imgpkg "server/internal/image"
+	"server/internal/integration_tests"
 	"server/internal/testutil"
 
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
 )
 
 // fakeChannels has one channel, "channel", with the images in files.
@@ -259,7 +263,8 @@ func TestDiscoverUploaded(t *testing.T) {
 		"3": []byte("not an image"),
 	}})
 	defer cleanup()
-	path := fmt.Sprintf("/sources/%d/uploaded", ctx.follow("channel", 2).ID)
+	source := ctx.follow("channel", 2)
+	path := fmt.Sprintf("/sources/%d/uploaded", source.ID)
 	uploaded := func() []discoverapi.UploadedItemResponse {
 		rec := ctx.discover(http.MethodGet, path+"?item=1&item=2&item=3&item=missing", "", 2)
 		ctx.AssertStatus(rec, http.StatusOK)
@@ -273,6 +278,18 @@ func TestDiscoverUploaded(t *testing.T) {
 	original, err := ctx.ImageService.Upload(t.Context(), 3, imgpkg.UploadRequest{}, imgpkg.FormatPNG, picture(640, 1, png.Encode))
 	require.NoError(t, err)
 	require.Equal(t, []discoverapi.UploadedItemResponse{{ItemID: "1", ImageID: original.ID}}, uploaded())
+
+	// A restart does not read the files again.
+	db, err := database.InitGorm(postgres.Open(integration_tests.SharedDSN), &gorm.Config{})
+	require.NoError(t, err)
+	var stored []discover.ItemHash
+	require.NoError(t, db.Order("valid").Find(&stored).Error)
+	require.Len(t, stored, 3)
+	require.False(t, stored[0].Valid)
+	restarted := discover.NewService(db, ctx.ImageService, fakeChannels{})
+	found, err := restarted.Uploaded(t.Context(), 2, source.ID, []string{"1", "2", "3"})
+	require.NoError(t, err)
+	require.Equal(t, map[string]uint{"1": original.ID}, found)
 
 	require.NoError(t, ctx.ImageService.Delete(t.Context(), 3, original.ID))
 	require.Empty(t, uploaded())

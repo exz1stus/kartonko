@@ -33,6 +33,7 @@ type Service struct {
 
 func NewService(db *gorm.DB, images image.ImageService, providers ...Provider) *Service {
 	reader := newReader()
+	reader.hashes.db = db
 	service := &Service{
 		providers: make(map[string]Provider, len(providers)),
 		sources:   &repository{db},

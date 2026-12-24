@@ -68,7 +68,7 @@ func TestReaderHashesPreviews(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, reads, provider.reads, "the hash is remembered")
 
-	// After a restart, the browser still has the image, but the hash is gone.
+	// Without a database, a restart loses the hash.
 	restarted := newReader()
 	got, ok, err := restarted.hash(t.Context(), provider, "a", "1")
 	require.NoError(t, err)

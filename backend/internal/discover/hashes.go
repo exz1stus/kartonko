@@ -3,20 +3,27 @@ package discover
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	stderrors "errors"
 	"fmt"
 	stdimage "image"
 	"log"
 	"sync"
+	"time"
 
 	"server/internal/image"
 
 	"golang.org/x/sync/singleflight"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
 	// maxHashes is how many items are remembered, in about 200 bytes each.
 	maxHashes = 20_000
+	// hashAge is how long the database keeps a hash.
+	hashAge = 30 * 24 * time.Hour
 	// hashWorkers is how many images are decoded at once, so that the feed never
 	// takes all processors.
 	hashWorkers = 2
@@ -27,32 +34,95 @@ const (
 	maxHashedPixels = 40_000_000
 )
 
-// itemHash is the perceptual hash of the file that an item had.
-type itemHash struct {
-	mediaURL string
-	hash     int64
-	ok       bool // Not set if the file cannot be hashed.
+// ItemHash is the perceptual hash of the file that an item had. Making it again
+// after a restart would take a download. Sources can be private, so the item and
+// the address of its file are only stored as digests.
+type ItemHash struct {
+	Item      string    `gorm:"primaryKey;size:64"`
+	File      string    `gorm:"not null;size:64"`
+	Hash      int64     `gorm:"not null"`
+	Valid     bool      `gorm:"not null"` // Not set if the file cannot be hashed.
+	CreatedAt time.Time `gorm:"not null;index"`
+}
+
+func (ItemHash) TableName() string { return "discover_item_hashes" }
+
+func digest(value string) string {
+	sum := sha256.Sum256([]byte(value))
+	return hex.EncodeToString(sum[:])
 }
 
 // hashes remembers the perceptual hashes of items that somebody has seen.
 type hashes struct {
 	flights singleflight.Group
 	workers chan struct{}
+	db      *gorm.DB // Nil to only remember them until a restart.
 
-	mu    sync.Mutex
-	known map[string]itemHash
+	mu      sync.Mutex
+	known   map[string]ItemHash
+	cleaned time.Time
 }
 
 func newHashes() *hashes {
-	return &hashes{workers: make(chan struct{}, hashWorkers), known: map[string]itemHash{}}
+	return &hashes{workers: make(chan struct{}, hashWorkers), known: map[string]ItemHash{}}
 }
 
 // get returns the hash of an item. An empty mediaURL accepts any file of it.
-func (h *hashes) get(key, mediaURL string) (itemHash, bool) {
+func (h *hashes) get(key, mediaURL string) (ItemHash, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	entry, ok := h.known[key]
-	return entry, ok && (mediaURL == "" || entry.mediaURL == mediaURL)
+	return entry, ok && (mediaURL == "" || entry.File == digest(mediaURL))
+}
+
+// load is get that also looks in the database.
+func (h *hashes) load(ctx context.Context, key, mediaURL string) (ItemHash, bool) {
+	if entry, ok := h.get(key, mediaURL); ok || h.db == nil {
+		return entry, ok
+	}
+	var stored []ItemHash
+	if err := h.db.WithContext(ctx).Where("item = ?", digest(key)).Limit(1).Find(&stored).Error; err != nil {
+		log.Printf("read the hash of a feed image: %v", err)
+	}
+	if len(stored) == 0 {
+		return ItemHash{}, false
+	}
+	h.remember(key, stored[0])
+	return h.get(key, mediaURL)
+}
+
+func (h *hashes) remember(key string, entry ItemHash) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for old := range h.known {
+		if len(h.known) < maxHashes {
+			break
+		}
+		delete(h.known, old) // Any of them.
+	}
+	h.known[key] = entry
+}
+
+func (h *hashes) store(entry ItemHash) {
+	if h.db == nil {
+		return
+	}
+	now := time.Now()
+	h.mu.Lock()
+	clean := now.Sub(h.cleaned) > 24*time.Hour
+	if clean {
+		h.cleaned = now
+	}
+	h.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	err := h.db.WithContext(ctx).Clauses(clause.OnConflict{UpdateAll: true}).Create(&entry).Error
+	if err == nil && clean {
+		err = h.db.WithContext(ctx).Where("created_at < ?", now.Add(-hashAge)).Delete(&ItemHash{}).Error
+	}
+	if err != nil {
+		log.Printf("store the hash of a feed image: %v", err)
+	}
 }
 
 // add hashes a file unless its hash is known.
@@ -62,20 +132,14 @@ func (h *hashes) add(key, mediaURL string, data []byte) {
 			return nil, nil
 		}
 		h.workers <- struct{}{}
-		defer func() { <-h.workers }()
 		hash, err := hashFile(data)
+		<-h.workers
 		if err != nil {
 			log.Printf("no perceptual hash of a feed image: %v", err)
 		}
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		for old := range h.known {
-			if len(h.known) < maxHashes {
-				break
-			}
-			delete(h.known, old) // Any of them: a lost hash is only made again.
-		}
-		h.known[key] = itemHash{mediaURL, hash, err == nil}
+		entry := ItemHash{Item: digest(key), File: digest(mediaURL), Hash: hash, Valid: err == nil, CreatedAt: time.Now()}
+		h.remember(key, entry)
+		h.store(entry)
 		return nil, nil
 	})
 }
@@ -108,8 +172,7 @@ func (b *boundedBuffer) Write(data []byte) (int, error) {
 }
 
 // hash returns the perceptual hash of an item. That is usually known since the
-// preview was sent. Otherwise the preview is read again, for example after a
-// restart, when browsers still have the image.
+// preview was sent. Otherwise the preview is read again.
 func (r *reader) hash(ctx context.Context, provider Provider, ref, itemID string) (hash int64, ok bool, err error) {
 	key := cacheKey(provider, ref, itemID)
 	r.mu.Lock()
@@ -119,8 +182,8 @@ func (r *reader) hash(ctx context.Context, provider Provider, ref, itemID string
 	if listed {
 		mediaURL = item.value.MediaURL
 	}
-	if entry, ok := r.hashes.get(key, mediaURL); ok {
-		return entry.hash, entry.ok, nil
+	if entry, ok := r.hashes.load(ctx, key, mediaURL); ok {
+		return entry.Hash, entry.Valid, nil
 	}
 	file := &boundedBuffer{}
 	mediaURL, err = r.send(ctx, provider, ref, itemID, true, file)
@@ -132,7 +195,7 @@ func (r *reader) hash(ctx context.Context, provider Provider, ref, itemID string
 	}
 	r.hashes.add(key, mediaURL, file.Bytes())
 	entry, _ := r.hashes.get(key, mediaURL)
-	return entry.hash, entry.ok, nil
+	return entry.Hash, entry.Valid, nil
 }
 
 // Uploaded returns the IDs of uploaded images that items look the same as, by

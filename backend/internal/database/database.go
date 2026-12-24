@@ -40,6 +40,7 @@ func InitGorm(dialector gorm.Dialector, config *gorm.Config) (*gorm.DB, error) {
 		&discover.Source{},
 		&discover.Save{},
 		&discover.Feed{},
+		&discover.ItemHash{},
 		&telegram.GroupImage{},
 		&telegram.GroupMember{},
 		&profile.Profile{},
