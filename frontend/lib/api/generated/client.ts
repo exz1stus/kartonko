@@ -26,6 +26,7 @@ import type {
   DiscoverTelegramLink,
   DiscoverTelegramPassword,
   DiscoverTelegramProfile,
+  DiscoverUploadedItem,
   EntryResponse,
   GetAuditLogEntriesParams,
   GetAuditLogGroupsParams,
@@ -43,6 +44,7 @@ import type {
   ListBoardsParams,
   ListDiscoverItemsParams,
   ListDiscoverTelegramChatsParams,
+  ListUploadedDiscoverItemsParams,
   ListUploadersParams,
   LoginResponse,
   PostImageBody,
@@ -824,6 +826,46 @@ export const getDiscoverItemThumbnail = async (id: number,
     item: string, options?: Parameters<typeof clientMutator>[1]): Promise<Blob> => {
 
   return clientMutator<Blob>(getGetDiscoverItemThumbnailUrl(id,item),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getListUploadedDiscoverItemsUrl = (id: number,
+    params: ListUploadedDiscoverItemsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["item"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/discover/sources/${id}/uploaded?${stringifiedParams}` : `/discover/sources/${id}/uploaded`
+}
+
+/**
+ * A quick comparison that can be wrong. Items without a match are left out.
+ * @summary Find items that look the same as an uploaded image
+ */
+export const listUploadedDiscoverItems = async (id: number,
+    params: ListUploadedDiscoverItemsParams, options?: Parameters<typeof clientMutator>[1]): Promise<DiscoverUploadedItem[]> => {
+
+  return clientMutator<DiscoverUploadedItem[]>(getListUploadedDiscoverItemsUrl(id,params),
   {
     ...options,
     method: 'GET'

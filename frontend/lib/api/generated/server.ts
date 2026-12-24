@@ -193,6 +193,12 @@ export interface DiscoverTelegramProfile {
   username: string;
 }
 
+export interface DiscoverUploadedItem {
+  /** The uploaded image that looks the same. */
+  image_id: number;
+  item_id: string;
+}
+
 export type EntryResponseData = { [key: string]: unknown };
 
 export interface EntryResponse {
@@ -449,6 +455,13 @@ export type ListDiscoverItemsParams = {
  * Cursor from an earlier page
  */
 before?: string;
+};
+
+export type ListUploadedDiscoverItemsParams = {
+/**
+ * Item IDs, up to 50
+ */
+item: string[];
 };
 
 export type ListDiscoverTelegramChatsParams = {
@@ -1367,6 +1380,46 @@ export const getDiscoverItemThumbnail = async (id: number,
     item: string, options?: Parameters<typeof serverMutator>[1]): Promise<Blob> => {
 
   return serverMutator<Blob>(getGetDiscoverItemThumbnailUrl(id,item),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getListUploadedDiscoverItemsUrl = (id: number,
+    params: ListUploadedDiscoverItemsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["item"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/discover/sources/${id}/uploaded?${stringifiedParams}` : `/discover/sources/${id}/uploaded`
+}
+
+/**
+ * A quick comparison that can be wrong. Items without a match are left out.
+ * @summary Find items that look the same as an uploaded image
+ */
+export const listUploadedDiscoverItems = async (id: number,
+    params: ListUploadedDiscoverItemsParams, options?: Parameters<typeof serverMutator>[1]): Promise<DiscoverUploadedItem[]> => {
+
+  return serverMutator<DiscoverUploadedItem[]>(getListUploadedDiscoverItemsUrl(id,params),
   {
     ...options,
     method: 'GET'

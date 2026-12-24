@@ -1659,6 +1659,101 @@
                 }
             }
         },
+        "/discover/sources/{id}/uploaded": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A quick comparison that can be wrong. Items without a match are left out.",
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Find items that look the same as an uploaded image",
+                "operationId": "ListUploadedDiscoverItems",
+                "parameters": [
+                    {
+                        "description": "Source ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "description": "Item IDs, up to 50",
+                        "name": "item",
+                        "in": "query",
+                        "required": true,
+                        "explode": true,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/DiscoverUploadedItem"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/discover/telegram/chats": {
             "get": {
                 "security": [
@@ -4749,6 +4844,22 @@
                     },
                     "username": {
                         "description": "Empty if the account has none.",
+                        "type": "string"
+                    }
+                }
+            },
+            "DiscoverUploadedItem": {
+                "type": "object",
+                "required": [
+                    "image_id",
+                    "item_id"
+                ],
+                "properties": {
+                    "image_id": {
+                        "description": "The uploaded image that looks the same.",
+                        "type": "integer"
+                    },
+                    "item_id": {
                         "type": "string"
                     }
                 }

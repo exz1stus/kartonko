@@ -26,6 +26,7 @@ type Service struct {
 	providers map[string]Provider
 	sources   *repository
 	images    image.ImageService
+	uploaded  image.ImageRepository
 	reader    *reader
 	live      *live
 }
@@ -36,6 +37,7 @@ func NewService(db *gorm.DB, images image.ImageService, providers ...Provider) *
 		providers: make(map[string]Provider, len(providers)),
 		sources:   &repository{db},
 		images:    images,
+		uploaded:  image.NewImageRepository(db),
 		reader:    reader,
 		live:      newLive(reader, liveInterval, liveSpacing),
 	}

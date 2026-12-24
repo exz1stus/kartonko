@@ -349,6 +349,7 @@
   "discover.item": "Image {id}",
   "discover.openPost": "Open post",
   "discover.savedImage": "Saved, open image",
+  "discover.uploadedImage": "Probably uploaded already, open image",
   "discover.close": "Close",
   "discover.save": "Save {count}",
   "discover.saving": "Saving {done}/{total}…",

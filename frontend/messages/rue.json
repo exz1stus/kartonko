@@ -349,6 +349,7 @@
   "discover.item": "Образок {id}",
   "discover.openPost": "Отворити публікацію",
   "discover.savedImage": "Записаный, отворити образок",
+  "discover.uploadedImage": "Мабуть уж загруженый, отворити образок",
   "discover.close": "Заперти",
   "discover.save": "Записати {count}",
   "discover.saving": "Записує ся {done}/{total}…",

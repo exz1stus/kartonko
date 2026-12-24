@@ -349,6 +349,7 @@
   "discover.item": "Слика {id}",
   "discover.openPost": "Отвори објава",
   "discover.savedImage": "Зачувана, отвори слика",
+  "discover.uploadedImage": "Веројатно веќе е поставена, отвори слика",
   "discover.close": "Затвори",
   "discover.save": "Зачувај {count}",
   "discover.saving": "Се зачувува {done}/{total}…",

@@ -2,6 +2,7 @@ package http_integration_tests
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -10,6 +11,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	stdimage "image"
+	"image/color"
+	"image/jpeg"
+	"image/png"
+	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -20,6 +27,7 @@ import (
 	imgapi "server/internal/api/image"
 	"server/internal/discover"
 	"server/internal/errors"
+	imgpkg "server/internal/image"
 	"server/internal/testutil"
 
 	"github.com/stretchr/testify/require"
@@ -113,7 +121,7 @@ func TestDiscoverSources(t *testing.T) {
 	}
 
 	path := fmt.Sprintf("/sources/%d", source.ID)
-	for _, request := range [][2]string{{"GET", "/items"}, {"GET", "/icon"}, {"GET", "/items/1/raw"}, {"GET", "/items/1/thumb"}, {"POST", "/items/1/save"}, {"DELETE", ""}} {
+	for _, request := range [][2]string{{"GET", "/items"}, {"GET", "/icon"}, {"GET", "/items/1/raw"}, {"GET", "/items/1/thumb"}, {"GET", "/uploaded?item=1"}, {"POST", "/items/1/save"}, {"DELETE", ""}} {
 		ctx.AssertStatus(ctx.discover(request[0], path+request[1], "{}", 3), http.StatusNotFound)
 		ctx.AssertStatus(ctx.discover(request[0], path+request[1], "{}", 0), http.StatusUnauthorized)
 	}
@@ -228,6 +236,49 @@ func TestDiscoverSave(t *testing.T) {
 
 	require.NoError(t, ctx.ImageService.Delete(t.Context(), 2, saved.Image.ID))
 	require.Zero(t, list()["1"], "deleted images are not marked as saved")
+}
+
+func TestDiscoverUploaded(t *testing.T) {
+	picture := func(size, tilt int, encode func(io.Writer, stdimage.Image) error) []byte {
+		img := stdimage.NewRGBA(stdimage.Rect(0, 0, size, size))
+		for y := range size {
+			for x := range size {
+				u, v := float64(x)/float64(size), float64(y)/float64(size)
+				value := uint8(127 + 60*math.Sin(9*u*float64(tilt)+4*v) + 60*math.Cos(7*v-3*u*u))
+				img.Set(x, y, color.Gray{Y: value})
+			}
+		}
+		var data bytes.Buffer
+		require.NoError(t, encode(&data, img))
+		return data.Bytes()
+	}
+	small := func(w io.Writer, img stdimage.Image) error { return jpeg.Encode(w, img, &jpeg.Options{Quality: 60}) }
+	ctx, cleanup := setupContext(t, fakeChannels{files: map[string][]byte{
+		"1": picture(160, 1, small),
+		"2": picture(160, 2, small),
+		"3": []byte("not an image"),
+	}})
+	defer cleanup()
+	path := fmt.Sprintf("/sources/%d/uploaded", ctx.follow("channel", 2).ID)
+	uploaded := func() []discoverapi.UploadedItemResponse {
+		rec := ctx.discover(http.MethodGet, path+"?item=1&item=2&item=3&item=missing", "", 2)
+		ctx.AssertStatus(rec, http.StatusOK)
+		var items []discoverapi.UploadedItemResponse
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &items))
+		return items
+	}
+	require.Equal(t, []discoverapi.UploadedItemResponse{}, uploaded())
+
+	// Uploaded by hand, by somebody else, larger and as another type.
+	original, err := ctx.ImageService.Upload(t.Context(), 3, imgpkg.UploadRequest{}, imgpkg.FormatPNG, picture(640, 1, png.Encode))
+	require.NoError(t, err)
+	require.Equal(t, []discoverapi.UploadedItemResponse{{ItemID: "1", ImageID: original.ID}}, uploaded())
+
+	require.NoError(t, ctx.ImageService.Delete(t.Context(), 3, original.ID))
+	require.Empty(t, uploaded())
+
+	ctx.AssertStatus(ctx.discover(http.MethodGet, path, "", 2), http.StatusBadRequest)
+	ctx.AssertStatus(ctx.discover(http.MethodGet, path+"?item=1"+strings.Repeat("&item=1", 50), "", 2), http.StatusBadRequest)
 }
 
 func TestDiscoverEvents(t *testing.T) {

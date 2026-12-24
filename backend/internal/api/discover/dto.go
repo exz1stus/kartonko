@@ -92,6 +92,12 @@ type ItemResponse struct {
 	ImageID uint `json:"image_id,omitempty" validate:"optional"`
 } // @name DiscoverItem
 
+type UploadedItemResponse struct {
+	ItemID string `json:"item_id"`
+	// The uploaded image that looks the same.
+	ImageID uint `json:"image_id"`
+} // @name DiscoverUploadedItem
+
 type PageResponse struct {
 	// Newest first. May be empty even if there are older ones.
 	Items []ItemResponse `json:"items"`

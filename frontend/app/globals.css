@@ -267,6 +267,16 @@
     opacity: 1;
 }
 
+/* Images of the feed that are already uploaded. A selected image keeps its own outline. */
+[data-gallery-image-id]:not(.gallery-selection-outline):has([data-uploaded]) {
+    outline: 3px solid #16a34a;
+    outline-offset: 1px;
+}
+
+[data-gallery-image-id]:not(.gallery-selection-outline):has([data-uploaded="similar"]) {
+    outline-style: dashed;
+}
+
 .gallery-selection-outline {
     outline: 2px solid color-mix(in srgb, var(--app-accent-color) 78%, transparent);
     outline-offset: 1px;

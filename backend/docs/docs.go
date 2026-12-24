@@ -1368,6 +1368,80 @@ const docTemplate = `{
                 }
             }
         },
+        "/discover/sources/{id}/uploaded": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A quick comparison that can be wrong. Items without a match are left out.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Find items that look the same as an uploaded image",
+                "operationId": "ListUploadedDiscoverItems",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Source ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Item IDs, up to 50",
+                        "name": "item",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/DiscoverUploadedItem"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/discover/telegram/chats": {
             "get": {
                 "security": [
@@ -3936,6 +4010,22 @@ const docTemplate = `{
                 },
                 "username": {
                     "description": "Empty if the account has none.",
+                    "type": "string"
+                }
+            }
+        },
+        "DiscoverUploadedItem": {
+            "type": "object",
+            "required": [
+                "image_id",
+                "item_id"
+            ],
+            "properties": {
+                "image_id": {
+                    "description": "The uploaded image that looks the same.",
+                    "type": "integer"
+                },
+                "item_id": {
                     "type": "string"
                 }
             }

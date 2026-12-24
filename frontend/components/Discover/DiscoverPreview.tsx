@@ -6,18 +6,22 @@ import TimeField from "@/components/TimeField";
 import { useTranslations } from "@/contexts/LocaleContext";
 import { DiscoverItem, DiscoverSource } from "@/lib/api/generated/model";
 import SourceIcon from "./SourceIcon";
+import UploadedLink from "./UploadedLink";
 
 interface Props {
     item: DiscoverItem;
     source: DiscoverSource;
     src: string;
+    /** ID of an uploaded image that looks the same. */
+    uploadedAs?: number;
     onUpload: () => void;
     onClose: () => void;
 }
 
 /** Shows an item large, with the text of its post. */
-export default function DiscoverPreview({ item, source, src, onUpload, onClose }: Props) {
+export default function DiscoverPreview({ item, source, src, uploadedAs, onUpload, onClose }: Props) {
     const { t } = useTranslations();
+    const imageId = item.image_id ?? uploadedAs;
     const dialogRef = useRef<HTMLDialogElement>(null);
 
     useEffect(() => dialogRef.current?.showModal(), []);
@@ -38,6 +42,7 @@ export default function DiscoverPreview({ item, source, src, onUpload, onClose }
                     <span className="inline-flex items-center gap-2 min-w-0"><SourceIcon source={source} /><span className="truncate">{source.title}</span></span>
                     <TimeField time={item.posted_at} />
                     {item.url && <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline"><ExternalLink size={14} />{t("discover.openPost")}</a>}
+                    {imageId && <UploadedLink imageId={imageId} certain={!!item.image_id} withText />}
                     <button type="button" onClick={onUpload} className="inline-flex items-center gap-1 ml-auto"><Upload size={14} />{t("discover.toUpload")}</button>
                     <button type="button" autoFocus onClick={onClose} className="inline-flex items-center gap-1"><X size={16} />{t("discover.close")}</button>
                 </div>

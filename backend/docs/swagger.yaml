@@ -345,6 +345,17 @@ definitions:
     - name
     - username
     type: object
+  DiscoverUploadedItem:
+    properties:
+      image_id:
+        description: The uploaded image that looks the same.
+        type: integer
+      item_id:
+        type: string
+    required:
+    - image_id
+    - item_id
+    type: object
   EntryResponse:
     properties:
       action:
@@ -1580,6 +1591,56 @@ paths:
       security:
       - BearerAuth: []
       summary: Get a small version of an image that is not saved
+      tags:
+      - discover
+  /discover/sources/{id}/uploaded:
+    get:
+      description: A quick comparison that can be wrong. Items without a match are
+        left out.
+      operationId: ListUploadedDiscoverItems
+      parameters:
+      - description: Source ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      - collectionFormat: multi
+        description: Item IDs, up to 50
+        in: query
+        items:
+          type: string
+        name: item
+        required: true
+        type: array
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/DiscoverUploadedItem'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Find items that look the same as an uploaded image
       tags:
       - discover
   /discover/telegram/chats:

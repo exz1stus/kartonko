@@ -28,6 +28,7 @@ type cached[T any] struct {
 // reader keeps many users of one source from causing as many requests.
 type reader struct {
 	flights singleflight.Group
+	hashes  *hashes
 
 	mu    sync.Mutex
 	pages map[string]cached[*Page]
@@ -36,7 +37,7 @@ type reader struct {
 }
 
 func newReader() *reader {
-	return &reader{pages: map[string]cached[*Page]{}, items: map[string]cached[*Item]{}}
+	return &reader{hashes: newHashes(), pages: map[string]cached[*Page]{}, items: map[string]cached[*Item]{}}
 }
 
 func cacheKey(provider Provider, ref, id string) string {
@@ -104,9 +105,24 @@ func (r *reader) sweep(now time.Time) {
 	}
 }
 
-// write sends the file of an item to w, looking up its address again if the
-// known one has expired. After an error, w may have a part of the file.
+// write sends the file of an item to w. After an error, w may have a part of the
+// file. Previews are also hashed, which nobody waits for.
 func (r *reader) write(ctx context.Context, provider Provider, ref, itemID string, preview bool, w io.Writer) error {
+	if !preview {
+		_, err := r.send(ctx, provider, ref, itemID, false, w)
+		return err
+	}
+	file := &boundedBuffer{}
+	mediaURL, err := r.send(ctx, provider, ref, itemID, true, io.MultiWriter(w, file))
+	if err == nil && !file.overflow {
+		go r.hashes.add(cacheKey(provider, ref, itemID), mediaURL, file.Bytes())
+	}
+	return err
+}
+
+// send writes the file of an item to w, looking up its address again if the
+// known one has expired. It returns the address that worked.
+func (r *reader) send(ctx context.Context, provider Provider, ref, itemID string, preview bool, w io.Writer) (mediaURL string, err error) {
 	counted := &countingWriter{Writer: w}
 	r.mu.Lock()
 	entry, ok := r.items[cacheKey(provider, ref, itemID)]
@@ -114,14 +130,14 @@ func (r *reader) write(ctx context.Context, provider Provider, ref, itemID strin
 	if ok && time.Since(entry.at) < itemAge {
 		err := stream(ctx, provider, entry.value, preview, counted)
 		if !stderrors.Is(err, errors.ErrNotFound) || counted.written > 0 {
-			return err
+			return entry.value.MediaURL, err
 		}
 	}
 	item, err := r.current(ctx, provider, ref, itemID)
 	if err != nil {
-		return err
+		return "", err
 	}
-	return stream(ctx, provider, item, preview, counted)
+	return item.MediaURL, stream(ctx, provider, item, preview, counted)
 }
 
 func stream(ctx context.Context, provider Provider, item *Item, preview bool, w io.Writer) error {

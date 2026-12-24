@@ -1,8 +1,7 @@
 "use client";
 
 import { MouseEvent, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowUp, Check } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 import { useInView } from "react-intersection-observer";
 import { toast } from "sonner";
 import GalleryImageGrid from "@/components/Gallery/GalleryImageGrid";
@@ -12,14 +11,15 @@ import { useTranslations } from "@/contexts/LocaleContext";
 import useDiscoverFeed from "@/hooks/useDiscoverFeed";
 import { getGallerySelectionState, useGallerySelection } from "@/hooks/useGallerySelection";
 import usePreUpload from "@/hooks/usePreUpload";
+import useUploadedItems from "@/hooks/useUploadedItems";
 import { getGetDiscoverItemThumbnailUrl, getGetRawDiscoverItemUrl } from "@/lib/api/generated/client";
 import { DiscoverSource, ImageMetadata } from "@/lib/api/generated/model";
 import { FeedItem } from "@/lib/discover/feed";
 import { DISCOVER_SCOPE, selectionId } from "@/lib/discover/selection";
-import { imageIdPath } from "@/lib/image/imagePath";
 import DiscoverPreview from "./DiscoverPreview";
 import DiscoverTray from "./DiscoverTray";
 import SourceIcon from "./SourceIcon";
+import UploadedLink from "./UploadedLink";
 
 /** How often to check which older items are on screen and need a refresh. */
 const VISIBLE_CHECK_MS = 5000;
@@ -52,6 +52,7 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
         ? all
         : all.filter(({ item }) => new Date(item.posted_at) <= new Date(heldAfter)), [all, heldAfter]);
     const byNumber = useMemo(() => new Map(all.map((entry) => [numberOf(entry), entry])), [all]);
+    const { uploadedAs, onImageLoad } = useUploadedItems(scrollRef, byNumber);
     const images = useMemo(() => items.map((entry): ImageMetadata => ({
         id: numberOf(entry),
         width: entry.item.width,
@@ -156,21 +157,17 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
                 </button>
             )}
             <Scrollbar ref={scrollRef} className="min-h-0 overflow-x-hidden overscroll-contain">
-                <div onContextMenu={onContextMenu}><GalleryImageGrid
+                <div onContextMenu={onContextMenu} onLoadCapture={onImageLoad}><GalleryImageGrid
                     images={images}
                     selectionScope={DISCOVER_SCOPE}
                     getExternalSrc={(image) => thumbnailUrl(byNumber.get(image.id)!)}
                     onImageClick={(image) => setPreviewId(image.id)}
                     renderAction={(image) => {
                         const entry = byNumber.get(image.id)!;
-                        const imageId = entry.item.image_id;
+                        const imageId = entry.item.image_id ?? uploadedAs(entry);
                         if (!imageId && sources.length === 1) return null;
                         return <div className="flex items-center gap-1">
-                            {imageId && (
-                            <Link href={imageIdPath(imageId)} aria-label={t("discover.savedImage")} title={t("discover.savedImage")} className="flex justify-center items-center bg-green-600 shadow-md rounded-full size-8 text-white">
-                                <Check size={16} />
-                            </Link>
-                            )}
+                            {imageId && <UploadedLink imageId={imageId} certain={!!entry.item.image_id} />}
                             {sources.length > 1 && <span title={sourceOf(entry).title}><SourceIcon source={sourceOf(entry)} className="size-8 shadow-md" /></span>}
                         </div>;
                     }}
@@ -184,7 +181,7 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
                 </div>
                 {hasOlder && <div ref={sentinelRef} className="h-1" />}
             </Scrollbar>
-            {preview && <DiscoverPreview item={preview.item} source={sourceOf(preview)} src={rawUrl(preview)} onUpload={() => { setPreviewId(null); void addToUpload([preview]); }} onClose={() => setPreviewId(null)} />}
+            {preview && <DiscoverPreview item={preview.item} source={sourceOf(preview)} src={rawUrl(preview)} uploadedAs={uploadedAs(preview)} onUpload={() => { setPreviewId(null); void addToUpload([preview]); }} onClose={() => setPreviewId(null)} />}
             {selected.length > 0 && <DiscoverTray items={selected} getSrc={thumbnailUrl} onSaved={setSaved} />}
         </div>
     );

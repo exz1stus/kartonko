@@ -23,6 +23,9 @@ import (
 // heartbeat keeps proxies from closing a quiet event stream.
 const heartbeat = 15 * time.Second
 
+// maxComparedItems is how many items one request can ask about.
+const maxComparedItems = 50
+
 type Handler struct {
 	service  *discover.Service
 	bot      *telegram.Bot     // Nil if there is none.
@@ -49,6 +52,7 @@ func (h *Handler) RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterG
 	protected.POST("/sources", h.PostSource)
 	protected.DELETE("/sources/:id", h.DeleteSource)
 	protected.GET("/sources/:id/items", h.ListItems)
+	protected.GET("/sources/:id/uploaded", h.ListUploadedItems)
 	protected.GET("/sources/:id/icon", h.GetSourceIcon)
 	protected.GET("/sources/:id/items/:item/raw", h.GetRawItem)
 	protected.GET("/sources/:id/items/:item/thumb", h.GetItemThumbnail)
@@ -263,6 +267,43 @@ func (h *Handler) ListItems(c *gin.Context) {
 			return err
 		}
 		helpers.RespondJSON(c, http.StatusOK, newPageResponse(page))
+		return nil
+	})
+}
+
+// ListUploadedItems godoc
+// @Summary Find items that look the same as an uploaded image
+// @Description A quick comparison that can be wrong. Items without a match are left out.
+// @Tags discover
+// @Security BearerAuth
+// @Produce json
+// @Param id path uint64 true "Source ID"
+// @Param item query []string true "Item IDs, up to 50" collectionFormat(multi)
+// @Success 200 {array} UploadedItemResponse
+// @Failure 400 {object} errors.ErrorResponse
+// @Failure 401 {object} errors.ErrorResponse
+// @Failure 404 {object} errors.ErrorResponse
+// @Failure 503 {object} errors.ErrorResponse
+// @Router /discover/sources/{id}/uploaded [get]
+// @ID ListUploadedDiscoverItems
+func (h *Handler) ListUploadedItems(c *gin.Context) {
+	withSource(c, func(userID, sourceID uint) error {
+		items := c.QueryArray("item")
+		if len(items) == 0 || len(items) > maxComparedItems {
+			return errors.WrapBadRequest(fmt.Errorf("ask about 1 to %d items", maxComparedItems))
+		}
+		// This context ends when the browser no longer wants to know.
+		uploaded, err := h.service.Uploaded(c.Request.Context(), userID, sourceID, items)
+		if err != nil {
+			return err
+		}
+		response := make([]UploadedItemResponse, 0, len(uploaded))
+		for _, id := range items {
+			if imageID, ok := uploaded[id]; ok {
+				response = append(response, UploadedItemResponse{ItemID: id, ImageID: imageID})
+			}
+		}
+		helpers.RespondJSON(c, http.StatusOK, response)
 		return nil
 	})
 }
