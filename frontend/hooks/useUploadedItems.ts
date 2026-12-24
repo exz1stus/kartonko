@@ -33,8 +33,13 @@ export default function useUploadedItems(scrollRef: RefObject<HTMLElement | null
                 const uploaded = await listUploadedDiscoverItems(entries[0].sourceId, { item: entries.map(({ item }) => item.id) });
                 const imageIds = new Map(uploaded.map((match) => [match.item_id, match.image_id]));
                 setFound((current) => {
+                    const changed = entries.filter((entry) => {
+                        const known = current.get(keyOf(entry));
+                        return known?.imageId !== imageIds.get(entry.item.id) || (known && known.version !== entry.item.version);
+                    });
+                    if (!changed.length) return current;
                     const next = new Map(current);
-                    for (const entry of entries) {
+                    for (const entry of changed) {
                         const imageId = imageIds.get(entry.item.id);
                         if (imageId) next.set(keyOf(entry), { version: entry.item.version, imageId });
                         else next.delete(keyOf(entry));

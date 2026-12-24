@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import PerspectiveCard from "./PerspectiveCard";
-import React, { useRef } from "react";
+import React, { isValidElement, memo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { ImageMetadata } from "@/lib/api/generated/model";
 import { getGallerySelectionState, setActiveGalleryScope, useGallerySelection } from "@/hooks/useGallerySelection";
@@ -12,11 +12,11 @@ import { useTranslations } from "@/contexts/LocaleContext";
 import { getPointerSelectionBounds, getPointerSelectionIds, getSpatialSelectionBounds, getSpatialSelectionIds, trackGalleryMarquee } from "@/lib/image/rangeSelection";
 interface Props {
     image: ImageMetadata;
-    selectionOrder: number[];
+    getSelectionOrder: () => number[];
     className?: string;
     style?: React.CSSProperties;
     action?: React.ReactNode;
-    onClick?: () => void;
+    onClick?: (image: ImageMetadata) => void;
     actionClickThrough?: boolean;
     dragSourceBoardId?: number;
     selectionScope?: string;
@@ -24,7 +24,7 @@ interface Props {
     externalSrc?: string;
 }
 
-const ImageCard: React.FC<Props> = ({ image, selectionOrder, className, style, action, onClick, actionClickThrough = false, dragSourceBoardId, selectionScope = "home", externalSrc }) => {
+const ImageCard: React.FC<Props> = ({ image, getSelectionOrder, className, style, action, onClick, actionClickThrough = false, dragSourceBoardId, selectionScope = "home", externalSrc }) => {
     const { filename, hash, width, height } = image;
     const { t } = useTranslations();
     const label = filename || t("image.unnamed");
@@ -42,20 +42,20 @@ const ImageCard: React.FC<Props> = ({ image, selectionOrder, className, style, a
     const extendSpatialSelection = useGallerySelection(selectionScope, (state) => state.extendSpatialSelection);
     const endSelection = useGallerySelection(selectionScope, (state) => state.endSelection);
     const setDragging = useGallerySelection(selectionScope, (state) => state.setDragging);
-    const activateImage = onClick ?? openImage;
+    const activateImage = () => onClick ? onClick(image) : openImage();
 
     const selectSpatially = (event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }, finish = false) => {
         setActiveGalleryScope(selectionScope);
         const additive = event.ctrlKey || event.metaKey;
         if (additive && !event.shiftKey) {
             if (finish) {
-                selectClick(selectionOrder, image.id, false, true);
+                selectClick(getSelectionOrder(), image.id, false, true);
                 endSelection();
                 return;
             }
         }
         const current = getGallerySelectionState(selectionScope);
-        const anchor = event.shiftKey && current.anchorId !== null && selectionOrder.includes(current.anchorId) ? current.anchorId : image.id;
+        const anchor = event.shiftKey && current.anchorId !== null && getSelectionOrder().includes(current.anchorId) ? current.anchorId : image.id;
         const grid = selfRef.current?.closest("[data-gallery-grid]") ?? null;
         const bounds = getSpatialSelectionBounds(grid, anchor, image.id);
         const ids = getSpatialSelectionIds(grid, anchor, image.id);
@@ -71,7 +71,7 @@ const ImageCard: React.FC<Props> = ({ image, selectionOrder, className, style, a
         const additive = event.ctrlKey || event.metaKey;
         setActiveGalleryScope(selectionScope);
         const current = getGallerySelectionState(selectionScope);
-        const anchor = event.shiftKey && current.anchorId !== null && selectionOrder.includes(current.anchorId) ? current.anchorId : image.id;
+        const anchor = event.shiftKey && current.anchorId !== null && getSelectionOrder().includes(current.anchorId) ? current.anchorId : image.id;
         const grid = selfRef.current?.closest("[data-gallery-grid]") ?? null;
         const operation = additive && !event.shiftKey && current.selectedIds.includes(image.id) ? "deselect" : "select";
         const pointerBounds = getPointerSelectionBounds(event.clientX, event.clientY, event.clientX, event.clientY);
@@ -203,4 +203,17 @@ const ImageCard: React.FC<Props> = ({ image, selectionOrder, className, style, a
     );
 };
 
-export default ImageCard;
+const sameProps = (a: object, b: object, same: (a: unknown, b: unknown) => boolean) => {
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length &&
+        keys.every((key) => same(a[key as keyof typeof a], b[key as keyof typeof b]));
+};
+
+/** Actions are made again for every card whenever the grid changes, but are mostly equal. */
+const sameAction = (a: unknown, b: unknown): boolean => Object.is(a, b) ||
+    (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((child, index) => sameAction(child, b[index]))) ||
+    (isValidElement(a) && isValidElement(b) && a.type === b.type && a.key === b.key && sameProps(a.props as object, b.props as object, sameAction));
+
+/** Long galleries are slow if every card is drawn again for each page. */
+export default memo(ImageCard, ({ action, ...before }, { action: nextAction, ...after }) =>
+    sameProps(before, after, Object.is) && sameAction(action, nextAction));

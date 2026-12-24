@@ -173,7 +173,7 @@ services:
             - "80:80"
             - "3000:3000"
         volumes:
-            - ./nginx.dev.conf:/etc/nginx/nginx.conf:roP
+            - ./nginx.dev.conf:/etc/nginx/nginx.conf:ro
         networks:
             - public
             - app-network

@@ -14,7 +14,7 @@ import { getGallerySelectionState, useGallerySelection } from "@/hooks/useGaller
 import usePreUpload from "@/hooks/usePreUpload";
 import useUploadedItems from "@/hooks/useUploadedItems";
 import { getGetDiscoverItemThumbnailUrl, getGetRawDiscoverItemUrl } from "@/lib/api/generated/client";
-import { DiscoverSource, ImageMetadata } from "@/lib/api/generated/model";
+import { DiscoverItem, DiscoverSource, ImageMetadata } from "@/lib/api/generated/model";
 import { Feed, FeedItem } from "@/lib/discover/feed";
 import { DISCOVER_SCOPE, selectionId } from "@/lib/discover/selection";
 import { recall, remember } from "@/lib/gallery/memory";
@@ -65,7 +65,9 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
         : all.filter(({ item }) => new Date(item.posted_at) <= new Date(heldAfter)), [all, heldAfter]);
     const byNumber = useMemo(() => new Map(all.map((entry) => [numberOf(entry), entry])), [all]);
     const { uploadedAs, onImageLoad } = useUploadedItems(scrollRef, byNumber);
-    const images = useMemo(() => items.map((entry): ImageMetadata => ({
+    // The same object for the same item, or the grid draws all of them again.
+    const [cards] = useState(() => new WeakMap<DiscoverItem, ImageMetadata>());
+    const toImage = (entry: FeedItem): ImageMetadata => ({
         id: numberOf(entry),
         width: entry.item.width,
         height: entry.item.height,
@@ -76,7 +78,12 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
         user_id: 0,
         uploaded_at: entry.item.posted_at,
         embedding_status: "",
-    })), [items]);
+    });
+    const images = useMemo(() => items.map((entry) => {
+        const image = cards.get(entry.item) ?? toImage(entry);
+        cards.set(entry.item, image);
+        return image;
+    }), [items, cards]);
     const sourceOf = (entry: FeedItem) => sources.find(({ id }) => id === entry.sourceId)!;
 
     const selected = selectedIds.flatMap((id) => byNumber.get(id) ?? []);
