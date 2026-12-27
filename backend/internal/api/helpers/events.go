@@ -18,5 +18,7 @@ func StartEvents(c *gin.Context) {
 	c.Header("Cache-Control", "no-cache, no-transform")
 	c.Header("X-Accel-Buffering", "no") // The same for nginx.
 	c.Status(http.StatusOK)
+	// Next.js holds back the headers until there is something after them.
+	_, _ = c.Writer.WriteString(": connected\n\n")
 	c.Writer.Flush()
 }
