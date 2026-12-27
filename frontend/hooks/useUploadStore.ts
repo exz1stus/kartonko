@@ -1,7 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { AccessVisibility, ImageMetadata } from "@/lib/api/generated/model";
-import { FileOrigin, fileOrigin, isSecret } from "@/lib/image/fileOrigins";
+import { FileOrigin, fileOrigin } from "@/lib/image/fileOrigins";
 import { UploadAction, UploadIntent, mergeUploadActions } from "@/lib/image/uploadIntent";
 
 export interface UploadItem {
@@ -26,10 +26,9 @@ export interface UploadItem {
 interface UploadStore {
     items: UploadItem[];
     commonActions: UploadAction[];
-    /** Of the images in the queue, except for those of secret sources. Null is the default of the user. */
+    /** Of every image in the queue. Null is the default of the user. */
     visibility: AccessVisibility | null;
-    /** Images of secret sources are private until the user chooses for them. */
-    setVisibility: (visibility: AccessVisibility, secret: boolean) => void;
+    setVisibility: (visibility: AccessVisibility) => void;
     hydrated: boolean;
     setHydrated: (hydrated: boolean) => void;
     setCommonActions: (actions: UploadAction[]) => void;
@@ -63,10 +62,7 @@ const useUploadStore = create<UploadStore>((set, get) => ({
     items: [],
     commonActions: [],
     visibility: null,
-    setVisibility: (visibility, secret) => set((state) => ({
-        visibility: secret ? state.visibility : visibility,
-        items: state.items.map((item) => isSecret(item.origin) === secret ? { ...item, visibility } : item),
-    })),
+    setVisibility: (visibility) => set((state) => ({ visibility, items: state.items.map((item) => ({ ...item, visibility })) })),
     hydrated: false,
     setHydrated: (hydrated) => set({ hydrated }),
     setCommonActions: (actions) => set((state) => ({
@@ -100,7 +96,6 @@ const useUploadStore = create<UploadStore>((set, get) => ({
                     dotIndex !== -1
                         ? file.name.substring(0, dotIndex)
                         : file.name;
-                const origin = fileOrigin(file);
                 items.push({
                     id: crypto.randomUUID(),
                     file,
@@ -110,8 +105,8 @@ const useUploadStore = create<UploadStore>((set, get) => ({
                     actions: commonActions,
                     completedActions: [],
                     notDuplicateOf: notDuplicateOf?.get(file),
-                    origin,
-                    visibility: isSecret(origin) ? "private" : state.visibility,
+                    origin: fileOrigin(file),
+                    visibility: state.visibility,
                 });
             });
             return { items: items.map((item) => ({ ...item, actions: commonActions })), commonActions };

@@ -397,8 +397,8 @@ func TestSecretSources(t *testing.T) {
 		path := fmt.Sprintf("/sources/%d/items/%d/save", source.ID, item)
 		return into[discoverapi.SaveResponse](ctx, ctx.discover(http.MethodPost, path, body, 2), http.StatusOK).Image.Visibility
 	}
-	require.Equal(t, access.Private, save(1, `{"tags":[]}`))
-	require.Equal(t, access.Public, save(2, `{"tags":[],"visibility":"public"}`), "if the user says so")
+	require.Equal(t, access.Public, save(1, `{"tags":[]}`), "what a user saves is shared")
+	require.Equal(t, access.Private, save(2, `{"tags":[],"visibility":"private"}`))
 
 	set := func(body string) access.Visibility {
 		return into[discoverapi.SyncResponse](ctx, ctx.discover(http.MethodPut, fmt.Sprintf("/sources/%d/sync", source.ID), body, 2), http.StatusOK).Visibility
@@ -409,6 +409,17 @@ func TestSecretSources(t *testing.T) {
 	_, own := ctx.QueryImagesWithResponse("library=true&limit=100", 2)
 	require.Len(t, own, 4)
 	ctx.AssertImageCount(1) // Others only see the one that was shared.
+}
+
+func TestSyncToPrivateBoard(t *testing.T) {
+	s, cleanup := newSyncTest(t, &timeline{oldest: 1, newest: 1})
+	defer cleanup()
+	for _, visibility := range []access.Visibility{access.Private, access.Public} {
+		board := into[boardapi.BoardResponse](s.TestContext, s.request(http.MethodPost, "/board", fmt.Sprintf(`{"name":"%s","visibility":"%s"}`, visibility, visibility), 2), http.StatusCreated)
+		require.Equal(t, visibility, s.set(fmt.Sprintf(`{"enabled":true,"tags":[],"board_id":%d}`, board.ID)).Visibility)
+		require.Equal(t, access.Public, s.set(fmt.Sprintf(`{"enabled":true,"tags":[],"board_id":%d,"visibility":"public"}`, board.ID)).Visibility, "if the user says so")
+	}
+	require.Equal(t, access.Public, s.set(`{"enabled":true,"tags":[]}`).Visibility)
 }
 
 func TestSync(t *testing.T) {

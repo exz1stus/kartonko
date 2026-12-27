@@ -10,7 +10,7 @@ import VisibilitySelect from "@/components/VisibilitySelect";
 import { useAuth } from "@/contexts/AuthContext";
 import { MessageKey, useTranslations } from "@/contexts/LocaleContext";
 import { getDiscoverSyncLog, listBoards, postTagsBatch, putDiscoverSync, runDiscoverSync } from "@/lib/api/generated/client";
-import { DiscoverSource, DiscoverSyncEntry, DiscoverSyncLog } from "@/lib/api/generated/model";
+import { BoardResponse, DiscoverSource, DiscoverSyncEntry, DiscoverSyncLog } from "@/lib/api/generated/model";
 import { imageIdPath } from "@/lib/image/imagePath";
 import { list, primaryButton, secondaryButton } from "@/components/controls";
 
@@ -111,6 +111,13 @@ export default function SyncSettings({ source, reload }: Props) {
         setSaved(true);
     });
 
+    const chooseBoard = (item: BoardResponse) => {
+        const chosen = board?.id !== item.id;
+        setBoard(chosen ? { id: item.id, name: item.name } : null);
+        // The field shows it, so the user can still share the images.
+        if (chosen && item.visibility === "private") setVisibility("private");
+    };
+
     const submit = (event: FormEvent) => {
         event.preventDefault();
         void save(sync?.enabled ?? true);
@@ -166,7 +173,7 @@ export default function SyncSettings({ source, reload }: Props) {
                     <summary className="cursor-pointer"><span className="font-medium">{t("sync.board")}</span> <span className="text-muted-foreground">{board?.name || t("sync.noBoard")}</span></summary>
                     <div className="flex flex-col pt-2 h-56">
                         <BoardSearchList renderBoard={(item) => (
-                            <button type="button" aria-pressed={board?.id === item.id} onClick={() => setBoard(board?.id === item.id ? null : { id: item.id, name: item.name })} className="flex justify-between items-center hover:bg-surface-20 px-3 py-2 rounded-lg w-full text-left">
+                            <button type="button" aria-pressed={board?.id === item.id} onClick={() => chooseBoard(item)} className="flex justify-between items-center hover:bg-surface-20 px-3 py-2 rounded-lg w-full text-left">
                                 <span className="truncate">{item.name}</span>{board?.id === item.id && <Check size={16} />}
                             </button>
                         )} />

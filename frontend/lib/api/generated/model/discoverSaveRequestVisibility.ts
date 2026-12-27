@@ -7,7 +7,7 @@
  */
 
 /**
- * If empty, private for a private source, and otherwise the default of the user.
+ * The default of the user if empty.
  */
 export type DiscoverSaveRequestVisibility = typeof DiscoverSaveRequestVisibility[keyof typeof DiscoverSaveRequestVisibility];
 

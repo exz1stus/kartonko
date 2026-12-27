@@ -1,6 +1,7 @@
 package discover
 
 import (
+	"cmp"
 	goerrors "errors"
 	"net/http"
 	"time"
@@ -203,8 +204,8 @@ func (h *Handler) SaveItem(c *gin.Context) {
 		img, existing, err := h.service.Save(c, user.ID, id, c.Param("item"), image.UploadRequest{
 			Tags:           request.Tags,
 			NotDuplicateOf: request.NotDuplicateOf,
-			Visibility:     request.Visibility,
-		}, user.DefaultVisibility)
+			Visibility:     cmp.Or(request.Visibility, user.DefaultVisibility),
+		})
 		return respondSaved(c, img, existing, err)
 	})
 }

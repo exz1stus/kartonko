@@ -468,7 +468,6 @@
   "boards.smartSearch": "Пребарување",
   "settings.visibility": "Кој може да ги види новите слики и табли",
   "upload.visibility": "Кој може да ги види сликите во овој ред",
-  "upload.visibilitySecret": "Кој може да ги види сликите од приватни извори во овој ред",
   "search.filter.source": "Сајт, канал или адреса од каде што е",
   "search.filter.visibility": "private, unlisted или public",
   "discover.web": "Веб-сајтови",

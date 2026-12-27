@@ -48,7 +48,8 @@ type SyncRequest struct {
 	// Backfill adds this many of the newest images that are already there. Nil
 	// changes nothing for a sync that has started.
 	Backfill *int
-	// Usual is the visibility if none is chosen and the source is not secret.
+	// Usual is the visibility if none is chosen, except for a secret source or
+	// a private board. Images from there or for there are private.
 	Usual access.Visibility
 }
 
@@ -58,7 +59,11 @@ func (s *Service) SetSync(ctx context.Context, userID, sourceID uint, request Sy
 	if err != nil {
 		return nil, err
 	}
-	request.Target.Visibility = s.visibility(source, request.Target.Visibility, request.Usual)
+	if request.Target.Visibility == "" {
+		if request.Target.Visibility, err = s.syncVisibility(ctx, source, request.Target.BoardID, request.Usual); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.checkSettings(ctx, userID, &request.Settings); err != nil {
 		return nil, err
 	}
@@ -88,6 +93,24 @@ func (s *Service) SetSync(ctx context.Context, userID, sourceID uint, request Sy
 	state.Enabled, state.Settings = request.Enabled, request.Settings
 	state.NextAt, state.LastError, state.Failures = time.Now(), "", 0
 	return state, s.sources.setSync(ctx, state)
+}
+
+// syncVisibility is that of images nobody looked at before they were added.
+func (s *Service) syncVisibility(ctx context.Context, source *Source, boardID uint, usual access.Visibility) (access.Visibility, error) {
+	if s.Secret(source) {
+		return access.Private, nil
+	}
+	if boardID == 0 {
+		return usual, nil
+	}
+	board, err := s.boards.Get(ctx, boardID, "")
+	if err != nil {
+		return "", err
+	}
+	if board.Visibility == access.Private {
+		return access.Private, nil
+	}
+	return usual, nil
 }
 
 func (s *Service) checkSettings(ctx context.Context, userID uint, settings *Settings) error {

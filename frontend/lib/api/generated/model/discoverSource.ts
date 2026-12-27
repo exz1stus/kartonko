@@ -11,7 +11,7 @@ export interface DiscoverSource {
   /** The source that shows the same images and is used instead, if any. */
   duplicate_of?: number;
   id: number;
-  /** Not for everybody, such as a private chat. Its images are private by default. */
+  /** Not for everybody, such as a private chat. Images that its sync adds are private by default. */
   private: boolean;
   provider: string;
   ref: string;

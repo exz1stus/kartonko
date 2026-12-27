@@ -4688,7 +4688,7 @@ const docTemplate = `{
                     }
                 },
                 "visibility": {
-                    "description": "If empty, private for a private source, and otherwise the default of the user.",
+                    "description": "The default of the user if empty.",
                     "enum": [
                         "private",
                         "unlisted",
@@ -4736,7 +4736,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "private": {
-                    "description": "Not for everybody, such as a private chat. Its images are private by default.",
+                    "description": "Not for everybody, such as a private chat. Images that its sync adds are private by default.",
                     "type": "boolean"
                 },
                 "provider": {

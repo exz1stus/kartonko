@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import useUploadStore, { UploadItem } from "@/hooks/useUploadStore";
 import { loadUploadQueue, saveUploadQueue } from "@/lib/image/uploadQueuePersistence";
-import { isSecret } from "@/lib/image/fileOrigins";
 import { useAuth } from "@/contexts/AuthContext";
 
 const sameFile = (first: UploadItem, second: UploadItem) =>
@@ -58,8 +57,8 @@ export default function UploadQueuePersistence() {
                     else mergedItems[duplicateIndex] = item;
                 }
                 const commonActions = [...new Map(mergedItems.flatMap((item) => item.actions).map((action) => [`${action.kind}:${action.boardId}`, action])).values()];
-                const visibility = useUploadStore.getState().visibility ?? mergedItems.find((item) => item.visibility && !isSecret(item.origin))?.visibility ?? null;
-                const queueItems = mergedItems.map((item) => ({ ...item, actions: commonActions, visibility: isSecret(item.origin) ? item.visibility : visibility }));
+                const visibility = useUploadStore.getState().visibility ?? mergedItems.find((item) => item.visibility)?.visibility ?? null;
+                const queueItems = mergedItems.map((item) => ({ ...item, actions: commonActions, visibility }));
                 useUploadStore.setState({ items: queueItems, commonActions, visibility, hydrated: true });
                 unsubscribe = useUploadStore.subscribe((state) => {
                     saveLatest(state.items);

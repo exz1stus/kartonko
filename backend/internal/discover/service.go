@@ -1,7 +1,6 @@
 package discover
 
 import (
-	"cmp"
 	"context"
 	stderrors "errors"
 	"fmt"
@@ -388,14 +387,12 @@ func (s *Service) WriteFile(ctx context.Context, userID, sourceID uint, itemID s
 
 // Save uploads an item as it is now. If the same image is already there, it
 // returns that one and existing is true. It fails with an image.DuplicateError
-// if the user has to decide. Usual is the visibility if the request has none and
-// the source is not secret.
-func (s *Service) Save(ctx context.Context, userID, sourceID uint, itemID string, req image.UploadRequest, usual access.Visibility) (img *image.ImageMetadata, existing bool, err error) {
+// if the user has to decide.
+func (s *Service) Save(ctx context.Context, userID, sourceID uint, itemID string, req image.UploadRequest) (img *image.ImageMetadata, existing bool, err error) {
 	source, provider, err := s.open(ctx, userID, sourceID)
 	if err != nil {
 		return nil, false, err
 	}
-	req.Visibility = s.visibility(source, req.Visibility, usual)
 	item, err := s.reader.current(ctx, provider, source.Ref, itemID)
 	if err != nil {
 		return nil, false, err
@@ -463,15 +460,6 @@ func (s *Service) Secret(source *Source) bool {
 	_, personal := s.providers[source.Provider].(Personal)
 	discreet, ok := s.providers[source.Provider].(Discreet)
 	return private || personal || ok && discreet.Secret(source.Ref)
-}
-
-// visibility is what the user chose, or else their default. Images of a secret
-// source are only shared if the user says so.
-func (s *Service) visibility(source *Source, chosen, usual access.Visibility) access.Visibility {
-	if chosen == "" && s.Secret(source) {
-		return access.Private
-	}
-	return cmp.Or(chosen, usual)
 }
 
 // origin describes an item. Only what everybody can open is public.

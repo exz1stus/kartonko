@@ -157,7 +157,7 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
                     // The upload queue recognises files that it already has by this.
                     lastModified: new Date(entry.item.posted_at).getTime(),
                 });
-                setFileOrigin(file, { sourceId: entry.sourceId, itemId: entry.item.id, secret: sourceOf(entry).private });
+                setFileOrigin(file, { sourceId: entry.sourceId, itemId: entry.item.id });
                 return file;
             }));
             await queueUpload(files, { background: true });

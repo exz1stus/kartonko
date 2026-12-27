@@ -206,7 +206,7 @@ export interface DiscoverReviewCount {
 }
 
 /**
- * If empty, private for a private source, and otherwise the default of the user.
+ * The default of the user if empty.
  */
 export type DiscoverSaveRequestVisibility = typeof DiscoverSaveRequestVisibility[keyof typeof DiscoverSaveRequestVisibility];
 
@@ -221,7 +221,7 @@ export interface DiscoverSaveRequest {
   /** Similar images that the user says are different. */
   not_duplicate_of?: number[];
   tags: string[];
-  /** If empty, private for a private source, and otherwise the default of the user. */
+  /** The default of the user if empty. */
   visibility?: DiscoverSaveRequestVisibility;
 }
 
@@ -252,7 +252,7 @@ export interface DiscoverSource {
   /** The source that shows the same images and is used instead, if any. */
   duplicate_of?: number;
   id: number;
-  /** Not for everybody, such as a private chat. Its images are private by default. */
+  /** Not for everybody, such as a private chat. Images that its sync adds are private by default. */
   private: boolean;
   provider: string;
   ref: string;
