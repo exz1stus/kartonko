@@ -7,6 +7,7 @@ import FilePreview from "./FilePreview";
 import TagSelector from "../Tags/TagSelector";
 import Scrollbar from "../template/Scrollbar";
 import { cn } from "@/lib/utils";
+import { hasDialog, isCommand, isTyping } from "@/lib/keys";
 import { beginSelection, extendSelection, SelectionGesture } from "@/lib/image/rangeSelection";
 import { useTranslations } from "@/contexts/LocaleContext";
 
@@ -66,14 +67,11 @@ const ImageCarousel = ({
     // --- KEYBOARD SHORTCUTS ---
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (
-                e.target instanceof HTMLInputElement ||
-                e.target instanceof HTMLTextAreaElement
-            ) {
-                return;
-            }
+            if (e.defaultPrevented || isTyping(e.target) || hasDialog()) return;
 
-            if (e.ctrlKey || e.metaKey) {
+            if (e.key === "Escape") {
+                setSelectedIndices([]);
+            } else if (isCommand(e)) {
                 if (e.key.toLowerCase() === "a") {
                     e.preventDefault();
                     setSelectedIndices(images.map((_, i) => i));
@@ -99,7 +97,7 @@ const ImageCarousel = ({
             selected: selectedIndices,
             anchor: lastSelectedIndex,
             shift: e.shiftKey,
-            additive: e.ctrlKey || e.metaKey,
+            additive: isCommand(e),
         });
         setSelectedIndices(result.selected);
         setSelectionGesture(result.gesture);
@@ -130,6 +128,7 @@ const ImageCarousel = ({
 
     return (
         <div
+            data-upload-queue={selectedIndices.length}
             className={cn(
                 "flex flex-col gap-4 p-4 border-t w-full min-h-0 select-none shrink-0",
                 "lg:border-t-0 lg:border-l lg:w-[20%]",
@@ -185,6 +184,7 @@ const ImageCarousel = ({
                     return (
                         <div
                             key={img.id}
+                            data-queue-item
                             onMouseDown={(e) => handleMouseDown(idx, e)}
                             onMouseEnter={() => handleMouseEnter(idx)}
                             className={`relative group shrink-0 w-16 h-16 lg:w-full lg:h-20 rounded-xl overflow-hidden border-2 cursor-pointer transition-all ${

@@ -1,5 +1,6 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import useHeldKeys from "@/hooks/useHeldKeys";
 
 interface Props {
     tag: string;
@@ -8,33 +9,16 @@ interface Props {
 }
 
 const TagElement: React.FC<Props> = ({ tag, removeTag, className }) => {
-    const [deleteKeyPressed, setDeleteKeyPressed] = useState(false);
     const [hovered, setHovered] = useState(false);
 
     const interactive = removeTag !== undefined;
+    const deleteKeyPressed = useHeldKeys((held) => interactive && held.command);
 
     const handleOnClick = () => {
         if (deleteKeyPressed) {
             removeTag?.(tag);
         }
     };
-
-    useEffect(() => {
-        if (!interactive) return;
-
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.ctrlKey || e.metaKey) setDeleteKeyPressed(true);
-        };
-        const handleKeyUp = (e: KeyboardEvent) => {
-            if (!e.ctrlKey && !e.metaKey) setDeleteKeyPressed(false);
-        };
-        window.addEventListener("keydown", handleKeyDown);
-        window.addEventListener("keyup", handleKeyUp);
-        return () => {
-            window.removeEventListener("keydown", handleKeyDown);
-            window.removeEventListener("keyup", handleKeyUp);
-        };
-    }, [interactive]);
 
     return (
         <div
@@ -43,6 +27,7 @@ const TagElement: React.FC<Props> = ({ tag, removeTag, className }) => {
             ${deleteKeyPressed && hovered ? "line-through text-red-500" : ""}
             ${interactive ? "cursor-pointer" : ""}
             ${className}`}
+            data-removable-tag={interactive || undefined}
             onMouseOver={() => {
                 if (!hovered) setHovered(true);
             }}

@@ -21,6 +21,7 @@ import CaptchaButton from "@/components/UploadImage/CaptchaButton";
 import { useShallow } from "zustand/react/shallow";
 import ImageCarousel from "@/components/UploadImage/ImageCarousel";
 import { cn } from "@/lib/utils";
+import { hasDialog, isTyping } from "@/lib/keys";
 import { ImageDuplicate } from "@/lib/api/generated/model";
 import { takeBatch } from "@/lib/image/uploadBatches";
 import { ImageBatchUploadRequest, createUploadSession, uploadImageBatch } from "@/lib/image/upload";
@@ -144,12 +145,7 @@ const UploadPage = () => {
 
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
-            if (
-                e.target instanceof HTMLInputElement ||
-                e.target instanceof HTMLTextAreaElement
-            ) {
-                return;
-            }
+            if (isTyping(e.target) || hasDialog()) return;
             if (e.key === "Delete" && !e.repeat && selectedIndices.length > 0) {
                 e.preventDefault();
                 removeSelectedImages();

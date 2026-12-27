@@ -62,6 +62,7 @@ const DragDropZone = ({ children, onFilesDropped, onImagesDropped, className = "
 
     return (
         <div
+            data-drop-zone
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}

@@ -8,6 +8,7 @@ import { useDialog } from "@/contexts/AlertDialogContext";
 import { deleteImage, getImage } from "@/lib/api/generated/client";
 import ApiError from "@/lib/api/error";
 import { notifyImagesDeleted } from "@/lib/image/deletedImages";
+import { hasDialog, isCommand, isTyping } from "@/lib/keys";
 import ImageDropTarget from "./ImageDropTarget";
 import { addImagesToBoard } from "@/lib/image/addImagesToBoard";
 import { toast } from "sonner";
@@ -89,10 +90,8 @@ function GalleryBoardTrayContent({ scope, selectedIds, draggingIds }: { scope: s
 
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
-            const target = event.target;
-            if (!selectedIds.length || !canDelete || event.key !== "Delete" || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
-                target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ||
-                (target instanceof HTMLElement && target.isContentEditable)) return;
+            if (!selectedIds.length || !canDelete || event.key !== "Delete" || event.repeat || isCommand(event) || event.altKey ||
+                isTyping(event.target) || hasDialog()) return;
             event.preventDefault();
             void deleteSelected();
         };

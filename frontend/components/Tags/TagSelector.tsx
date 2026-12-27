@@ -186,7 +186,9 @@ const TagSelector = forwardRef<TagSelectorRef, Props>(
 
             if (!keys.includes(e.key)) disableAutocomplete.current = false;
 
-            switch (e.key) {
+            // Enter adds a tag too, as in other fields. Without a text it is left to the form.
+            const key = e.key === "Enter" && !e.nativeEvent.isComposing && query.trim() ? complete : e.key;
+            switch (key) {
                 case comma:
                 case complete:
                     e.preventDefault();
@@ -266,6 +268,7 @@ const TagSelector = forwardRef<TagSelectorRef, Props>(
                                 setActive(false);
                                 onBlur?.();
                             }}
+                            data-tag-input
                             onKeyDown={handleKeyDown}
                             autoComplete="off"
                             spellCheck={false}

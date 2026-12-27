@@ -18,6 +18,8 @@ function getRemotePattern(urlStr: string | undefined) {
 }
 
 const nextConfig: NextConfig = {
+    // Its button covers the hints in the footer. Errors are shown anyway.
+    devIndicators: false,
     env: {
         API_ORIGIN: process.env.NEXT_PUBLIC_API_ORIGIN,
         API_LOCAL: process.env.API_LOCAL,

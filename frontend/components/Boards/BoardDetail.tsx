@@ -15,6 +15,7 @@ import {
     listBoardImages,
     patchBoard,
 } from "@/lib/api/generated/client";
+import useHeldKeys from "@/hooks/useHeldKeys";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDialog } from "@/contexts/AlertDialogContext";
 import useInfiniteScroll from "@/hooks/useInfiniteScroll";
@@ -54,7 +55,7 @@ export default function BoardDetail({
     const confirm = useDialog();
     const [board, setBoard] = useState(initialBoard);
     const [editing, setEditing] = useState(false);
-    const [ctrlHeld, setCtrlHeld] = useState(false);
+    const ctrlHeld = useHeldKeys((held) => held.command);
     const [adding, setAdding] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -77,26 +78,6 @@ export default function BoardDetail({
     const canEdit =
         !!user && (user.id === board.user_id || user.privilege === "Moderator");
     const showDeleteActions = canEdit && (editing || ctrlHeld);
-    useEffect(() => {
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.ctrlKey || event.key === "Control") setCtrlHeld(true);
-        };
-        const onKeyUp = (event: KeyboardEvent) => setCtrlHeld(event.ctrlKey);
-        const reset = () => setCtrlHeld(false);
-        const onVisibilityChange = () => {
-            if (document.hidden) reset();
-        };
-        window.addEventListener("keydown", onKeyDown);
-        window.addEventListener("keyup", onKeyUp);
-        window.addEventListener("blur", reset);
-        document.addEventListener("visibilitychange", onVisibilityChange);
-        return () => {
-            window.removeEventListener("keydown", onKeyDown);
-            window.removeEventListener("keyup", onKeyUp);
-            window.removeEventListener("blur", reset);
-            document.removeEventListener("visibilitychange", onVisibilityChange);
-        };
-    }, []);
     const fetchPage = useCallback(
         (query: string, cursor: number, limit: number) => {
             const parsed = JSON.parse(query) as SearchQuery;
