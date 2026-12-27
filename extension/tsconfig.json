@@ -1,0 +1,8 @@
+{
+    "extends": "./.wxt/tsconfig.json",
+    // The tests run in Node, whose types would hide mistakes in browser code.
+    "exclude": [".output", "node_modules", "**/*.test.ts"],
+    "compilerOptions": {
+        "allowImportingTsExtensions": true
+    }
+}

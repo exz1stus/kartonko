@@ -11,6 +11,7 @@ instructions for every coding agent. `CLAUDE.md` only imports this file.
 | `frontend/` | Web app | Next.js App Router, React, Tailwind |
 | `embeddings/` | Text and image embedding API, vectors in Qdrant | Python, FastAPI, PyTorch |
 | `tgbot/` | Telegram bot | Go |
+| `extension/` | Chrome extension, see its `README.md` | TypeScript, WXT |
 | `deploy/` | Compose files, nginx, SQL to run by hand | Docker |
 
 - `backend/internal/<domain>/` holds models, repositories and services. HTTP
@@ -44,6 +45,10 @@ docker exec frontend npx eslint app components hooks lib
 
 # Telegram bot
 docker run --rm -v "$PWD/tgbot:/app" -w /app golang:1.26.0 sh -c 'go vet ./... && go test ./...'
+
+# Browser extension: types, tests, build
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/extension:/app" -w /app \
+  node:24-alpine sh -c 'npm ci && npm run check && npm test && npm run build'
 ```
 
 ESLint already reports 4 errors (2026-12-23); do not add more. If `tsc` cannot
