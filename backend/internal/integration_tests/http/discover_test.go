@@ -231,7 +231,7 @@ func TestDiscoverSave(t *testing.T) {
 	require.Equal(t, saved.Image.ID, conflict.Duplicates[0].Image.ID)
 	ctx.AssertImageCount(1)
 
-	ctx.Embeddings.SetCompareScore(0.95)
+	ctx.Embeddings.SetCompareScore(1)
 	require.True(t, save("2", `{"tags":[]}`, http.StatusOK).Existing)
 	ctx.AssertImageCount(1)
 
