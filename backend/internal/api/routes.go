@@ -22,12 +22,14 @@ func (api *Api) InitRoutes(identify, authMiddleware gin.HandlerFunc) {
 	r := api.router
 
 	r.Use(cors.New(cors.Config{
-		AllowOrigins:     []string{env.GetEnvString("FRONTEND_ORIGIN"), env.GetEnvString("API_ORIGIN")},
-		AllowMethods:     []string{"GET", "POST", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
-		ExposeHeaders:    []string{"Content-Length"},
-		AllowCredentials: true,
-		MaxAge:           12 * time.Hour,
+		AllowOrigins: []string{env.GetEnvString("FRONTEND_ORIGIN"), env.GetEnvString("API_ORIGIN")},
+		// The frontend passes requests on from its own address, whatever that is.
+		AllowOriginWithContextFunc: isSameOrigin,
+		AllowMethods:               []string{"GET", "POST", "OPTIONS"},
+		AllowHeaders:               []string{"Origin", "Content-Type", "Authorization"},
+		ExposeHeaders:              []string{"Content-Length"},
+		AllowCredentials:           true,
+		MaxAge:                     12 * time.Hour,
 	}))
 
 	r.Use(HeadBypassMiddleware)
