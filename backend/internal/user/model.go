@@ -1,6 +1,8 @@
 package user
 
 import (
+	"server/internal/access"
+
 	"gorm.io/gorm"
 )
 
@@ -24,6 +26,8 @@ type User struct {
 	Provider       string    `gorm:"uniqueIndex:idx_provider_provider_id"`
 	ProviderID     *string   `gorm:"uniqueIndex:idx_provider_provider_id"`
 	PictureURL     string    `json:"picture_url"`
+	// DefaultVisibility is that of new images and boards.
+	DefaultVisibility access.Visibility `json:"default_visibility" gorm:"not null;default:private"`
 }
 
 func (user *User) IsOauth() bool {

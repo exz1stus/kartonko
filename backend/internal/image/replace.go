@@ -26,7 +26,7 @@ func (s *imageService) Replace(ctx context.Context, userID, imageID uint, format
 	if hash == img.Hash {
 		return img, nil
 	}
-	exists, err := s.images.ExistsByHash(ctx, hash)
+	exists, err := s.images.ExistsByHash(ctx, img.UserID, hash)
 	if err != nil {
 		return nil, fmt.Errorf("check duplicate hash: %w", err)
 	}

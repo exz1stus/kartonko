@@ -25,6 +25,9 @@ const (
 	maxHashCandidates    = 5
 	maxVectorCandidates  = 10
 	maxPendingCandidates = 5
+	// foreignVectors is how many times more vectors are looked up, because those
+	// of other users are among them.
+	foreignVectors = 10
 
 	// Two unrelated images differ in about 32 bits.
 	candidateHashDistance = 12
@@ -56,7 +59,8 @@ func (e *DuplicateError) Unwrap() error {
 	return errors.ErrSimilarImage
 }
 
-// DuplicateFinder looks for uploaded images that a new one was made from.
+// DuplicateFinder looks for images of the viewer that a new one was made from.
+// Others may have the same image, because everybody has their own library.
 type DuplicateFinder interface {
 	// Find returns the images that data may be a copy of, best match first.
 	Find(ctx context.Context, data []byte) ([]Duplicate, error)
@@ -77,18 +81,19 @@ func (f *duplicateFinder) Find(ctx context.Context, data []byte) ([]Duplicate, e
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", errors.ErrUnsupportedFormat, err)
 	}
-	near, pending, err := f.hashCandidates(ctx, hash)
+	near, pending, own, err := f.hashCandidates(ctx, hash)
 	if err != nil {
 		return nil, fmt.Errorf("look up similar hashes: %w", err)
 	}
 
 	ids := slices.Concat(near, pending)
-	vectorIDs, err := f.embeddings.NearestImages(ctx, data, maxVectorCandidates)
+	vectorIDs, err := f.embeddings.NearestImages(ctx, data, maxVectorCandidates*foreignVectors)
 	if err != nil {
 		// Uploads must not depend on the embedding service being up.
 		log.Printf("duplicate check without embeddings: %v", err)
 	}
-	ids = append(ids, vectorIDs...)
+	vectorIDs = slices.DeleteFunc(vectorIDs, func(id uint) bool { return !own[id] })
+	ids = append(ids, vectorIDs[:min(len(vectorIDs), maxVectorCandidates)]...)
 	slices.Sort(ids)
 	ids = slices.Compact(ids)
 	if len(ids) == 0 {
@@ -116,18 +121,20 @@ func (f *duplicateFinder) Find(ctx context.Context, data []byte) ([]Duplicate, e
 }
 
 // hashCandidates returns the images with the closest perceptual hashes, and the
-// newest images that cannot be found by their embedding yet.
-func (f *duplicateFinder) hashCandidates(ctx context.Context, hash int64) (near, pending []uint, err error) {
+// newest images that cannot be found by their embedding yet. own has all images.
+func (f *duplicateFinder) hashCandidates(ctx context.Context, hash int64) (near, pending []uint, own map[uint]bool, err error) {
 	fingerprints, err := f.images.Fingerprints(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
+	own = make(map[uint]bool, len(fingerprints))
 	type match struct {
 		id       uint
 		distance int
 	}
 	var matches []match
 	for _, image := range fingerprints {
+		own[image.ID] = true
 		if image.PerceptualHash != nil {
 			if distance := hashDistance(hash, *image.PerceptualHash); distance <= candidateHashDistance {
 				matches = append(matches, match{image.ID, distance})
@@ -141,7 +148,7 @@ func (f *duplicateFinder) hashCandidates(ctx context.Context, hash int64) (near,
 	for _, match := range matches[:min(len(matches), maxHashCandidates)] {
 		near = append(near, match.id)
 	}
-	return near, pending, nil
+	return near, pending, own, nil
 }
 
 func (f *duplicateFinder) score(ctx context.Context, data []byte, images []ImageMetadata) ([]float64, error) {

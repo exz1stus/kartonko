@@ -17,7 +17,7 @@ type Handler interface {
 	RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterGroup)
 }
 
-func (api *Api) InitRoutes(authMiddleware gin.HandlerFunc) {
+func (api *Api) InitRoutes(identify, authMiddleware gin.HandlerFunc) {
 	api.router = gin.Default()
 	r := api.router
 
@@ -31,6 +31,7 @@ func (api *Api) InitRoutes(authMiddleware gin.HandlerFunc) {
 	}))
 
 	r.Use(HeadBypassMiddleware)
+	r.Use(identify)
 
 	protected := r.Group("/", authMiddleware)
 

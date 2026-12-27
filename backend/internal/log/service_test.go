@@ -40,7 +40,7 @@ func TestRevertTagChanges(t *testing.T) {
 				data = map[string]string{"before": "original", "after": "renamed"}
 			}
 			require.NoError(t, service.Log(db, action, "tag", actor.ID, entryTag.ID, data))
-			entries, err := service.GetEntries(0, 10)
+			entries, err := service.GetEntries(actor.ID, 0, 10)
 			require.NoError(t, err)
 			require.Len(t, entries, 1)
 			require.NotNil(t, entries[0].Actor)
@@ -59,7 +59,7 @@ func TestRevertTagChanges(t *testing.T) {
 			}
 			_, err = service.Revert(entries[0].ID, actor.ID)
 			require.Error(t, err)
-			entries, err = service.GetEntries(0, 10)
+			entries, err = service.GetEntries(actor.ID, 0, 10)
 			require.NoError(t, err)
 			require.Len(t, entries, 2)
 			require.Equal(t, "revert", entries[0].Action)
@@ -81,7 +81,7 @@ func TestRevertRejectsChangedTag(t *testing.T) {
 	require.NoError(t, db.Create(&entryTag).Error)
 	service := log.NewLogService(log.NewLogRepository(db), db, nil, nil)
 	require.NoError(t, service.Log(db, "update", "tag", actor.ID, entryTag.ID, map[string]string{"before": "old", "after": "intermediate"}))
-	entries, err := service.GetEntries(0, 10)
+	entries, err := service.GetEntries(actor.ID, 0, 10)
 	require.NoError(t, err)
 	_, err = service.Revert(entries[0].ID, actor.ID)
 	require.Error(t, err)
@@ -97,8 +97,8 @@ func TestRevertBoardMembership(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, db.AutoMigrate(&user.User{}, &log.AuditEntry{}, &log.AuditGroup{}))
 			for _, statement := range []string{
-				"CREATE TABLE boards (id integer primary key, deleted_at datetime)",
-				"CREATE TABLE image_metadata (id integer primary key, deleted_at datetime)",
+				"CREATE TABLE boards (id integer primary key, deleted_at datetime, visibility text)",
+				"CREATE TABLE image_metadata (id integer primary key, deleted_at datetime, visibility text)",
 				"CREATE TABLE board_items (id integer primary key, board_id integer, image_id integer, created_at datetime)",
 				"INSERT INTO boards (id) VALUES (4)",
 				"INSERT INTO image_metadata (id) VALUES (7)",
@@ -112,7 +112,7 @@ func TestRevertBoardMembership(t *testing.T) {
 			require.NoError(t, db.Create(&actor).Error)
 			service := log.NewLogService(log.NewLogRepository(db), db, nil, nil)
 			require.NoError(t, service.Log(db, action, "board", actor.ID, 4, map[string]any{"image_id": 7, "board_name": "Example"}))
-			entries, err := service.GetEntries(0, 10)
+			entries, err := service.GetEntries(actor.ID, 0, 10)
 			require.NoError(t, err)
 			_, err = service.Revert(entries[0].ID, actor.ID)
 			require.NoError(t, err)
@@ -149,7 +149,7 @@ func TestRevertImageUpload(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	require.NoError(t, db.AutoMigrate(&user.User{}, &log.AuditEntry{}, &log.AuditGroup{}, &processing.Job{}))
-	require.NoError(t, db.Exec("CREATE TABLE image_metadata (id integer primary key, filename text, hash text, format text, deleted_at datetime)").Error)
+	require.NoError(t, db.Exec("CREATE TABLE image_metadata (id integer primary key, filename text, hash text, format text, deleted_at datetime, visibility text)").Error)
 	require.NoError(t, db.Exec("INSERT INTO image_metadata (id, filename, hash, format) VALUES (7, 'photo.jpg', 'hash-value', 'jpeg')").Error)
 	actor := user.User{Username: "moderator", Privilege: user.Moderator}
 	require.NoError(t, db.Create(&actor).Error)
@@ -157,7 +157,7 @@ func TestRevertImageUpload(t *testing.T) {
 	embeddings := &imageEmbeddingCleaner{}
 	service := log.NewLogService(log.NewLogRepository(db), db, objects, embeddings)
 	require.NoError(t, service.Log(db, "create", "image", actor.ID, 7, map[string]string{"name": "photo.jpg"}))
-	entries, err := service.GetEntries(0, 10)
+	entries, err := service.GetEntries(actor.ID, 0, 10)
 	require.NoError(t, err)
 	result, err := service.Revert(entries[0].ID, actor.ID)
 	require.NoError(t, err)
@@ -176,7 +176,7 @@ func TestRevertImageUploadAfterRename(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	require.NoError(t, db.AutoMigrate(&user.User{}, &log.AuditEntry{}, &log.AuditGroup{}, &processing.Job{}))
-	require.NoError(t, db.Exec("CREATE TABLE image_metadata (id integer primary key, filename text, hash text, format text, deleted_at datetime)").Error)
+	require.NoError(t, db.Exec("CREATE TABLE image_metadata (id integer primary key, filename text, hash text, format text, deleted_at datetime, visibility text)").Error)
 	require.NoError(t, db.Exec("INSERT INTO image_metadata (id, filename, hash, format) VALUES (7, 'renamed.jpg', 'hash-value', 'jpeg')").Error)
 	actor := user.User{Username: "moderator"}
 	require.NoError(t, db.Create(&actor).Error)
@@ -184,7 +184,7 @@ func TestRevertImageUploadAfterRename(t *testing.T) {
 	embeddings := &imageEmbeddingCleaner{}
 	service := log.NewLogService(log.NewLogRepository(db), db, objects, embeddings)
 	require.NoError(t, service.Log(db, "create", "image", actor.ID, 7, map[string]string{"name": "photo.jpg"}))
-	entries, err := service.GetEntries(0, 10)
+	entries, err := service.GetEntries(actor.ID, 0, 10)
 	require.NoError(t, err)
 	_, err = service.Revert(entries[0].ID, actor.ID)
 	require.NoError(t, err)

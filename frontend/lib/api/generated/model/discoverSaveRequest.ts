@@ -5,9 +5,12 @@
  * kartonko web server
  * OpenAPI spec version: 1.0
  */
+import type { DiscoverSaveRequestVisibility } from './discoverSaveRequestVisibility';
 
 export interface DiscoverSaveRequest {
   /** Similar images that the user says are different. */
   not_duplicate_of?: number[];
   tags: string[];
+  /** The default of the user if empty. */
+  visibility?: DiscoverSaveRequestVisibility;
 }

@@ -40,6 +40,15 @@ export interface BoardItemPostRequest {
   image_id: number;
 }
 
+export type AccessVisibility = typeof AccessVisibility[keyof typeof AccessVisibility];
+
+
+export const AccessVisibility = {
+  Private: 'private',
+  Unlisted: 'unlisted',
+  Public: 'public',
+} as const;
+
 export interface ImageMetadata {
   embedding_status: string;
   filename: string;
@@ -50,6 +59,7 @@ export interface ImageMetadata {
   tags: string[];
   uploaded_at: string;
   user_id: number;
+  visibility: AccessVisibility;
   width: number;
 }
 
@@ -59,14 +69,33 @@ export interface BoardItemResponse {
   image_metadata: ImageMetadata;
 }
 
+export interface BoardSearch {
+  filter?: string;
+  prefix?: string;
+  semantic?: string;
+  tags?: string[];
+  text?: string;
+  username?: string;
+}
+
 export interface BoardPatchRequest {
   description?: string;
   name?: string;
+  /** Search can only change on smart boards. */
+  search?: BoardSearch;
+  visibility?: AccessVisibility;
 }
 
 export interface BoardPostRequest {
   description: string;
   name: string;
+  /**
+     * Search makes a smart board, which shows what matches in the library of its
+     * owner.
+     */
+  search?: BoardSearch;
+  /** Private, unlisted or public. The default of the user if empty. */
+  visibility?: AccessVisibility;
 }
 
 export interface BoardResponse {
@@ -74,8 +103,24 @@ export interface BoardResponse {
   id: number;
   image_count: number;
   name: string;
+  /** Only smart boards have a search. Images cannot be added to them. */
+  search?: BoardSearch;
   slug: string;
   user_id: number;
+  visibility: AccessVisibility;
+}
+
+export type DiscoverDecisionDecision = typeof DiscoverDecisionDecision[keyof typeof DiscoverDecisionDecision];
+
+
+export const DiscoverDecisionDecision = {
+  keep: 'keep',
+  replace: 'replace',
+  skip: 'skip',
+} as const;
+
+export interface DiscoverDecision {
+  decision: DiscoverDecisionDecision;
 }
 
 export interface DiscoverFeed {
@@ -120,10 +165,60 @@ export interface DiscoverPageEvent {
   source_id: number;
 }
 
+export interface ImageOrigin {
+  added_at: string;
+  caption: string;
+  posted_at?: string;
+  /** Kind of the source, or url for an image that was added by its address. */
+  provider: string;
+  /** Everybody who sees the image also sees this origin. */
+  public: boolean;
+  /** Name of the source. */
+  title: string;
+  /** Address of the post. Empty if it has none. */
+  url: string;
+}
+
+export interface ImageDuplicate {
+  /** The image cannot be uploaded. Otherwise the user can say it is different. */
+  certain: boolean;
+  image: ImageMetadata;
+  /** How much of the image is the same, from 0 to 1. */
+  score: number;
+}
+
+export interface DiscoverReview {
+  format: string;
+  height: number;
+  id: number;
+  origin: ImageOrigin;
+  /** The images it looks like, best match first. Empty if they were deleted. */
+  similar: ImageDuplicate[];
+  width: number;
+}
+
+export interface DiscoverReviewCount {
+  count: number;
+}
+
+/**
+ * The default of the user if empty.
+ */
+export type DiscoverSaveRequestVisibility = typeof DiscoverSaveRequestVisibility[keyof typeof DiscoverSaveRequestVisibility];
+
+
+export const DiscoverSaveRequestVisibility = {
+  private: 'private',
+  unlisted: 'unlisted',
+  public: 'public',
+} as const;
+
 export interface DiscoverSaveRequest {
   /** Similar images that the user says are different. */
   not_duplicate_of?: number[];
   tags: string[];
+  /** The default of the user if empty. */
+  visibility?: DiscoverSaveRequestVisibility;
 }
 
 export interface DiscoverSaveResponse {
@@ -132,12 +227,31 @@ export interface DiscoverSaveResponse {
   image: ImageMetadata;
 }
 
+export interface DiscoverSync {
+  /** Older images that are left to add. */
+  backfill: number;
+  board_id: number;
+  enabled: boolean;
+  exclude: string;
+  formats: string[];
+  include: string;
+  last_at?: string;
+  /** Why the last run failed. Empty if it did not. */
+  last_error: string;
+  min_side: number;
+  next_at: string;
+  tags: string[];
+  visibility: AccessVisibility;
+}
+
 export interface DiscoverSource {
   /** The source that shows the same images and is used instead, if any. */
   duplicate_of?: number;
   id: number;
   provider: string;
   ref: string;
+  /** Missing if the source was never synced. */
+  sync?: DiscoverSync;
   title: string;
 }
 
@@ -145,6 +259,75 @@ export interface DiscoverSourceRequest {
   provider: string;
   /** A name or link, as the user typed it. */
   ref: string;
+}
+
+export type DiscoverSyncEntryStatus = typeof DiscoverSyncEntryStatus[keyof typeof DiscoverSyncEntryStatus];
+
+
+export const DiscoverSyncEntryStatus = {
+  saved: 'saved',
+  review: 'review',
+  dismissed: 'dismissed',
+  filtered: 'filtered',
+  failed: 'failed',
+} as const;
+
+export interface DiscoverSyncEntry {
+  at: string;
+  id: number;
+  image_id?: number;
+  origin: ImageOrigin;
+  /**
+     * For dismissed: deleted, skipped. For filtered: include, exclude, format,
+     * size. For failed, an error message.
+     */
+  reason: string;
+  status: DiscoverSyncEntryStatus;
+}
+
+/**
+ * How many images were handled so far, by status.
+ */
+export type DiscoverSyncLogCounts = {[key: string]: number};
+
+export interface DiscoverSyncLog {
+  /** How many images were handled so far, by status. */
+  counts: DiscoverSyncLogCounts;
+  entries: DiscoverSyncEntry[];
+}
+
+/**
+ * The default of the user if empty.
+ */
+export type DiscoverSyncRequestVisibility = typeof DiscoverSyncRequestVisibility[keyof typeof DiscoverSyncRequestVisibility];
+
+
+export const DiscoverSyncRequestVisibility = {
+  private: 'private',
+  unlisted: 'unlisted',
+  public: 'public',
+} as const;
+
+export interface DiscoverSyncRequest {
+  /**
+     * Adds this many of the newest images that are already there. Leave it out to
+     * go on from where the sync is.
+     */
+  backfill?: number;
+  /** Board for the images, 0 for none. */
+  board_id: number;
+  enabled: boolean;
+  /** The caption must not have any of these. */
+  exclude: string;
+  /** Formats such as jpg. Empty for all. */
+  formats: string[];
+  /** Words separated by commas. The caption has to have one of these. */
+  include: string;
+  /** Shortest allowed shorter side in pixels. */
+  min_side: number;
+  tags: string[];
+  /** The default of the user if empty. */
+  visibility?: DiscoverSyncRequestVisibility;
 }
 
 export interface DiscoverTelegramChat {
@@ -222,14 +405,6 @@ export interface ErrorResponse {
   error: string;
 }
 
-export interface ImageDuplicate {
-  /** The image cannot be uploaded. Otherwise the user can say it is different. */
-  certain: boolean;
-  image: ImageMetadata;
-  /** How much of the image is the same, from 0 to 1. */
-  score: number;
-}
-
 export interface ImageDuplicateError {
   duplicates: ImageDuplicate[];
   error: string;
@@ -243,6 +418,8 @@ export interface ImageError {
 export interface ImagePatchRequest {
   filename?: string;
   tags?: string[];
+  /** Visibility is private, unlisted or public. */
+  visibility?: AccessVisibility;
 }
 
 export interface ImagePostBatchResult {
@@ -276,6 +453,50 @@ export interface ImageProcessing {
   next_attempt_at?: string;
   status: ImageProcessingStatus;
   updated_at?: string;
+}
+
+export interface ImportImage {
+  height: number;
+  url: string;
+  /** 0 if the page does not tell. */
+  width: number;
+}
+
+export interface ImportLink {
+  url: string;
+}
+
+export interface ImportPage {
+  /** Address of the RSS or Atom feed of the page. Empty if it has none. */
+  feed: string;
+  images: ImportImage[];
+  title: string;
+  url: string;
+}
+
+/**
+ * The default of the user if empty.
+ */
+export type ImportRequestVisibility = typeof ImportRequestVisibility[keyof typeof ImportRequestVisibility];
+
+
+export const ImportRequestVisibility = {
+  private: 'private',
+  unlisted: 'unlisted',
+  public: 'public',
+} as const;
+
+export interface ImportRequest {
+  name?: string;
+  /** Similar images that the user says are different. */
+  not_duplicate_of?: number[];
+  page_title?: string;
+  /** The page that the image was found on, if any. */
+  page_url?: string;
+  tags: string[];
+  url: string;
+  /** The default of the user if empty. */
+  visibility?: ImportRequestVisibility;
 }
 
 export interface UserUserResponce {
@@ -334,12 +555,26 @@ export interface UploaderResponse {
 }
 
 export interface UserDataResponse {
+  /** Visibility of new images and boards. */
+  default_visibility: AccessVisibility;
   id: number;
   joined_at: string;
   picture_url: string;
   privilege: string;
   username: string;
 }
+
+export type DiscoverStatus = typeof DiscoverStatus[keyof typeof DiscoverStatus];
+
+
+export const DiscoverStatus = {
+  Saved: 'saved',
+  Review: 'review',
+  Dismissed: 'dismissed',
+  Filtered: 'filtered',
+  Older: 'older',
+  Failed: 'failed',
+} as const;
 
 export type ProfileLoginStatus = typeof ProfileLoginStatus[keyof typeof ProfileLoginStatus];
 
@@ -355,6 +590,8 @@ export const ProfileLoginStatus = {
 } as const;
 
 export interface UserUserPatchRequest {
+  /** DefaultVisibility of new images and boards: private, unlisted or public. */
+  default_visibility?: AccessVisibility;
   picture_url?: string;
   username?: string;
 }
@@ -410,6 +647,10 @@ user_id?: number;
 
 export type ListBoardImagesParams = {
 /**
+ * Slug of the board. Needed for unlisted boards of others
+ */
+key?: string;
+/**
  * Pagination cursor
  */
 cursor?: number;
@@ -434,7 +675,7 @@ semantic?: string;
  */
 similar?: string;
 /**
- * Expression of prefix:, tag:, user:, board:, format:, resolution: and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_
+ * Expression of prefix:, tag:, user:, board:, format:, resolution:, semantic:, source: and visibility: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_
  */
 filter?: string;
 /**
@@ -447,6 +688,20 @@ username?: string;
 tags?: string[];
 };
 
+export type ListBoardImageIDsParams = {
+/**
+ * Slug of the board. Needed for unlisted boards of others
+ */
+key?: string;
+};
+
+export type GetBoardImageParams = {
+/**
+ * Slug of the board. Needed for unlisted boards of others
+ */
+key?: string;
+};
+
 export type StreamDiscoverItemsParams = {
 /**
  * Source IDs
@@ -454,11 +709,33 @@ export type StreamDiscoverItemsParams = {
 source: number[];
 };
 
+export type ListDiscoverReviewsParams = {
+/**
+ * Pagination cursor
+ */
+cursor?: number;
+/**
+ * Limit results
+ */
+limit?: number;
+};
+
 export type ListDiscoverItemsParams = {
 /**
  * Cursor from an earlier page
  */
 before?: string;
+};
+
+export type GetDiscoverSyncLogParams = {
+/**
+ * Pagination cursor
+ */
+cursor?: number;
+/**
+ * Limit results
+ */
+limit?: number;
 };
 
 export type ListUploadedDiscoverItemsParams = {
@@ -504,7 +781,7 @@ semantic?: string;
  */
 similar?: string;
 /**
- * Expression of prefix:, tag:, user:, board:, format:, resolution: and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_
+ * Expression of prefix:, tag:, user:, board:, format:, resolution:, semantic:, source: and visibility: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_
  */
 filter?: string;
 /**
@@ -520,6 +797,10 @@ username?: string;
  */
 user_id?: number;
 /**
+ * Only the images of the user who asks
+ */
+library?: boolean;
+/**
  * Pagination cursor
  */
 cursor?: number;
@@ -528,6 +809,18 @@ cursor?: number;
  */
 limit?: number;
 };
+
+/**
+ * The default of the user if not given
+ */
+export type PostImageBodyVisibility = typeof PostImageBodyVisibility[keyof typeof PostImageBodyVisibility];
+
+
+export const PostImageBodyVisibility = {
+  private: 'private',
+  unlisted: 'unlisted',
+  public: 'public',
+} as const;
 
 export type PostImageBody = {
   /** Image file */
@@ -538,6 +831,8 @@ export type PostImageBody = {
   tags?: string[];
   /** IDs of similar images that are known to be different */
   not_duplicate_of?: number[];
+  /** The default of the user if not given */
+  visibility?: PostImageBodyVisibility;
 };
 
 export type DeleteImagesByQueryParams = {
@@ -1004,20 +1299,29 @@ return serverMutator<BoardItemResponse>(getPostBoardImageUrl(id),
 
 
 
-export const getListBoardImageIDsUrl = (id: number,) => {
+export const getListBoardImageIDsUrl = (id: number,
+    params?: ListBoardImageIDsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/board/${id}/image-ids`
+  return stringifiedParams.length > 0 ? `/board/${id}/image-ids?${stringifiedParams}` : `/board/${id}/image-ids`
 }
 
 /**
  * @summary List IDs of images on a board
  */
-export const listBoardImageIDs = async (id: number, options?: Parameters<typeof serverMutator>[1]): Promise<number[]> => {
+export const listBoardImageIDs = async (id: number,
+    params?: ListBoardImageIDsParams, options?: Parameters<typeof serverMutator>[1]): Promise<number[]> => {
 
-  return serverMutator<number[]>(getListBoardImageIDsUrl(id),
+  return serverMutator<number[]>(getListBoardImageIDsUrl(id,params),
   {
     ...options,
     method: 'GET'
@@ -1029,21 +1333,30 @@ export const listBoardImageIDs = async (id: number, options?: Parameters<typeof 
 
 
 export const getGetBoardImageUrl = (id: number,
-    imageID: number,) => {
+    imageID: number,
+    params?: GetBoardImageParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/board/${id}/image/${imageID}`
+  return stringifiedParams.length > 0 ? `/board/${id}/image/${imageID}?${stringifiedParams}` : `/board/${id}/image/${imageID}`
 }
 
 /**
  * @summary Gets image from the board
  */
 export const getBoardImage = async (id: number,
-    imageID: number, options?: Parameters<typeof serverMutator>[1]): Promise<BoardItemResponse> => {
+    imageID: number,
+    params?: GetBoardImageParams, options?: Parameters<typeof serverMutator>[1]): Promise<BoardItemResponse> => {
 
-  return serverMutator<BoardItemResponse>(getGetBoardImageUrl(id,imageID),
+  return serverMutator<BoardItemResponse>(getGetBoardImageUrl(id,imageID,params),
   {
     ...options,
     method: 'GET'
@@ -1167,6 +1480,204 @@ return serverMutator<DiscoverFeed>(getPutDiscoverFeedUrl(),
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(discoverFeedRequest)
+  }
+);}
+
+
+
+export const getListImageOriginsUrl = (id: number,) => {
+
+
+
+
+  return `/discover/images/${id}/origins`
+}
+
+/**
+ * Others than the owner do not see origins that are not public, such as chats
+ * @summary Tells where an image came from
+ */
+export const listImageOrigins = async (id: number, options?: Parameters<typeof serverMutator>[1]): Promise<ImageOrigin[]> => {
+
+  return serverMutator<ImageOrigin[]>(getListImageOriginsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getImportImageUrl = () => {
+
+
+
+
+  return `/discover/import`
+}
+
+/**
+ * Works like an upload, including the duplicate check and the upload limit, and remembers where the image came from.
+ * @summary Upload an image by its web address
+ */
+export const importImage = async (importRequest: ImportRequest, options?: Parameters<typeof serverMutator>[1]): Promise<DiscoverSaveResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return serverMutator<DiscoverSaveResponse>(getImportImageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(importRequest)
+  }
+);}
+
+
+
+export const getReadImportPageUrl = () => {
+
+
+
+
+  return `/discover/import/page`
+}
+
+/**
+ * The address can be that of an image or of a page
+ * @summary List the images at a web address
+ */
+export const readImportPage = async (importLink: ImportLink, options?: Parameters<typeof serverMutator>[1]): Promise<ImportPage> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return serverMutator<ImportPage>(getReadImportPageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(importLink)
+  }
+);}
+
+
+
+export const getListDiscoverReviewsUrl = (params?: ListDiscoverReviewsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/discover/review?${stringifiedParams}` : `/discover/review`
+}
+
+/**
+ * @summary List synced images that look like others and wait for a decision
+ */
+export const listDiscoverReviews = async (params?: ListDiscoverReviewsParams, options?: Parameters<typeof serverMutator>[1]): Promise<DiscoverReview[]> => {
+
+  return serverMutator<DiscoverReview[]>(getListDiscoverReviewsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getCountDiscoverReviewsUrl = () => {
+
+
+
+
+  return `/discover/review/count`
+}
+
+/**
+ * @summary Count the synced images that wait for a decision
+ */
+export const countDiscoverReviews = async ( options?: Parameters<typeof serverMutator>[1]): Promise<DiscoverReviewCount> => {
+
+  return serverMutator<DiscoverReviewCount>(getCountDiscoverReviewsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getDecideDiscoverReviewUrl = (id: number,) => {
+
+
+
+
+  return `/discover/review/${id}`
+}
+
+/**
+ * keep adds it next to the others, replace gives the most similar image this file, and skip leaves it out for good. Returns the image, or nothing if it was skipped.
+ * @summary Decide about a synced image that looks like others
+ */
+export const decideDiscoverReview = async (id: number,
+    discoverDecision: DiscoverDecision, options?: Parameters<typeof serverMutator>[1]): Promise<ImageMetadata | void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return serverMutator<ImageMetadata | void>(getDecideDiscoverReviewUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(discoverDecision)
+  }
+);}
+
+
+
+export const getGetRawDiscoverReviewUrl = (id: number,) => {
+
+
+
+
+  return `/discover/review/${id}/raw`
+}
+
+/**
+ * @summary Get the file of an image that waits for a decision
+ */
+export const getRawDiscoverReview = async (id: number, options?: Parameters<typeof serverMutator>[1]): Promise<Blob> => {
+
+  return serverMutator<Blob>(getGetRawDiscoverReviewUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 
@@ -1387,6 +1898,95 @@ export const getDiscoverItemThumbnail = async (id: number,
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getPutDiscoverSyncUrl = (id: number,) => {
+
+
+
+
+  return `/discover/sources/${id}/sync`
+}
+
+/**
+ * A sync adds new images of the source to the library of the user by itself. Images that the user deleted are not added again.
+ * @summary Start, change or pause the sync of a source
+ */
+export const putDiscoverSync = async (id: number,
+    discoverSyncRequest: DiscoverSyncRequest, options?: Parameters<typeof serverMutator>[1]): Promise<DiscoverSync> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return serverMutator<DiscoverSync>(getPutDiscoverSyncUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(discoverSyncRequest)
+  }
+);}
+
+
+
+export const getGetDiscoverSyncLogUrl = (id: number,
+    params?: GetDiscoverSyncLogParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/discover/sources/${id}/sync/log?${stringifiedParams}` : `/discover/sources/${id}/sync/log`
+}
+
+/**
+ * @summary List what a sync did
+ */
+export const getDiscoverSyncLog = async (id: number,
+    params?: GetDiscoverSyncLogParams, options?: Parameters<typeof serverMutator>[1]): Promise<DiscoverSyncLog> => {
+
+  return serverMutator<DiscoverSyncLog>(getGetDiscoverSyncLogUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getRunDiscoverSyncUrl = (id: number,) => {
+
+
+
+
+  return `/discover/sources/${id}/sync/run`
+}
+
+/**
+ * @summary Sync a source soon instead of at its next time
+ */
+export const runDiscoverSync = async (id: number, options?: Parameters<typeof serverMutator>[1]): Promise<void> => {
+
+  return serverMutator<void>(getRunDiscoverSyncUrl(id),
+  {
+    ...options,
+    method: 'POST'
 
 
   }
@@ -1700,6 +2300,9 @@ if(postImageBody.tags !== undefined) {
  }
 if(postImageBody.not_duplicate_of !== undefined) {
  postImageBody.not_duplicate_of.forEach(value => formData.append(`not_duplicate_of`, value.toString()));
+ }
+if(postImageBody.visibility !== undefined) {
+ formData.append(`visibility`, postImageBody.visibility);
  }
 
   return serverMutator<ImageMetadata>(getPostImageUrl(),

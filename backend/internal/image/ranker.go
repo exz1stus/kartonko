@@ -7,6 +7,7 @@ import (
 	"math"
 	embeddings "server/internal/embedding"
 	"server/internal/ranking"
+	"slices"
 	"strings"
 )
 
@@ -155,39 +156,63 @@ func (r *ranker) describedScores(ctx context.Context, filter Filter) (map[uint]f
 }
 
 func (r *ranker) Resolve(ctx context.Context, query *Query) (*Query, error) {
-	matches := map[string][]uint{}
+	matches := map[Term][]uint{}
 	for _, filter := range query.Filters {
 		if filter.describes() {
 			continue
 		}
-		var descriptions []string
+		var terms []Term
 		filter.terms(func(key, value string) {
-			if key == filterSemantic {
-				descriptions = append(descriptions, value)
+			if key == filterSemantic || key == filterText {
+				terms = append(terms, Term{key, value})
 			}
 		})
-		for _, description := range descriptions {
-			if _, ok := matches[description]; ok {
+		for _, term := range terms {
+			if _, ok := matches[term]; ok {
 				continue
 			}
-			scores, err := r.similarity(ctx, description)
+			ids, err := r.clearMatches(ctx, term)
 			if err != nil {
 				return nil, err
 			}
-			matches[description] = []uint{}
-			for id, score := range scores {
-				if score >= ranking.ClearMatch {
-					matches[description] = append(matches[description], id)
-				}
-			}
+			matches[term] = ids
 		}
 	}
 	if len(matches) == 0 {
 		return query, nil
 	}
 	resolved := *query
-	resolved.semanticMatches = matches
+	resolved.matches = matches
 	return &resolved, nil
+}
+
+// clearMatches returns the images that clearly show what a term describes. Text
+// also matches names and tags.
+func (r *ranker) clearMatches(ctx context.Context, term Term) ([]uint, error) {
+	ids := []uint{}
+	if term.Key == filterText {
+		if words := ranking.QueryWords(term.Value); len(words) > 0 && len(words) <= maxMatchedWords {
+			candidates, err := r.images.MatchCandidates(ctx, words)
+			if err != nil {
+				return nil, fmt.Errorf("failed to match names and tags: %w", err)
+			}
+			ids = ranking.ClearNames(words, candidates)
+		}
+	}
+	scores, err := r.similarity(ctx, term.Value)
+	if err != nil {
+		if term.Key == filterText && ctx.Err() == nil {
+			log.Printf("match by names and tags only: %v", err)
+			return ids, nil
+		}
+		return nil, err
+	}
+	for id, score := range scores {
+		if score >= ranking.ClearMatch && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
 }
 
 func (r *ranker) similarity(ctx context.Context, description string) (map[uint]float64, error) {

@@ -1,7 +1,9 @@
 package image
 
 import (
+	"context"
 	"fmt"
+	"server/internal/access"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,7 +19,16 @@ const (
 	filterFormat     = "format"
 	filterResolution = "resolution"
 	filterSemantic   = "semantic"
+	filterSource     = "source"
+	filterVisibility = "visibility"
+	// filterText matches like the text of a query. It cannot be typed.
+	filterText = "text"
 )
+
+// typedKeys are the keys that ParseFilters knows.
+var typedKeys = []string{
+	filterPrefix, filterTag, filterUser, filterBoard, filterFormat, filterResolution, filterSemantic, filterSource, filterVisibility,
+}
 
 type filterOp int
 
@@ -35,6 +46,14 @@ type Filter struct {
 	key   string
 	value string
 	args  []Filter
+	// decides makes a filter that describes images select those that clearly
+	// match, instead of ranking all of them.
+	decides bool
+}
+
+// Term is a key and the value that images are compared with.
+type Term struct {
+	Key, Value string
 }
 
 // negated moves a negation down to the terms, so that evaluation only meets
@@ -85,6 +104,9 @@ func (f Filter) terms(visit func(key, value string)) {
 // describes reports whether the filter only tells what images should show. Such
 // a filter ranks images instead of deciding which ones clearly match.
 func (f Filter) describes() bool {
+	if f.decides {
+		return false
+	}
 	onlySemantic := true
 	f.terms(func(key, _ string) { onlySemantic = onlySemantic && key == filterSemantic })
 	return onlySemantic && f.normalized().hasDescription()
@@ -111,20 +133,20 @@ func WhereFilters(db *gorm.DB, query *Query) *gorm.DB {
 			continue
 		}
 		var args []any
-		condition := filter.condition(query.semanticMatches, &args)
+		condition := filter.condition(db.Statement.Context, query.matches, &args)
 		db = db.Where(condition, args...)
 	}
 	return db
 }
 
-func (f Filter) condition(semanticMatches map[string][]uint, args *[]any) string {
+func (f Filter) condition(ctx context.Context, matches map[Term][]uint, args *[]any) string {
 	switch f.op {
 	case filterNot:
-		return "(NOT " + f.args[0].condition(semanticMatches, args) + ")"
+		return "(NOT " + f.args[0].condition(ctx, matches, args) + ")"
 	case filterAll, filterAny:
 		conditions := make([]string, 0, len(f.args))
 		for _, arg := range f.args {
-			conditions = append(conditions, arg.condition(semanticMatches, args))
+			conditions = append(conditions, arg.condition(ctx, matches, args))
 		}
 		if f.op == filterAll {
 			return "(" + strings.Join(conditions, " AND ") + ")"
@@ -141,9 +163,21 @@ func (f Filter) condition(semanticMatches map[string][]uint, args *[]any) string
 		return `EXISTS (SELECT 1 FROM image_tags JOIN tags ON tags.id = image_tags.tag_id AND tags.deleted_at IS NULL
 			WHERE image_tags.image_metadata_id = image_metadata.id AND tags.name = ?)`
 	case filterBoard:
-		*args = append(*args, f.value)
+		listed, listedArgs := access.Listed(ctx, "boards")
+		*args = append(append(*args, f.value), listedArgs...)
 		return `EXISTS (SELECT 1 FROM board_items JOIN boards ON boards.id = board_items.board_id AND boards.deleted_at IS NULL
-			WHERE board_items.image_id = image_metadata.id AND boards.slug = ?)`
+			WHERE board_items.image_id = image_metadata.id AND boards.slug = ? AND ` + listed + `)`
+	case filterVisibility:
+		*args = append(*args, strings.ToLower(f.value))
+		return `(image_metadata.visibility = ?)`
+	case filterSource:
+		// Where an image came from is only shown to others if it is public.
+		value := strings.ToLower(f.value)
+		*args = append(*args, access.From(ctx).UserID, value, likeEscaper.Replace(value)+`\_%`, "%"+likeEscaper.Replace(value)+"%", "%"+likeEscaper.Replace(value)+"%")
+		return `EXISTS (SELECT 1 FROM discover_items WHERE discover_items.image_id = image_metadata.id
+			AND (discover_items.user_id = ? OR discover_items.public)
+			AND (discover_items.provider = ? OR discover_items.provider LIKE ? ESCAPE '\'
+				OR LOWER(discover_items.title) LIKE ? ESCAPE '\' OR LOWER(discover_items.url) LIKE ? ESCAPE '\'))`
 	case filterFormat:
 		*args = append(*args, normalizeFormat(f.value))
 		return `(image_metadata.format = ?)`
@@ -160,7 +194,7 @@ func (f Filter) condition(semanticMatches map[string][]uint, args *[]any) string
 	default:
 		// The IDs are part of the statement, because there can be more of them
 		// than a statement can have parameters.
-		ids := semanticMatches[f.value]
+		ids := matches[Term{f.key, f.value}]
 		if len(ids) == 0 {
 			return "(1 = 0)"
 		}
@@ -170,6 +204,36 @@ func (f Filter) condition(semanticMatches map[string][]uint, args *[]any) string
 		}
 		return "(image_metadata.id IN (" + strings.Join(list, ",") + "))"
 	}
+}
+
+// ExactFilters returns the filters for the other parameters of a query, leaving
+// out empty ones.
+func ExactFilters(prefix, text, semantic, username string, tags []string) []Filter {
+	var filters []Filter
+	add := func(key, value string) {
+		if value = strings.TrimSpace(value); value != "" {
+			filters = append(filters, Filter{key: key, value: value})
+		}
+	}
+	add(filterPrefix, prefix)
+	add(filterText, text)
+	add(filterSemantic, semantic)
+	add(filterUser, username)
+	for _, tag := range tags {
+		add(filterTag, tag)
+	}
+	return filters
+}
+
+// Deciding returns filters that select images, also by what they show, so that
+// the result has an end and can be sorted by date.
+func Deciding(filters []Filter) []Filter {
+	deciding := make([]Filter, len(filters))
+	for i, filter := range filters {
+		filter.decides = true
+		deciding[i] = filter
+	}
+	return deciding
 }
 
 const (
@@ -287,7 +351,7 @@ func (f Filter) simplified() Filter {
 
 // key returns the key at the current position and its length with the colon.
 func (p *filterParser) key(from int) (string, int) {
-	for _, key := range []string{filterPrefix, filterTag, filterUser, filterBoard, filterFormat, filterResolution, filterSemantic} {
+	for _, key := range typedKeys {
 		end := from + len(key)
 		if end < len(p.input) && p.input[end] == ':' && strings.EqualFold(p.input[from:end], key) {
 			return key, len(key) + 1
@@ -387,6 +451,12 @@ func (p *filterParser) value(key string) (Filter, error) {
 
 	if key == filterResolution {
 		if _, _, err := resolutionCondition(value); err != nil {
+			return Filter{}, err
+		}
+	}
+
+	if key == filterVisibility {
+		if _, err := access.Parse(strings.ToLower(value)); err != nil {
 			return Filter{}, err
 		}
 	}

@@ -14,14 +14,20 @@ import type {
   BoardPostRequest,
   BoardResponse,
   DeleteImagesByQueryParams,
+  DiscoverDecision,
   DiscoverFeed,
   DiscoverFeedRequest,
   DiscoverPage,
   DiscoverPageEvent,
+  DiscoverReview,
+  DiscoverReviewCount,
   DiscoverSaveRequest,
   DiscoverSaveResponse,
   DiscoverSource,
   DiscoverSourceRequest,
+  DiscoverSync,
+  DiscoverSyncLog,
+  DiscoverSyncRequest,
   DiscoverTelegramChat,
   DiscoverTelegramLink,
   DiscoverTelegramPassword,
@@ -30,6 +36,8 @@ import type {
   EntryResponse,
   GetAuditLogEntriesParams,
   GetAuditLogGroupsParams,
+  GetBoardImageParams,
+  GetDiscoverSyncLogParams,
   GetGoogleCallbackParams,
   GetGoogleLoginParams,
   GetHealthCheck200,
@@ -37,12 +45,18 @@ import type {
   GetTagsParams,
   ImageDuplicate,
   ImageMetadata,
+  ImageOrigin,
   ImagePatchRequest,
   ImagePostBatchResponse,
   ImageProcessing,
+  ImportLink,
+  ImportPage,
+  ImportRequest,
+  ListBoardImageIDsParams,
   ListBoardImagesParams,
   ListBoardsParams,
   ListDiscoverItemsParams,
+  ListDiscoverReviewsParams,
   ListDiscoverTelegramChatsParams,
   ListUploadedDiscoverItemsParams,
   ListUploadersParams,
@@ -446,20 +460,29 @@ return clientMutator<BoardItemResponse>(getPostBoardImageUrl(id),
 
 
 
-export const getListBoardImageIDsUrl = (id: number,) => {
+export const getListBoardImageIDsUrl = (id: number,
+    params?: ListBoardImageIDsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/board/${id}/image-ids`
+  return stringifiedParams.length > 0 ? `/board/${id}/image-ids?${stringifiedParams}` : `/board/${id}/image-ids`
 }
 
 /**
  * @summary List IDs of images on a board
  */
-export const listBoardImageIDs = async (id: number, options?: Parameters<typeof clientMutator>[1]): Promise<number[]> => {
+export const listBoardImageIDs = async (id: number,
+    params?: ListBoardImageIDsParams, options?: Parameters<typeof clientMutator>[1]): Promise<number[]> => {
 
-  return clientMutator<number[]>(getListBoardImageIDsUrl(id),
+  return clientMutator<number[]>(getListBoardImageIDsUrl(id,params),
   {
     ...options,
     method: 'GET'
@@ -471,21 +494,30 @@ export const listBoardImageIDs = async (id: number, options?: Parameters<typeof 
 
 
 export const getGetBoardImageUrl = (id: number,
-    imageID: number,) => {
+    imageID: number,
+    params?: GetBoardImageParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/board/${id}/image/${imageID}`
+  return stringifiedParams.length > 0 ? `/board/${id}/image/${imageID}?${stringifiedParams}` : `/board/${id}/image/${imageID}`
 }
 
 /**
  * @summary Gets image from the board
  */
 export const getBoardImage = async (id: number,
-    imageID: number, options?: Parameters<typeof clientMutator>[1]): Promise<BoardItemResponse> => {
+    imageID: number,
+    params?: GetBoardImageParams, options?: Parameters<typeof clientMutator>[1]): Promise<BoardItemResponse> => {
 
-  return clientMutator<BoardItemResponse>(getGetBoardImageUrl(id,imageID),
+  return clientMutator<BoardItemResponse>(getGetBoardImageUrl(id,imageID,params),
   {
     ...options,
     method: 'GET'
@@ -609,6 +641,204 @@ return clientMutator<DiscoverFeed>(getPutDiscoverFeedUrl(),
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(discoverFeedRequest)
+  }
+);}
+
+
+
+export const getListImageOriginsUrl = (id: number,) => {
+
+
+
+
+  return `/discover/images/${id}/origins`
+}
+
+/**
+ * Others than the owner do not see origins that are not public, such as chats
+ * @summary Tells where an image came from
+ */
+export const listImageOrigins = async (id: number, options?: Parameters<typeof clientMutator>[1]): Promise<ImageOrigin[]> => {
+
+  return clientMutator<ImageOrigin[]>(getListImageOriginsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getImportImageUrl = () => {
+
+
+
+
+  return `/discover/import`
+}
+
+/**
+ * Works like an upload, including the duplicate check and the upload limit, and remembers where the image came from.
+ * @summary Upload an image by its web address
+ */
+export const importImage = async (importRequest: ImportRequest, options?: Parameters<typeof clientMutator>[1]): Promise<DiscoverSaveResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return clientMutator<DiscoverSaveResponse>(getImportImageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(importRequest)
+  }
+);}
+
+
+
+export const getReadImportPageUrl = () => {
+
+
+
+
+  return `/discover/import/page`
+}
+
+/**
+ * The address can be that of an image or of a page
+ * @summary List the images at a web address
+ */
+export const readImportPage = async (importLink: ImportLink, options?: Parameters<typeof clientMutator>[1]): Promise<ImportPage> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return clientMutator<ImportPage>(getReadImportPageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(importLink)
+  }
+);}
+
+
+
+export const getListDiscoverReviewsUrl = (params?: ListDiscoverReviewsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/discover/review?${stringifiedParams}` : `/discover/review`
+}
+
+/**
+ * @summary List synced images that look like others and wait for a decision
+ */
+export const listDiscoverReviews = async (params?: ListDiscoverReviewsParams, options?: Parameters<typeof clientMutator>[1]): Promise<DiscoverReview[]> => {
+
+  return clientMutator<DiscoverReview[]>(getListDiscoverReviewsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getCountDiscoverReviewsUrl = () => {
+
+
+
+
+  return `/discover/review/count`
+}
+
+/**
+ * @summary Count the synced images that wait for a decision
+ */
+export const countDiscoverReviews = async ( options?: Parameters<typeof clientMutator>[1]): Promise<DiscoverReviewCount> => {
+
+  return clientMutator<DiscoverReviewCount>(getCountDiscoverReviewsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getDecideDiscoverReviewUrl = (id: number,) => {
+
+
+
+
+  return `/discover/review/${id}`
+}
+
+/**
+ * keep adds it next to the others, replace gives the most similar image this file, and skip leaves it out for good. Returns the image, or nothing if it was skipped.
+ * @summary Decide about a synced image that looks like others
+ */
+export const decideDiscoverReview = async (id: number,
+    discoverDecision: DiscoverDecision, options?: Parameters<typeof clientMutator>[1]): Promise<ImageMetadata | void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return clientMutator<ImageMetadata | void>(getDecideDiscoverReviewUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(discoverDecision)
+  }
+);}
+
+
+
+export const getGetRawDiscoverReviewUrl = (id: number,) => {
+
+
+
+
+  return `/discover/review/${id}/raw`
+}
+
+/**
+ * @summary Get the file of an image that waits for a decision
+ */
+export const getRawDiscoverReview = async (id: number, options?: Parameters<typeof clientMutator>[1]): Promise<Blob> => {
+
+  return clientMutator<Blob>(getGetRawDiscoverReviewUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 
@@ -829,6 +1059,95 @@ export const getDiscoverItemThumbnail = async (id: number,
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getPutDiscoverSyncUrl = (id: number,) => {
+
+
+
+
+  return `/discover/sources/${id}/sync`
+}
+
+/**
+ * A sync adds new images of the source to the library of the user by itself. Images that the user deleted are not added again.
+ * @summary Start, change or pause the sync of a source
+ */
+export const putDiscoverSync = async (id: number,
+    discoverSyncRequest: DiscoverSyncRequest, options?: Parameters<typeof clientMutator>[1]): Promise<DiscoverSync> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return clientMutator<DiscoverSync>(getPutDiscoverSyncUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(discoverSyncRequest)
+  }
+);}
+
+
+
+export const getGetDiscoverSyncLogUrl = (id: number,
+    params?: GetDiscoverSyncLogParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/discover/sources/${id}/sync/log?${stringifiedParams}` : `/discover/sources/${id}/sync/log`
+}
+
+/**
+ * @summary List what a sync did
+ */
+export const getDiscoverSyncLog = async (id: number,
+    params?: GetDiscoverSyncLogParams, options?: Parameters<typeof clientMutator>[1]): Promise<DiscoverSyncLog> => {
+
+  return clientMutator<DiscoverSyncLog>(getGetDiscoverSyncLogUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getRunDiscoverSyncUrl = (id: number,) => {
+
+
+
+
+  return `/discover/sources/${id}/sync/run`
+}
+
+/**
+ * @summary Sync a source soon instead of at its next time
+ */
+export const runDiscoverSync = async (id: number, options?: Parameters<typeof clientMutator>[1]): Promise<void> => {
+
+  return clientMutator<void>(getRunDiscoverSyncUrl(id),
+  {
+    ...options,
+    method: 'POST'
 
 
   }
@@ -1142,6 +1461,9 @@ if(postImageBody.tags !== undefined) {
  }
 if(postImageBody.not_duplicate_of !== undefined) {
  postImageBody.not_duplicate_of.forEach(value => formData.append(`not_duplicate_of`, value.toString()));
+ }
+if(postImageBody.visibility !== undefined) {
+ formData.append(`visibility`, postImageBody.visibility);
  }
 
   return clientMutator<ImageMetadata>(getPostImageUrl(),

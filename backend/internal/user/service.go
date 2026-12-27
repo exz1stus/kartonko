@@ -4,6 +4,7 @@ import (
 	"context"
 	stderrors "errors"
 	"fmt"
+	"server/internal/access"
 	"server/internal/errors"
 	"strings"
 
@@ -161,6 +162,12 @@ func (s *userService) Update(ctx context.Context, userID uint, targetID uint, re
 
 	if req.PictureURL != nil {
 		user.PictureURL = *req.PictureURL
+	}
+
+	if req.DefaultVisibility != nil {
+		if user.DefaultVisibility, err = access.Parse(string(*req.DefaultVisibility)); err != nil {
+			return nil, err
+		}
 	}
 
 	if err := s.users.Update(ctx, user); err != nil {

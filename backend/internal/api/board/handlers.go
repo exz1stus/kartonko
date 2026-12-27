@@ -1,6 +1,7 @@
 package board
 
 import (
+	"cmp"
 	"net/http"
 	"server/internal/api/helpers"
 	imageapi "server/internal/api/image"
@@ -87,6 +88,7 @@ func (h *Handler) ListBoardIDsForImage(c *gin.Context) {
 // @Tags boards
 // @Produce json
 // @Param id path uint64 true "Board ID"
+// @Param key query string false "Slug of the board. Needed for unlisted boards of others"
 // @Success 200 {array} integer
 // @Router /board/{id}/image-ids [get]
 // @ID ListBoardImageIDs
@@ -96,7 +98,7 @@ func (h *Handler) ListBoardImageIDs(c *gin.Context) {
 		errors.RespondError(c, err)
 		return
 	}
-	ids, err := h.boardService.ImageIDs(c, id)
+	ids, err := h.boardService.ImageIDs(c, id, c.Query("key"))
 	if err != nil {
 		errors.RespondError(c, err)
 		return
@@ -164,6 +166,7 @@ func (h *Handler) PostBoard(c *gin.Context) {
 			return errors.WrapBadRequest(err)
 		}
 
+		req.Visibility = cmp.Or(req.Visibility, user.DefaultVisibility)
 		board, err := h.boardService.Create(c, user.ID, &req)
 		if err != nil {
 			return err
@@ -242,13 +245,14 @@ func (h *Handler) DeleteBoard(c *gin.Context) {
 // @Tags boards
 // @Produce json
 // @Param id path uint64 true "Board ID"
+// @Param key query string false "Slug of the board. Needed for unlisted boards of others"
 // @Param cursor query int false "Pagination cursor"
 // @Param limit query int false "Limit results" default(20)
 // @Param prefix query string false "Image filename prefix"
 // @Param text query string false "Matches names, tags and image content, allowing typos and transliteration. Best match first"
 // @Param semantic query string false "Description of the image content only. Best match first"
 // @Param similar query string false "Vector of an image from POST /image/similar. Most similar first"
-// @Param filter query string false "Expression of prefix:, tag:, user:, board:, format:, resolution: and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_"
+// @Param filter query string false "Expression of prefix:, tag:, user:, board:, format:, resolution:, semantic:, source: and visibility: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_"
 // @Param username query string false "Filter by uploader username"
 // @Param tags query []string false "Image tags" collectionFormat(csv)
 // @Success 200 {array} BoardItemResponse
@@ -296,7 +300,7 @@ func (h *Handler) ListBoardImages(c *gin.Context) {
 		Cursor(cursor).
 		Limit(limit).
 		Build()
-	items, err := h.boardService.ListImages(c, boardID, query, c.Query("username"))
+	items, err := h.boardService.ListImages(c, boardID, c.Query("key"), query, c.Query("username"))
 	if err != nil {
 		errors.RespondError(c, err)
 		return
@@ -363,6 +367,7 @@ func (h *Handler) PostBoardImage(c *gin.Context) {
 // @Produce json
 // @Param id path uint64 true "Board ID"
 // @Param imageID path uint64 true "Image ID"
+// @Param key query string false "Slug of the board. Needed for unlisted boards of others"
 // @Success 200 {object} BoardItemResponse
 // @Failure 400 {object} errors.ErrorResponse
 // @Failure 404 {object} errors.ErrorResponse
@@ -375,7 +380,7 @@ func (h *Handler) GetBoardImage(c *gin.Context) {
 		return
 	}
 
-	item, err := h.boardService.GetImage(c, id, imageID)
+	item, err := h.boardService.GetImage(c, id, imageID, c.Query("key"))
 	if err != nil {
 		errors.RespondError(c, err)
 		return

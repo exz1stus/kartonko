@@ -66,10 +66,10 @@ func TestUpload_Success(t *testing.T) {
 
 	imageRepo := imageMocks.NewMockImageRepository(t)
 	imageRepo.EXPECT().
-		ExistsByHash(mock.Anything, image.HashBytes(data)).
+		ExistsByHash(mock.Anything, uint(1), image.HashBytes(data)).
 		Return(false, nil).Once()
 	imageRepo.EXPECT().
-		ExistsByName(mock.Anything, name).
+		ExistsByName(mock.Anything, uint(1), name).
 		Return(false, nil).Once()
 
 	imageRepo.EXPECT().Fingerprints(mock.Anything).Return(nil, nil).Once()
@@ -99,7 +99,7 @@ func TestUpload_Success(t *testing.T) {
 
 	objectsService := imageMocks.NewMockObjectService(t)
 	objectsService.EXPECT().
-		UploadImage(context.Background(), hash, format, data).
+		UploadImage(mock.Anything, hash, format, data).
 		Return(nil).Once()
 
 	enqueued := uint(0)
@@ -129,8 +129,8 @@ func TestUpload_RejectsDuplicateName(t *testing.T) {
 	name := "duplicate.png"
 
 	repo := imageMocks.NewMockImageRepository(t)
-	repo.EXPECT().ExistsByHash(mock.Anything, mock.Anything).Return(false, nil).Once()
-	repo.EXPECT().ExistsByName(mock.Anything, name).Return(true, nil).Once()
+	repo.EXPECT().ExistsByHash(mock.Anything, uint(1), mock.Anything).Return(false, nil).Once()
+	repo.EXPECT().ExistsByName(mock.Anything, uint(1), name).Return(true, nil).Once()
 
 	service := image.NewImageService(repo, nil, nil, nil, nil, nil, nil)
 	img, err := service.Upload(
@@ -149,7 +149,7 @@ func TestUpload_RejectsDuplicateHash(t *testing.T) {
 	data := testutil.MakeTestPNG(t, 10, 10)
 
 	repo := imageMocks.NewMockImageRepository(t)
-	repo.EXPECT().ExistsByHash(mock.Anything, image.HashBytes(data)).Return(true, nil).Once()
+	repo.EXPECT().ExistsByHash(mock.Anything, uint(1), image.HashBytes(data)).Return(true, nil).Once()
 
 	service := image.NewImageService(repo, nil, nil, nil, nil, nil, nil)
 	img, err := service.Upload(

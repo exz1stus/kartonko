@@ -2,14 +2,47 @@ package auth
 
 import (
 	"fmt"
+	"server/internal/access"
 	"server/internal/errors"
+	"server/internal/user"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt"
 )
 
+// SetUser makes the rest of the request run as a user.
+func SetUser(c *gin.Context, user *user.User) {
+	c.Set("user", user)
+	c.Request = c.Request.WithContext(access.As(c.Request.Context(), user.ID))
+	// Most handlers pass on the gin context, which has its own values.
+	c.Set("viewer", access.Viewer{UserID: user.ID})
+}
+
+// Identify recognises the user on routes that work without one. AuthMiddleware
+// refuses those whose token is wrong.
+func (h *Handler) Identify(c *gin.Context) {
+	if user, err := h.authenticate(c); err == nil {
+		SetUser(c, user)
+	}
+	c.Next()
+}
+
+// AuthMiddleware needs a user.
 func (h *Handler) AuthMiddleware(c *gin.Context) {
+	if _, err := GetUserFromContext(c); err != nil {
+		user, err := h.authenticate(c)
+		if err != nil {
+			errors.RespondError(c, errors.WrapUnauthorized(err))
+			c.Abort()
+			return
+		}
+		SetUser(c, user)
+	}
+	c.Next()
+}
+
+func (h *Handler) authenticate(c *gin.Context) (*user.User, error) {
 	var tokenString string
 
 	authHeader := c.GetHeader("Authorization")
@@ -18,9 +51,7 @@ func (h *Handler) AuthMiddleware(c *gin.Context) {
 	} else {
 		cookie, err := c.Cookie("jwt")
 		if err != nil {
-			errors.RespondError(c, errors.WrapUnauthorized(fmt.Errorf("Authorization token not found")))
-			c.Abort()
-			return
+			return nil, fmt.Errorf("Authorization token not found")
 		}
 		tokenString = cookie
 	}
@@ -31,35 +62,22 @@ func (h *Handler) AuthMiddleware(c *gin.Context) {
 		}
 		return []byte(h.jwtSecret), nil
 	})
-
 	if err != nil || !token.Valid {
-		errors.RespondError(c, errors.WrapUnauthorized(fmt.Errorf("Invalid token")))
-		c.Abort()
-		return
+		return nil, fmt.Errorf("Invalid token")
 	}
 
 	claims, ok := token.Claims.(jwt.MapClaims)
 	if !ok {
-		errors.RespondError(c, errors.WrapUnauthorized(fmt.Errorf("Invalid token claims")))
-		c.Abort()
-		return
+		return nil, fmt.Errorf("Invalid token claims")
 	}
-
-	userId, ok := claims["userId"].(float64)
+	userID, ok := claims["userId"].(float64)
 	if !ok {
-		errors.RespondError(c, errors.WrapUnauthorized(fmt.Errorf("Invalid token claims")))
-		c.Abort()
-		return
+		return nil, fmt.Errorf("Invalid token claims")
 	}
 
-	user, err := h.userService.Get(c, uint(userId))
+	user, err := h.userService.Get(c, uint(userID))
 	if err != nil {
-		errors.RespondError(c, errors.WrapUnauthorized(fmt.Errorf("Unauthorized accesss")))
-		c.Abort()
-		return
+		return nil, fmt.Errorf("Unauthorized accesss")
 	}
-
-	c.Set("user", user)
-
-	c.Next()
+	return user, nil
 }

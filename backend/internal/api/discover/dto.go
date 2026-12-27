@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"time"
 
+	"server/internal/access"
 	imageapi "server/internal/api/image"
 	"server/internal/discover"
 	"server/internal/discover/telegram/profile"
@@ -35,6 +36,8 @@ type SourceResponse struct {
 	Title    string `json:"title"`
 	// The source that shows the same images and is used instead, if any.
 	DuplicateOf uint `json:"duplicate_of,omitempty" validate:"optional"`
+	// Missing if the source was never synced.
+	Sync *SyncResponse `json:"sync,omitempty" validate:"optional"`
 } // @name DiscoverSource
 
 func newSourceResponse(source *discover.Source) SourceResponse {
@@ -145,6 +148,8 @@ type SaveRequest struct {
 	Tags []string `json:"tags"`
 	// Similar images that the user says are different.
 	NotDuplicateOf []uint `json:"not_duplicate_of,omitempty" validate:"optional"`
+	// The default of the user if empty.
+	Visibility access.Visibility `json:"visibility,omitempty" validate:"optional" enums:"private,unlisted,public"`
 } // @name DiscoverSaveRequest
 
 type SaveResponse struct {

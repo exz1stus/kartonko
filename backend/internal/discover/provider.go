@@ -46,6 +46,13 @@ type Personal interface {
 	Offered(ctx context.Context, userID uint) (bool, error)
 }
 
+// Discreet is a Provider with some sources that are not for everybody, although
+// it cannot tell who may see them.
+type Discreet interface {
+	Provider
+	Secret(ref string) bool
+}
+
 // Streamer is a Provider that sends files while it receives them, and has small
 // versions of them.
 type Streamer interface {

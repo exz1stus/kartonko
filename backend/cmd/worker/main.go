@@ -7,6 +7,7 @@ import (
 	"syscall"
 	"time"
 
+	"server/internal/access"
 	"server/internal/database"
 	embedding "server/internal/embedding"
 	"server/internal/image"
@@ -18,6 +19,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	ctx = access.System(ctx)
 	db := database.MustInitPostgreDB()
 	images := image.NewImageRepository(db)
 	objects := image.NewObjectService(storage.MustInitGarageClient(), images)

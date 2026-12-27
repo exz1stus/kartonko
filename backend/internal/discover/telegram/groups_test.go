@@ -63,7 +63,7 @@ func setup(t *testing.T) *fixture {
 	}))
 	t.Cleanup(f.server.Close)
 	f.groups = telegram.NewTestGroups(f.db, token, f.server.URL)
-	f.service = discover.NewService(f.db, nil, f.groups)
+	f.service = discover.NewService(f.db, nil, nil, nil, nil, f.groups)
 	f.bot = telegram.NewBot(f.groups, f.service)
 	for _, name := range []string{"alice", "bob"} {
 		require.NoError(t, f.db.Create(&user.User{Username: name}).Error)
@@ -286,7 +286,7 @@ func (accountChats) Describe(context.Context, string) (*discover.Info, error) {
 
 func TestGroupThatIsAlreadyInTheFeed(t *testing.T) {
 	f := setup(t)
-	f.service = discover.NewService(f.db, nil, f.groups, accountChats{})
+	f.service = discover.NewService(f.db, nil, nil, nil, nil, f.groups, accountChats{})
 	f.bot = telegram.NewBot(f.groups, f.service)
 	source, err := f.service.Follow(t.Context(), 1, "account", "cats")
 	require.NoError(t, err)

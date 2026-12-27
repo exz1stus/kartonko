@@ -2,7 +2,12 @@ package image
 
 import "context"
 
-// Lookalikes finds an uploaded image for each perceptual hash that is as good as
+// sameHashDistance is how far the hashes of a picture and its recompressed copy
+// usually are apart at most. Skipping an image without asking needs more
+// certainty than similarHashDistance.
+const sameHashDistance = 2
+
+// Lookalikes finds an image of the viewer for each perceptual hash that is as good as
 // equal. It is a cheap hint: only a DuplicateFinder compares the images.
 func Lookalikes(ctx context.Context, images ImageRepository, hashes map[string]int64) (map[string]uint, error) {
 	found := make(map[string]uint)

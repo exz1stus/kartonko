@@ -24,7 +24,7 @@ semantic?: string;
  */
 similar?: string;
 /**
- * Expression of prefix:, tag:, user:, board:, format:, resolution: and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_
+ * Expression of prefix:, tag:, user:, board:, format:, resolution:, semantic:, source: and visibility: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_
  */
 filter?: string;
 /**
@@ -39,6 +39,10 @@ username?: string;
  * Filter by user ID
  */
 user_id?: number;
+/**
+ * Only the images of the user who asks
+ */
+library?: boolean;
 /**
  * Pagination cursor
  */

@@ -5,12 +5,17 @@
  * kartonko web server
  * OpenAPI spec version: 1.0
  */
+import type { AccessVisibility } from './accessVisibility';
+import type { BoardSearch } from './boardSearch';
 
 export interface BoardResponse {
   description: string;
   id: number;
   image_count: number;
   name: string;
+  /** Only smart boards have a search. Images cannot be added to them. */
+  search?: BoardSearch;
   slug: string;
   user_id: number;
+  visibility: AccessVisibility;
 }

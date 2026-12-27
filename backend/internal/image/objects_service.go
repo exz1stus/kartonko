@@ -18,6 +18,8 @@ type ObjectService interface {
 	// GetRawImageData returns only the image data reader (for embeddings service)
 	GetRawImageData(ctx context.Context, id uint) (io.ReadCloser, error)
 
+	// DeleteImageObjects deletes a file, unless an image still has it. Several
+	// users can have the same one.
 	DeleteImageObjects(ctx context.Context, hash string, format string) error
 	UploadImage(ctx context.Context, hash string, format Format, data []byte) error
 }
@@ -96,6 +98,9 @@ func (s *objectService) GetRawImageData(ctx context.Context, id uint) (io.ReadCl
 }
 
 func (s *objectService) DeleteImageObjects(ctx context.Context, hash string, format string) error {
+	if used, err := s.images.FileInUse(ctx, hash); err != nil || used {
+		return err
+	}
 	if err := s.storage.Delete(ctx, storage.ImageKey(hash, format)); err != nil {
 		return fmt.Errorf("failed deleting image: %v", err)
 	}

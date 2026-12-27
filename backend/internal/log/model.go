@@ -19,6 +19,10 @@ type AuditEntry struct {
 	RevertedAt    *time.Time     `json:"reverted_at"`
 	RevertedByID  *uint          `json:"reverted_by_id"`
 
+	// Hidden entries are about something that is not public. Only the user who
+	// caused them sees them.
+	Hidden bool `json:"-" gorm:"not null;default:false"`
+
 	User user.User `json:"user" gorm:"foreignKey:UserID"`
 }
 
@@ -30,5 +34,6 @@ type AuditGroup struct {
 	EntryCount      uint           `gorm:"not null"`
 	RevertableCount uint           `gorm:"not null"`
 	Summaries       datatypes.JSON `gorm:"not null"`
+	Hidden          bool           `gorm:"not null;default:false"`
 	User            user.User      `gorm:"foreignKey:UserID"`
 }

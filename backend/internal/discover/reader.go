@@ -174,12 +174,3 @@ func (r *reader) current(ctx context.Context, provider Provider, ref, itemID str
 	r.mu.Unlock()
 	return item, nil
 }
-
-// downloadCurrent returns the file that the item has right now.
-func (r *reader) downloadCurrent(ctx context.Context, provider Provider, ref, itemID string) ([]byte, error) {
-	item, err := r.current(ctx, provider, ref, itemID)
-	if err != nil {
-		return nil, err
-	}
-	return provider.Download(ctx, item)
-}

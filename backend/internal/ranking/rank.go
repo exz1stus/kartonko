@@ -82,6 +82,22 @@ func Rank(query []string, candidates []Candidate, similar []uint) []uint {
 	return ids
 }
 
+// clearName is how much of a query a name or tag has to match to belong to the
+// result, if there is no order that puts weak matches last.
+const clearName = 0.75
+
+// ClearNames returns the candidates whose name or tags match most of a query.
+func ClearNames(query []string, candidates []Candidate) []uint {
+	ids := []uint{}
+	scores := matchScores(query, candidates, 0)
+	for _, candidate := range candidates {
+		if scores[candidate.ID] >= clearName*matchWeight/(rankOffset+1) {
+			ids = append(ids, candidate.ID)
+		}
+	}
+	return ids
+}
+
 func matchScores(query []string, candidates []Candidate, total int) map[uint]float64 {
 	if len(query) == 0 {
 		return nil

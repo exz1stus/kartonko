@@ -95,6 +95,12 @@ definitions:
         type: string
       name:
         type: string
+      search:
+        allOf:
+        - $ref: '#/definitions/BoardSearch'
+        description: Search can only change on smart boards.
+      visibility:
+        $ref: '#/definitions/access.Visibility'
     type: object
   BoardPostRequest:
     properties:
@@ -102,6 +108,16 @@ definitions:
         type: string
       name:
         type: string
+      search:
+        allOf:
+        - $ref: '#/definitions/BoardSearch'
+        description: |-
+          Search makes a smart board, which shows what matches in the library of its
+          owner.
+      visibility:
+        allOf:
+        - $ref: '#/definitions/access.Visibility'
+        description: Private, unlisted or public. The default of the user if empty.
     required:
     - description
     - name
@@ -116,10 +132,16 @@ definitions:
         type: integer
       name:
         type: string
+      search:
+        allOf:
+        - $ref: '#/definitions/BoardSearch'
+        description: Only smart boards have a search. Images cannot be added to them.
       slug:
         type: string
       user_id:
         type: integer
+      visibility:
+        $ref: '#/definitions/access.Visibility'
     required:
     - description
     - id
@@ -127,6 +149,36 @@ definitions:
     - name
     - slug
     - user_id
+    - visibility
+    type: object
+  BoardSearch:
+    properties:
+      filter:
+        type: string
+      prefix:
+        type: string
+      semantic:
+        type: string
+      tags:
+        items:
+          type: string
+        type: array
+      text:
+        type: string
+      username:
+        type: string
+    type: object
+  DiscoverDecision:
+    properties:
+      decision:
+        allOf:
+        - $ref: '#/definitions/discover.Decision'
+        enum:
+        - keep
+        - replace
+        - skip
+    required:
+    - decision
     type: object
   DiscoverFeed:
     properties:
@@ -213,6 +265,39 @@ definitions:
     - page
     - source_id
     type: object
+  DiscoverReview:
+    properties:
+      format:
+        type: string
+      height:
+        type: integer
+      id:
+        type: integer
+      origin:
+        $ref: '#/definitions/ImageOrigin'
+      similar:
+        description: The images it looks like, best match first. Empty if they were
+          deleted.
+        items:
+          $ref: '#/definitions/ImageDuplicate'
+        type: array
+      width:
+        type: integer
+    required:
+    - format
+    - height
+    - id
+    - origin
+    - similar
+    - width
+    type: object
+  DiscoverReviewCount:
+    properties:
+      count:
+        type: integer
+    required:
+    - count
+    type: object
   DiscoverSaveRequest:
     properties:
       not_duplicate_of:
@@ -224,6 +309,14 @@ definitions:
         items:
           type: string
         type: array
+      visibility:
+        allOf:
+        - $ref: '#/definitions/access.Visibility'
+        description: The default of the user if empty.
+        enum:
+        - private
+        - unlisted
+        - public
     required:
     - tags
     type: object
@@ -250,6 +343,10 @@ definitions:
         type: string
       ref:
         type: string
+      sync:
+        allOf:
+        - $ref: '#/definitions/DiscoverSync'
+        description: Missing if the source was never synced.
       title:
         type: string
     required:
@@ -270,6 +367,144 @@ definitions:
     required:
     - provider
     - ref
+    type: object
+  DiscoverSync:
+    properties:
+      backfill:
+        description: Older images that are left to add.
+        type: integer
+      board_id:
+        type: integer
+      enabled:
+        type: boolean
+      exclude:
+        type: string
+      formats:
+        items:
+          type: string
+        type: array
+      include:
+        type: string
+      last_at:
+        type: string
+      last_error:
+        description: Why the last run failed. Empty if it did not.
+        type: string
+      min_side:
+        type: integer
+      next_at:
+        type: string
+      tags:
+        items:
+          type: string
+        type: array
+      visibility:
+        $ref: '#/definitions/access.Visibility'
+    required:
+    - backfill
+    - board_id
+    - enabled
+    - exclude
+    - formats
+    - include
+    - last_error
+    - min_side
+    - next_at
+    - tags
+    - visibility
+    type: object
+  DiscoverSyncEntry:
+    properties:
+      at:
+        type: string
+      id:
+        type: integer
+      image_id:
+        type: integer
+      origin:
+        $ref: '#/definitions/ImageOrigin'
+      reason:
+        description: |-
+          For dismissed: deleted, skipped. For filtered: include, exclude, format,
+          size. For failed, an error message.
+        type: string
+      status:
+        allOf:
+        - $ref: '#/definitions/discover.Status'
+        enum:
+        - saved
+        - review
+        - dismissed
+        - filtered
+        - failed
+    required:
+    - at
+    - id
+    - origin
+    - reason
+    - status
+    type: object
+  DiscoverSyncLog:
+    properties:
+      counts:
+        additionalProperties:
+          type: integer
+        description: How many images were handled so far, by status.
+        type: object
+      entries:
+        items:
+          $ref: '#/definitions/DiscoverSyncEntry'
+        type: array
+    required:
+    - counts
+    - entries
+    type: object
+  DiscoverSyncRequest:
+    properties:
+      backfill:
+        description: |-
+          Adds this many of the newest images that are already there. Leave it out to
+          go on from where the sync is.
+        type: integer
+      board_id:
+        description: Board for the images, 0 for none.
+        type: integer
+      enabled:
+        type: boolean
+      exclude:
+        description: The caption must not have any of these.
+        type: string
+      formats:
+        description: Formats such as jpg. Empty for all.
+        items:
+          type: string
+        type: array
+      include:
+        description: Words separated by commas. The caption has to have one of these.
+        type: string
+      min_side:
+        description: Shortest allowed shorter side in pixels.
+        type: integer
+      tags:
+        items:
+          type: string
+        type: array
+      visibility:
+        allOf:
+        - $ref: '#/definitions/access.Visibility'
+        description: The default of the user if empty.
+        enum:
+        - private
+        - unlisted
+        - public
+    required:
+    - board_id
+    - enabled
+    - exclude
+    - formats
+    - include
+    - min_side
+    - tags
     type: object
   DiscoverTelegramChat:
     properties:
@@ -465,6 +700,8 @@ definitions:
         type: string
       user_id:
         type: integer
+      visibility:
+        $ref: '#/definitions/access.Visibility'
       width:
         type: integer
     required:
@@ -477,7 +714,37 @@ definitions:
     - tags
     - uploaded_at
     - user_id
+    - visibility
     - width
+    type: object
+  ImageOrigin:
+    properties:
+      added_at:
+        type: string
+      caption:
+        type: string
+      posted_at:
+        type: string
+      provider:
+        description: Kind of the source, or url for an image that was added by its
+          address.
+        type: string
+      public:
+        description: Everybody who sees the image also sees this origin.
+        type: boolean
+      title:
+        description: Name of the source.
+        type: string
+      url:
+        description: Address of the post. Empty if it has none.
+        type: string
+    required:
+    - added_at
+    - caption
+    - provider
+    - public
+    - title
+    - url
     type: object
   ImagePatchRequest:
     properties:
@@ -487,6 +754,10 @@ definitions:
         items:
           type: string
         type: array
+      visibility:
+        allOf:
+        - $ref: '#/definitions/access.Visibility'
+        description: Visibility is private, unlisted or public.
     type: object
   ImagePostBatchResponse:
     properties:
@@ -545,6 +816,79 @@ definitions:
     - attempts
     - last_error
     - status
+    type: object
+  ImportImage:
+    properties:
+      height:
+        type: integer
+      url:
+        type: string
+      width:
+        description: 0 if the page does not tell.
+        type: integer
+    required:
+    - height
+    - url
+    - width
+    type: object
+  ImportLink:
+    properties:
+      url:
+        type: string
+    required:
+    - url
+    type: object
+  ImportPage:
+    properties:
+      feed:
+        description: Address of the RSS or Atom feed of the page. Empty if it has
+          none.
+        type: string
+      images:
+        items:
+          $ref: '#/definitions/ImportImage'
+        type: array
+      title:
+        type: string
+      url:
+        type: string
+    required:
+    - feed
+    - images
+    - title
+    - url
+    type: object
+  ImportRequest:
+    properties:
+      name:
+        type: string
+      not_duplicate_of:
+        description: Similar images that the user says are different.
+        items:
+          type: integer
+        type: array
+      page_title:
+        type: string
+      page_url:
+        description: The page that the image was found on, if any.
+        type: string
+      tags:
+        items:
+          type: string
+        type: array
+      url:
+        type: string
+      visibility:
+        allOf:
+        - $ref: '#/definitions/access.Visibility'
+        description: The default of the user if empty.
+        enum:
+        - private
+        - unlisted
+        - public
+    required:
+    - tags
+    - url
     type: object
   LoginResponse:
     properties:
@@ -641,6 +985,10 @@ definitions:
     type: object
   UserDataResponse:
     properties:
+      default_visibility:
+        allOf:
+        - $ref: '#/definitions/access.Visibility'
+        description: Visibility of new images and boards.
       id:
         type: integer
       joined_at:
@@ -652,12 +1000,49 @@ definitions:
       username:
         type: string
     required:
+    - default_visibility
     - id
     - joined_at
     - picture_url
     - privilege
     - username
     type: object
+  access.Visibility:
+    enum:
+    - private
+    - unlisted
+    - public
+    type: string
+    x-enum-varnames:
+    - Private
+    - Unlisted
+    - Public
+  discover.Decision:
+    enum:
+    - keep
+    - replace
+    - skip
+    type: string
+    x-enum-varnames:
+    - Keep
+    - Replace
+    - Skip
+  discover.Status:
+    enum:
+    - saved
+    - review
+    - dismissed
+    - filtered
+    - older
+    - failed
+    type: string
+    x-enum-varnames:
+    - Saved
+    - Review
+    - Dismissed
+    - Filtered
+    - Older
+    - Failed
   profile.LoginStatus:
     enum:
     - waiting
@@ -681,6 +1066,11 @@ definitions:
     - LoginFailed
   user.UserPatchRequest:
     properties:
+      default_visibility:
+        allOf:
+        - $ref: '#/definitions/access.Visibility'
+        description: 'DefaultVisibility of new images and boards: private, unlisted
+          or public.'
       picture_url:
         type: string
       username:
@@ -978,6 +1368,10 @@ paths:
         name: id
         required: true
         type: integer
+      - description: Slug of the board. Needed for unlisted boards of others
+        in: query
+        name: key
+        type: string
       - description: Pagination cursor
         in: query
         name: cursor
@@ -1004,9 +1398,9 @@ paths:
         in: query
         name: similar
         type: string
-      - description: 'Expression of prefix:, tag:, user:, board:, format:, resolution:
-          and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob)
-          !prefix:pin_'
+      - description: 'Expression of prefix:, tag:, user:, board:, format:, resolution:,
+          semantic:, source: and visibility: filters with !, &, | and parentheses,
+          such as (tag:cat | user:bob) !prefix:pin_'
         in: query
         name: filter
         type: string
@@ -1084,6 +1478,10 @@ paths:
         name: id
         required: true
         type: integer
+      - description: Slug of the board. Needed for unlisted boards of others
+        in: query
+        name: key
+        type: string
       produces:
       - application/json
       responses:
@@ -1147,6 +1545,10 @@ paths:
         name: imageID
         required: true
         type: integer
+      - description: Slug of the board. Needed for unlisted boards of others
+        in: query
+        name: key
+        type: string
       produces:
       - application/json
       responses:
@@ -1297,6 +1699,252 @@ paths:
       security:
       - BearerAuth: []
       summary: Rename the user's feed
+      tags:
+      - discover
+  /discover/images/{id}/origins:
+    get:
+      description: Others than the owner do not see origins that are not public, such
+        as chats
+      operationId: ListImageOrigins
+      parameters:
+      - description: Image ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/ImageOrigin'
+            type: array
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      summary: Tells where an image came from
+      tags:
+      - discover
+  /discover/import:
+    post:
+      consumes:
+      - application/json
+      description: Works like an upload, including the duplicate check and the upload
+        limit, and remembers where the image came from.
+      operationId: ImportImage
+      parameters:
+      - description: Address and metadata
+        in: body
+        name: image
+        required: true
+        schema:
+          $ref: '#/definitions/ImportRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/DiscoverSaveResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/ImageDuplicateError'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Upload an image by its web address
+      tags:
+      - discover
+  /discover/import/page:
+    post:
+      consumes:
+      - application/json
+      description: The address can be that of an image or of a page
+      operationId: ReadImportPage
+      parameters:
+      - description: Address
+        in: body
+        name: link
+        required: true
+        schema:
+          $ref: '#/definitions/ImportLink'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ImportPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List the images at a web address
+      tags:
+      - discover
+  /discover/review:
+    get:
+      operationId: ListDiscoverReviews
+      parameters:
+      - description: Pagination cursor
+        in: query
+        name: cursor
+        type: integer
+      - default: 20
+        description: Limit results
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/DiscoverReview'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List synced images that look like others and wait for a decision
+      tags:
+      - discover
+  /discover/review/{id}:
+    post:
+      consumes:
+      - application/json
+      description: keep adds it next to the others, replace gives the most similar
+        image this file, and skip leaves it out for good. Returns the image, or nothing
+        if it was skipped.
+      operationId: DecideDiscoverReview
+      parameters:
+      - description: Review ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Decision
+        in: body
+        name: decision
+        required: true
+        schema:
+          $ref: '#/definitions/DiscoverDecision'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ImageMetadata'
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Decide about a synced image that looks like others
+      tags:
+      - discover
+  /discover/review/{id}/raw:
+    get:
+      operationId: GetRawDiscoverReview
+      parameters:
+      - description: Review ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: Image file
+          schema:
+            type: file
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get the file of an image that waits for a decision
+      tags:
+      - discover
+  /discover/review/count:
+    get:
+      operationId: CountDiscoverReviews
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/DiscoverReviewCount'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Count the synced images that wait for a decision
       tags:
       - discover
   /discover/sources:
@@ -1599,6 +2247,115 @@ paths:
       security:
       - BearerAuth: []
       summary: Get a small version of an image that is not saved
+      tags:
+      - discover
+  /discover/sources/{id}/sync:
+    put:
+      consumes:
+      - application/json
+      description: A sync adds new images of the source to the library of the user
+        by itself. Images that the user deleted are not added again.
+      operationId: PutDiscoverSync
+      parameters:
+      - description: Source ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Settings
+        in: body
+        name: sync
+        required: true
+        schema:
+          $ref: '#/definitions/DiscoverSyncRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/DiscoverSync'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Start, change or pause the sync of a source
+      tags:
+      - discover
+  /discover/sources/{id}/sync/log:
+    get:
+      operationId: GetDiscoverSyncLog
+      parameters:
+      - description: Source ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Pagination cursor
+        in: query
+        name: cursor
+        type: integer
+      - default: 20
+        description: Limit results
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/DiscoverSyncLog'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List what a sync did
+      tags:
+      - discover
+  /discover/sources/{id}/sync/run:
+    post:
+      operationId: RunDiscoverSync
+      parameters:
+      - description: Source ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Sync a source soon instead of at its next time
       tags:
       - discover
   /discover/sources/{id}/uploaded:
@@ -1922,9 +2679,9 @@ paths:
         in: query
         name: similar
         type: string
-      - description: 'Expression of prefix:, tag:, user:, board:, format:, resolution:
-          and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob)
-          !prefix:pin_'
+      - description: 'Expression of prefix:, tag:, user:, board:, format:, resolution:,
+          semantic:, source: and visibility: filters with !, &, | and parentheses,
+          such as (tag:cat | user:bob) !prefix:pin_'
         in: query
         name: filter
         type: string
@@ -1943,6 +2700,10 @@ paths:
         in: query
         name: user_id
         type: integer
+      - description: Only the images of the user who asks
+        in: query
+        name: library
+        type: boolean
       - description: Pagination cursor
         in: query
         name: cursor
@@ -1997,6 +2758,14 @@ paths:
           type: integer
         name: not_duplicate_of
         type: array
+      - description: The default of the user if not given
+        enum:
+        - private
+        - unlisted
+        - public
+        in: formData
+        name: visibility
+        type: string
       produces:
       - application/json
       responses:

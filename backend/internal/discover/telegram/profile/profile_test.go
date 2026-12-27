@@ -158,7 +158,7 @@ func setup(t *testing.T) *fixture {
 	}
 	f.profiles, err = profile.NewTestProfiles(f.db, f.telegram, key)
 	require.NoError(t, err)
-	f.service = discover.NewService(f.db, nil, f.profiles.Providers()...)
+	f.service = discover.NewService(f.db, nil, nil, nil, nil, f.profiles.Providers()...)
 	for _, name := range []string{"alice", "bob"} {
 		require.NoError(t, f.db.Create(&user.User{Username: name}).Error)
 	}
@@ -556,7 +556,7 @@ func (*publicChannels) Describe(context.Context, string) (*discover.Info, error)
 func TestSameChannelFromTwoProviders(t *testing.T) {
 	f := setup(t)
 	public := &publicChannels{}
-	f.service = discover.NewService(f.db, nil, append(f.profiles.Providers(), public)...)
+	f.service = discover.NewService(f.db, nil, nil, nil, nil, append(f.profiles.Providers(), public)...)
 	f.connect()
 	first, err := f.service.Follow(t.Context(), alice, "telegram_channel", "wallpapers")
 	require.NoError(t, err)
@@ -580,7 +580,7 @@ func TestDuplicatesFromBeforeThereWereKeys(t *testing.T) {
 	f := setup(t)
 	public := &publicChannels{err: errors.ErrUnavailable}
 	service := func() *discover.Service {
-		return discover.NewService(f.db, nil, append(f.profiles.Providers(), public)...)
+		return discover.NewService(f.db, nil, nil, nil, nil, append(f.profiles.Providers(), public)...)
 	}
 	f.connect()
 	old := []*discover.Source{

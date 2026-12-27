@@ -5,6 +5,7 @@
  * kartonko web server
  * OpenAPI spec version: 1.0
  */
+import type { DiscoverSync } from './discoverSync';
 
 export interface DiscoverSource {
   /** The source that shows the same images and is used instead, if any. */
@@ -12,5 +13,7 @@ export interface DiscoverSource {
   id: number;
   provider: string;
   ref: string;
+  /** Missing if the source was never synced. */
+  sync?: DiscoverSync;
   title: string;
 }

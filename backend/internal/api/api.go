@@ -59,7 +59,7 @@ func NewAPI(app *App, jwtSecret string) *Api {
 		logHandler,
 		boardHandler,
 
-		discoverapi.NewDiscoverHandler(app.DiscoverService, app.TelegramBot, app.TelegramProfiles),
+		discoverapi.NewDiscoverHandler(app.DiscoverService, app.TelegramBot, app.TelegramProfiles, app.Web),
 	}
 }
 
@@ -73,8 +73,9 @@ func MustInitApi() *Api {
 	if err := promoteConfiguredModerator(context.Background(), app.UserService); err != nil {
 		panic(err)
 	}
+	go app.DiscoverService.RunSyncs(context.Background())
 	api := NewAPI(app, jwtSecret)
-	api.InitRoutes(api.authHandler.AuthMiddleware)
+	api.InitRoutes(api.authHandler.Identify, api.authHandler.AuthMiddleware)
 
 	return api
 }

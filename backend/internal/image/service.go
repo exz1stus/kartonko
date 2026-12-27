@@ -4,6 +4,7 @@ import (
 	"context"
 	stderrors "errors"
 	"fmt"
+	"server/internal/access"
 	"server/internal/api/transaction"
 	embeddingspkg "server/internal/embedding"
 	"server/internal/errors"
@@ -44,8 +45,8 @@ type ImageService interface {
 	// FindDuplicates returns the images that data may be a copy of, best match first.
 	FindDuplicates(ctx context.Context, data []byte) ([]Duplicate, error)
 
-	ExistsByHash(ctx context.Context, hash string) (bool, error)
-	ExistsByName(ctx context.Context, name string) (bool, error)
+	// WasDeleted tells whether a user has deleted this image before.
+	WasDeleted(ctx context.Context, userID uint, data []byte) (bool, error)
 }
 
 type imageService struct {
@@ -107,15 +108,24 @@ func (s *imageService) Update(ctx context.Context, userID uint, imageID uint, re
 	if req.Filename != nil {
 		filename := strings.TrimSpace(*req.Filename)
 		if filename != "" && filename != img.Filename {
-			existing, lookupErr := s.images.GetByName(ctx, filename)
-			switch {
-			case lookupErr == nil && existing.ID != img.ID:
+			exists, err := s.images.ExistsByName(ctx, img.UserID, filename)
+			if err != nil {
+				return nil, fmt.Errorf("check duplicate name: %w", err)
+			}
+			if exists {
 				return nil, fmt.Errorf("%w: %s", errors.ErrDuplicateName, filename)
-			case lookupErr != nil && !stderrors.Is(lookupErr, gorm.ErrRecordNotFound):
-				return nil, fmt.Errorf("check duplicate name: %w", lookupErr)
 			}
 		}
 		img.Filename = filename
+	}
+	hidden := false
+	if req.Visibility != nil {
+		visibility, err := access.Parse(string(*req.Visibility))
+		if err != nil {
+			return nil, err
+		}
+		hidden = img.Visibility == access.Public && visibility != access.Public
+		img.Visibility = visibility
 	}
 
 	var tags []tag.Tag
@@ -137,6 +147,9 @@ func (s *imageService) Update(ctx context.Context, userID uint, imageID uint, re
 				return err
 			}
 		}
+		if hidden {
+			return s.logs.Hide(tx, "image", img.ID)
+		}
 		return nil
 	}); err != nil {
 		return nil, err
@@ -150,47 +163,7 @@ func (s *imageService) Update(ctx context.Context, userID uint, imageID uint, re
 }
 
 func (s *imageService) Search(ctx context.Context, query *Query) ([]ImageMetadata, error) {
-	query, err := s.ranker.Resolve(ctx, query)
-	if err != nil {
-		return nil, err
-	}
-	if !query.IsRanked() {
-		return s.images.Search(ctx, query)
-	}
-
-	limit := query.Limit
-	if limit <= 0 {
-		limit = 20
-	}
-	ranked, err := s.ranker.Rank(ctx, query)
-	if err != nil {
-		return nil, err
-	}
-	if len(ranked) == 0 {
-		return []ImageMetadata{}, nil
-	}
-
-	// Filter every candidate before paging, so a page is only short when the
-	// results really end.
-	matching, err := s.images.FilterIDs(ctx, query, ranked)
-	if err != nil {
-		return nil, fmt.Errorf("failed to filter search results: %w", err)
-	}
-	page := PageRanked(ranked, matching, query.Cursor, limit)
-	if len(page) == 0 {
-		return []ImageMetadata{}, nil
-	}
-
-	found, err := s.images.Search(ctx, &Query{IDs: page})
-	if err != nil {
-		return nil, err
-	}
-	rank := make(map[uint]int, len(page))
-	for i, id := range page {
-		rank[id] = i
-	}
-	slices.SortFunc(found, func(a, b ImageMetadata) int { return rank[a.ID] - rank[b.ID] })
-	return found, nil
+	return Search(ctx, s.images, s.ranker, query)
 }
 
 func (s *imageService) Vector(ctx context.Context, data []byte) ([]float32, error) {
@@ -206,10 +179,10 @@ func (s *imageService) StoredVector(ctx context.Context, id uint) ([]float32, er
 
 func (s *imageService) FindDuplicates(ctx context.Context, data []byte) ([]Duplicate, error) {
 	existing, err := s.images.GetByHash(ctx, HashBytes(data))
-	if err == nil {
+	if err == nil && existing.UserID == access.From(ctx).UserID {
 		return []Duplicate{{Image: existing, Score: 1}}, nil
 	}
-	if !stderrors.Is(err, gorm.ErrRecordNotFound) {
+	if err != nil && !stderrors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
 	}
 	return s.duplicates.Find(ctx, data)
@@ -235,12 +208,12 @@ func (s *imageService) Count(ctx context.Context, query *Query) (int64, error) {
 	return s.images.Count(ctx, query)
 }
 
-func (s *imageService) ExistsByHash(ctx context.Context, hash string) (bool, error) {
-	return s.images.ExistsByHash(ctx, hash)
-}
-
-func (s *imageService) ExistsByName(ctx context.Context, name string) (bool, error) {
-	return s.images.ExistsByName(ctx, name)
+func (s *imageService) WasDeleted(ctx context.Context, userID uint, data []byte) (bool, error) {
+	hash, err := PerceptualHash(data)
+	if err != nil {
+		return false, fmt.Errorf("%w: %v", errors.ErrUnsupportedFormat, err)
+	}
+	return s.images.WasDeleted(ctx, userID, HashBytes(data), hash)
 }
 
 func (s *imageService) checkUserPermission(ctx context.Context, imageOwnerID, userID uint) error {
@@ -392,7 +365,7 @@ func (s *imageService) DeleteByName(ctx context.Context, userID uint, name strin
 }
 
 func (s *imageService) validateNewImage(ctx context.Context, img *ImageMetadata) error {
-	exists, err := s.images.ExistsByHash(ctx, img.Hash)
+	exists, err := s.images.ExistsByHash(ctx, img.UserID, img.Hash)
 	if err != nil {
 		return fmt.Errorf("check duplicate hash: %w", err)
 	}
@@ -403,7 +376,7 @@ func (s *imageService) validateNewImage(ctx context.Context, img *ImageMetadata)
 	if img.Filename == "" {
 		return nil
 	}
-	exists, err = s.images.ExistsByName(ctx, img.Filename)
+	exists, err = s.images.ExistsByName(ctx, img.UserID, img.Filename)
 	if err != nil {
 		return fmt.Errorf("check duplicate name: %w", err)
 	}
@@ -420,7 +393,15 @@ func (s *imageService) Upload(ctx context.Context, userID uint, req UploadReques
 		return nil, fmt.Errorf("error getting image dimensions: %w", err)
 	}
 
-	img := ConstructImageMetadata(strings.TrimSpace(req.Name), HashBytes(data), req.Tags, format, imgWidth, imgHeight, userID)
+	visibility, err := access.Parse(string(req.Visibility))
+	if err != nil {
+		return nil, err
+	}
+
+	// The checks look at the library that the image is added to.
+	ctx = access.As(ctx, userID)
+	img := ConstructImageMetadata(strings.TrimSpace(req.Name), HashBytes(data), req.Tags, format, imgWidth, imgHeight, userID, visibility)
+	img.Synced = req.Synced
 
 	if err := s.validateNewImage(ctx, img); err != nil {
 		return nil, err
@@ -440,7 +421,7 @@ func (s *imageService) Upload(ctx context.Context, userID uint, req UploadReques
 	}
 
 	if err := s.transactions.Within(ctx, func(tx *gorm.DB) error {
-		if tx != nil {
+		if tx != nil && !img.Synced {
 			if err := enforceUploadRate(tx, userID); err != nil {
 				return err
 			}
@@ -488,7 +469,7 @@ func enforceUploadRate(tx *gorm.DB, userID uint) error {
 	}
 	var count int64
 	if err := tx.Unscoped().Model(&ImageMetadata{}).
-		Where("user_id = ? AND created_at >= ?", userID, time.Now().Add(-time.Hour)).
+		Where("user_id = ? AND NOT synced AND created_at >= ?", userID, time.Now().Add(-time.Hour)).
 		Count(&count).Error; err != nil {
 		return err
 	}

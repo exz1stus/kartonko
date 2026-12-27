@@ -1,6 +1,11 @@
 package image
 
-import "server/internal/image"
+import (
+	"cmp"
+	"server/internal/access"
+	"server/internal/image"
+	"server/internal/user"
+)
 
 type ImagePostRequest struct {
 	Name     string   `json:"name"`
@@ -8,14 +13,17 @@ type ImagePostRequest struct {
 	ClientID string   `json:"client_id,omitempty"`
 	// Similar images that the user says are different.
 	NotDuplicateOf []uint `json:"not_duplicate_of,omitempty"`
+	// Private, unlisted or public. The default of the user if empty.
+	Visibility access.Visibility `json:"visibility,omitempty"`
 } // @name ImagePostRequest
 
-func (req ImagePostRequest) ToUploadRequest() image.UploadRequest {
+func (req ImagePostRequest) ToUploadRequest(user *user.User) image.UploadRequest {
 	return image.UploadRequest{
 		Name: req.Name,
 		Tags: req.Tags,
 
 		NotDuplicateOf: req.NotDuplicateOf,
+		Visibility:     cmp.Or(req.Visibility, user.DefaultVisibility),
 	}
 }
 
@@ -30,6 +38,8 @@ type ImageResponse struct {
 	UserID          uint     `json:"user_id"`
 	Uploaded        string   `json:"uploaded_at"`
 	EmbeddingStatus string   `json:"embedding_status"`
+
+	Visibility access.Visibility `json:"visibility"`
 } // @name ImageMetadata
 
 // DuplicateResponse is an existing image that a new one may be a copy of.

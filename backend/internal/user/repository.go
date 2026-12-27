@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	stderrors "errors"
+	"server/internal/access"
 	apperrors "server/internal/errors"
 
 	"gorm.io/gorm"
@@ -56,8 +57,9 @@ func (r *userRepository) Get(ctx context.Context, id uint) (*User, error) {
 
 func (r *userRepository) SearchUploaders(ctx context.Context, prefix string, cursor, limit int) ([]Uploader, error) {
 	uploaders := make([]Uploader, 0, limit)
+	listed, args := access.Listed(ctx, "image_metadata")
 	err := r.db.WithContext(ctx).Model(&User{}).
-		Joins("JOIN image_metadata ON image_metadata.user_id = users.id AND image_metadata.deleted_at IS NULL").
+		Joins("JOIN image_metadata ON image_metadata.user_id = users.id AND image_metadata.deleted_at IS NULL AND "+listed, args...).
 		Where("starts_with(LOWER(users.username), LOWER(?))", prefix).
 		Select("users.*, COUNT(image_metadata.id) AS image_count").
 		Group("users.id").

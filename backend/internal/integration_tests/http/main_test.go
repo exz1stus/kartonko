@@ -6,6 +6,7 @@ import (
 	"os"
 	"testing"
 
+	"server/internal/access"
 	"server/internal/api"
 	"server/internal/database"
 	"server/internal/discover"
@@ -14,6 +15,7 @@ import (
 	"server/internal/storage"
 	"server/internal/user"
 
+	"github.com/gin-gonic/gin"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -29,7 +31,7 @@ func setupContext(t *testing.T, providers ...discover.Provider) (*TestContext, f
 	embeddingsClient := embeddings.NewMockEmbeddingsClient()
 	app := api.NewApp(db, testStorage, embeddingsClient, providers...)
 	api := api.NewAPI(app, "test-secret")
-	api.InitRoutes(TestAuthMiddleware(app.UserService))
+	api.InitRoutes(TestAuthMiddleware(app.UserService), func(c *gin.Context) { c.Next() })
 
 	createTestUsers(t, db, app.UserService)
 
@@ -43,6 +45,7 @@ func setupContext(t *testing.T, providers ...discover.Provider) (*TestContext, f
 	)
 
 	ctx.Embeddings = embeddingsClient
+	ctx.DB, ctx.App = db, app
 	ctx.setupUserID = 1
 	ctx.seededTags = make(map[string]struct{})
 
@@ -61,6 +64,8 @@ func createTestUsers(t *testing.T, db *gorm.DB, userService user.UserService) {
 	}
 
 	for _, u := range users {
+		// Most tests are about images that everybody sees.
+		u.DefaultVisibility = access.Public
 		if err := userService.Create(t.Context(), u); err != nil {
 			t.Fatalf("failed creating test user %s: %v", u.Username, err)
 		}

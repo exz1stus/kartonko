@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"server/internal/access"
 	"server/internal/user"
 )
 
@@ -13,6 +14,8 @@ type UserDataResponse struct {
 	Privilege  string `json:"privilege"`
 	PictureURL string `json:"picture_url"`
 	JoinedAt   string `json:"joined_at"`
+	// Visibility of new images and boards.
+	DefaultVisibility access.Visibility `json:"default_visibility"`
 } // @name UserDataResponse
 
 func NewUserDataResponse(u *user.User) UserDataResponse {
@@ -21,6 +24,8 @@ func NewUserDataResponse(u *user.User) UserDataResponse {
 		Username:  u.Username,
 		Privilege: u.Privilege.String(),
 		JoinedAt:  u.CreatedAt.Format(time.RFC3339),
+
+		DefaultVisibility: u.DefaultVisibility,
 	}
 
 	res.PictureURL = u.PictureURL

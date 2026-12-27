@@ -5,8 +5,11 @@
  * kartonko web server
  * OpenAPI spec version: 1.0
  */
+import type { AccessVisibility } from './accessVisibility';
 
 export interface UserUserPatchRequest {
+  /** DefaultVisibility of new images and boards: private, unlisted or public. */
+  default_visibility?: AccessVisibility;
   picture_url?: string;
   username?: string;
 }

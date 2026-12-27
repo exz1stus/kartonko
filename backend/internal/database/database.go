@@ -28,6 +28,7 @@ func InitGorm(dialector gorm.Dialector, config *gorm.Config) (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to connect to database: %w", err)
 	}
 
+	newRecords := !db.Migrator().HasTable(&discover.Record{})
 	err = db.AutoMigrate(
 		&image.ImageMetadata{},
 		&processing.Job{},
@@ -38,7 +39,8 @@ func InitGorm(dialector gorm.Dialector, config *gorm.Config) (*gorm.DB, error) {
 		&board.Board{},
 		&board.BoardItem{},
 		&discover.Source{},
-		&discover.Save{},
+		&discover.Record{},
+		&discover.Sync{},
 		&discover.Feed{},
 		&discover.ItemHash{},
 		&telegram.GroupImage{},
@@ -47,6 +49,9 @@ func InitGorm(dialector gorm.Dialector, config *gorm.Config) (*gorm.DB, error) {
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to auto migrate database: %w", err)
+	}
+	if err := discover.MigrateSaves(db, newRecords); err != nil {
+		return nil, fmt.Errorf("failed to copy saved items: %w", err)
 	}
 	if db.Name() == "postgres" {
 		if err := createSearchIndexes(db); err != nil {
