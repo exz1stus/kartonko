@@ -519,7 +519,6 @@
   "sync.reason.format": "формат",
   "sync.reason.size": "замалый",
   "boards.visibilityNote": "Приватны образкы на нїй другы не видять.",
-  "gallery.openPage": "Отворити сторінку образка",
   "gallery.removeOrDelete": "Одстранити або змазати…",
   "gallery.deleteTitle": "Што зробити з выбраными образками ({count})?",
   "gallery.deleteHelp": "Змазаня зо сервера одстранить образок про вшыткых і з каждой дошкы. Не дасть ся вернути.",

@@ -26,8 +26,8 @@ test("a field, a dialog and a drag come before the page", () => {
     assert.deepEqual(show({}), []);
 });
 
-test("a right click opens the page of an image, except in Discover", () => {
-    for (const area of ["gallery", "picker"] as const) assert.deepEqual(show({ area, over: "image" }).slice(0, 2), ["left show", "right openPage"]);
+test("a click opens the page of an image, except in Discover", () => {
+    for (const area of ["gallery", "picker"] as const) assert.equal(show({ area, over: "image" })[0], "left openPage");
     assert.deepEqual(show({ area: "discover", over: "image" }).slice(0, 2), ["left show", "right addToUpload"]);
 });
 

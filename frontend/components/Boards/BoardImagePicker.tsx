@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, EyeOff, Plus, X } from "lucide-react";
-import { bar, chip, iconButton, primaryButton } from "@/components/controls";
+import { Check, EyeOff, X } from "lucide-react";
+import { bar, chip, iconButton } from "@/components/controls";
 import GalleryToolbar from "@/components/Gallery/GalleryToolbar";
 import InfiniteImageGrid from "@/components/Gallery/InfiniteImageGrid";
 import Scrollbar from "@/components/template/Scrollbar";
@@ -20,13 +20,12 @@ interface Props {
     boardName: string;
     boardImageIds: Set<number>;
     initialImages: ImageMetadata[];
-    onAdd: (imageIds: number[]) => Promise<void>;
     onImagesDropped: (imageIds: number[], sourceBoardId?: number, sourceScope?: string) => void;
     onClose: () => void;
 }
 
 /** Everything that could be added to a board. Works like Discover, but adds to the board. */
-export default function BoardImagePicker({ boardId, boardName, boardImageIds, initialImages, onAdd, onImagesDropped, onClose }: Props) {
+export default function BoardImagePicker({ boardId, boardName, boardImageIds, initialImages, onImagesDropped, onClose }: Props) {
     const { t } = useTranslations();
     const scope = `board:${boardId}:picker`;
     const [query, setQuery] = useState<SearchQuery>({});
@@ -81,9 +80,6 @@ export default function BoardImagePicker({ boardId, boardName, boardImageIds, in
                         onImagesDropped={(imageIds, sourceBoardId, sourceScope) => {
                             if (sourceScope !== scope) onImagesDropped(imageIds, sourceBoardId, sourceScope);
                         }}
-                        previewAction={(image, close) => !boardImageIds.has(image.id) && (
-                            <button type="button" onClick={() => { close(); void onAdd([image.id]); }} className={primaryButton}><Plus size={16} />{t("boards.addToBoard")}</button>
-                        )}
                         renderAction={(image) => {
                             if (!boardImageIds.has(image.id)) return null;
                             const label = t("boards.onBoard", { name: image.filename || t("image.unnamed") });

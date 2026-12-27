@@ -519,7 +519,6 @@
   "sync.reason.format": "format",
   "sync.reason.size": "too small",
   "boards.visibilityNote": "Others do not see private images on it.",
-  "gallery.openPage": "Open image page",
   "gallery.removeOrDelete": "Remove or delete…",
   "gallery.deleteTitle": "What to do with {count} image(s)?",
   "gallery.deleteHelp": "Deleting from the server removes an image for everybody and from every board. It cannot be undone.",

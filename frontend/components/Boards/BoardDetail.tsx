@@ -209,7 +209,6 @@ export default function BoardDetail({
             boardName={board.name}
             boardImageIds={membershipIds}
             initialImages={initialPickerImages}
-            onAdd={addImages}
             onImagesDropped={(imageIds, sourceBoardId) => void dropOnPicker(imageIds, sourceBoardId)}
             onClose={() => setAdding(false)}
         />

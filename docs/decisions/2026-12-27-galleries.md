@@ -6,9 +6,9 @@ on a board deleted the image itself, for everybody.
 
 **Rules:**
 
-- A left click shows an image large (`PreviewDialog`). Its page is one click further.
-- A right click opens the page of the image. In Discover it adds the image to the
-  upload, because there is no page yet. Shift keeps the menu of the browser.
+- A click opens the page of an image. Only in Discover, where there is no page
+  yet, it shows the image large (`PreviewDialog`).
+- A right click opens the page too. In Discover it adds the image to the upload. Shift keeps the menu of the browser.
 - Selected images get the same tray (`SelectionTray`): tags, a board, one button.
 - The bar on top has what the gallery is about, with its settings in a dialog
   behind the button at its end.

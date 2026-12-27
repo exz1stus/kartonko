@@ -519,7 +519,6 @@
   "sync.reason.format": "формат",
   "sync.reason.size": "премала",
   "boards.visibilityNote": "Другите не ги гледаат приватните слики на неа.",
-  "gallery.openPage": "Отвори ја страницата на сликата",
   "gallery.removeOrDelete": "Отстрани или избриши…",
   "gallery.deleteTitle": "Што да се направи со избраните слики ({count})?",
   "gallery.deleteHelp": "Бришењето од серверот ја отстранува сликата за сите и од секоја табла. Не може да се врати.",

@@ -65,8 +65,7 @@ export function hintsFor(context: KeyContext): KeyHint[] {
         ...(selected ? [hint("clear", "command", "D")] : []),
     ];
     return [
-        ...(image ? [hint("show", "left")] : []),
-        ...(image && (area === "gallery" || area === "picker") ? [hint("openPage", "right")] : []),
+        ...(image ? [hint(area === "gallery" || area === "picker" ? "openPage" : "show", "left")] : []),
         ...(uploads ? [hint("addToUpload", "right"), hint("uploadNow", "shift", "right")] : []),
         ...(selected ? [hint("clear", "Esc")] : []),
         ...(selected && context.canDelete ? [hint(area === "queue" ? "remove" : "delete", "Del")] : []),

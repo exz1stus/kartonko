@@ -1,10 +1,9 @@
 "use client";
 
-import { MouseEvent, ReactNode, Ref, useState } from "react";
+import { MouseEvent, ReactNode, Ref } from "react";
 import { useRouter } from "next/navigation";
 import { ImageMetadata } from "@/lib/api/generated/model";
 import GalleryImageGrid from "./GalleryImageGrid";
-import ImagePreview from "./ImagePreview";
 import DragDropZone from "@/components/UploadImage/DragDropZone";
 import useFastUpload from "@/hooks/useFastUpload";
 import usePreUpload from "@/hooks/usePreUpload";
@@ -21,8 +20,6 @@ interface Props {
     sentinelRef: Ref<HTMLDivElement>;
     emptyMessage: string;
     renderAction?: (image: ImageMetadata, index: number) => ReactNode;
-    /** A button in the preview of an image. */
-    previewAction?: (image: ImageMetadata, close: () => void) => ReactNode;
     dropIntent?: UploadIntent;
     onImagesDropped?: (imageIds: number[], sourceBoardId?: number, sourceScope?: string) => void;
     dragSourceBoardId?: number;
@@ -30,7 +27,7 @@ interface Props {
     gridRef?: Ref<HTMLDivElement>;
 }
 
-/** Uploaded images. A click shows one large, a right-click opens its page, and dropped files are uploaded. */
+/** Uploaded images. A click opens the page of one, and dropped files are uploaded. */
 export default function InfiniteImageGrid({
     images,
     loading,
@@ -40,7 +37,6 @@ export default function InfiniteImageGrid({
     sentinelRef,
     emptyMessage,
     renderAction,
-    previewAction,
     dropIntent,
     onImagesDropped,
     dragSourceBoardId,
@@ -50,17 +46,16 @@ export default function InfiniteImageGrid({
     const { t } = useTranslations();
     const queueFiles = usePreUpload();
     const uploadNow = useFastUpload();
-    const [preview, setPreview] = useState<ImageMetadata | null>(null);
-    const close = () => setPreview(null);
     const router = useRouter();
-    const openPage = (event: MouseEvent) => {
+    const openPage = (image: ImageMetadata) => router.push(imagePath(image));
+    const onContextMenu = (event: MouseEvent) => {
         // The menu of the browser is still there with Shift, the menu key or a long press.
         if (event.button !== 2 || event.shiftKey) return;
         const card = (event.target as HTMLElement).closest<HTMLElement>("[data-gallery-image-id]");
         const image = card && images.find(({ id }) => id === Number(card.dataset.galleryImageId));
         if (!image) return;
         event.preventDefault();
-        router.push(imagePath(image));
+        openPage(image);
     };
     return (
         <DragDropZone
@@ -73,12 +68,12 @@ export default function InfiniteImageGrid({
                     : t("gallery.dropFiles")
             }
         >
-            <div onContextMenu={openPage}>
+            <div onContextMenu={onContextMenu}>
                 <GalleryImageGrid
                     gridRef={gridRef}
                     images={images}
                     renderAction={renderAction}
-                    onImageClick={setPreview}
+                    onImageClick={openPage}
                     dragSourceBoardId={dragSourceBoardId}
                     selectionScope={selectionScope}
                 />
@@ -90,7 +85,6 @@ export default function InfiniteImageGrid({
                     : images.length === 0 && emptyMessage}
             </div>
             {!reachedEnd && !error && <div ref={sentinelRef} className="h-1" />}
-            {preview && <ImagePreview image={preview} action={previewAction?.(preview, close)} onClose={close} />}
         </DragDropZone>
     );
 }
