@@ -6,53 +6,70 @@
         <link rel="stylesheet" href="./style.css" />
     </head>
     <body>
-        <main>
+        <header>
             <a id="account" target="_blank">
-                <img id="picture" alt="" hidden />
-                <span>
-                    <strong id="username">Connecting…</strong>
-                    <small id="server"></small>
-                </span>
+                <span id="avatar"><img id="picture" alt="" hidden /></span>
+                <strong id="username">Connecting</strong>
             </a>
-            <p id="target"></p>
-            <div class="actions">
-                <a id="site" class="button" target="_blank">Open Kartonko</a>
-                <button id="open-settings" type="button">Settings</button>
-            </div>
-        </main>
+            <p id="server">
+                <span id="host"></span>
+                <span id="status" role="status">Checking</span>
+            </p>
+            <p id="queue" role="status" hidden></p>
+        </header>
 
-        <dialog id="settings" aria-labelledby="settings-title">
+        <a id="site" class="row" target="_blank">
+            <img src="/icon/32.png" alt="" />
+            Kartonko
+        </a>
+
+        <details>
+            <summary class="row">
+                <!-- lucide: settings-2 -->
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M14 17H5M19 7h-9" />
+                    <circle cx="17" cy="17" r="3" />
+                    <circle cx="7" cy="7" r="3" />
+                </svg>
+                Settings
+                <!-- lucide: chevron-down -->
+                <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6" />
+                </svg>
+            </summary>
             <form>
-                <h1 id="settings-title">Settings</h1>
                 <label>
-                    Save to board
-                    <select name="board">
-                        <option value="">None</option>
-                    </select>
+                    Board
+                    <select name="board"></select>
                 </label>
                 <label>
-                    Add tags
+                    Tags
                     <input name="tags" placeholder="cat, meme" autocomplete="off" />
-                </label>
-                <label class="check">
-                    <input name="askName" type="checkbox" />
-                    Ask for a name
-                </label>
-                <label class="check">
-                    <input name="notifySaved" type="checkbox" />
-                    Notify when an image is saved
                 </label>
                 <label>
                     Server
                     <input name="server" autocomplete="off" spellcheck="false" />
                 </label>
                 <p id="problem" role="alert"></p>
-                <div class="actions">
-                    <button id="cancel" type="button">Cancel</button>
-                    <button class="primary">Save</button>
-                </div>
+                <label class="inline">
+                    Queue size
+                    <input name="queueSize" type="number" min="0" max="999" required />
+                </label>
+                <label class="inline">
+                    Ask for a name
+                    <input name="askName" type="checkbox" />
+                </label>
+                <label class="inline">
+                    Notify when saved
+                    <input name="notifySaved" type="checkbox" />
+                </label>
+                <label class="inline">
+                    Sounds
+                    <input name="sounds" type="checkbox" />
+                </label>
+                <button id="reset" type="button">Reset</button>
             </form>
-        </dialog>
+        </details>
         <script type="module" src="./main.ts"></script>
     </body>
 </html>

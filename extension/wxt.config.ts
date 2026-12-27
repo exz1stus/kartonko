@@ -3,7 +3,7 @@ import { defineConfig } from "wxt";
 export default defineConfig({
     manifest: {
         name: "Kartonko",
-        permissions: ["contextMenus", "notifications", "scripting", "activeTab", "storage"],
+        permissions: ["contextMenus", "notifications", "scripting", "activeTab", "storage", "alarms", "offscreen"],
         // Also makes the browser send the login cookie.
         host_permissions: ["https://api.kartonko.lol/*"],
         // Images are often on another domain than the page. Asked for on first use,

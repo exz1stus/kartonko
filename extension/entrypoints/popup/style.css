@@ -1,13 +1,14 @@
-/* The colors of frontend/app/theme.css. */
+/* The colors of frontend/app/globals.css. */
 :root {
     color-scheme: light dark;
     --background: light-dark(#ffffff, #141217);
     --surface: light-dark(#f5f5f5, #29282c);
-    --border: light-dark(#cccccc, #58575b);
+    --line: light-dark(#e0e0e0, #403f43);
     --text: light-dark(#241d2b, #f2e6fc);
     --muted: light-dark(#67646a, #979599);
-    --primary: light-dark(#4b0082, #f0e3fc);
-    --on-primary: light-dark(#ffffff, #141217);
+    --primary: light-dark(#7650a7, #f0e3fc);
+    --good: light-dark(#2f855a, #7cc49a);
+    --bad: light-dark(#b4322f, #ee9a94);
 }
 
 * {
@@ -19,146 +20,228 @@
 }
 
 body {
-    width: 300px;
+    width: 280px;
     margin: 0;
+    padding: 8px;
     background: var(--background);
     color: var(--text);
-    font: 14px/1.4 Arial, Helvetica, sans-serif;
+    font: 14px/20px Arial, Helvetica, sans-serif;
 }
 
-/* A dialog does not make the popup grow by itself. */
-body:has(dialog[open]) {
-    height: 430px;
-}
-
-main,
-form {
-    display: grid;
-    gap: 12px;
-    padding: 16px;
-}
-
-p,
-h1 {
+p {
     margin: 0;
 }
 
-h1 {
-    font-size: 16px;
+:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+}
+
+header {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 8px;
+    padding: 8px 8px 12px;
+    border-bottom: 1px solid var(--line);
 }
 
 #account {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+    border-radius: 8px;
     color: inherit;
     text-decoration: none;
-}
-
-#account span {
-    display: grid;
-    min-width: 0;
-}
-
-#account strong,
-#account small {
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 #account:hover strong {
     text-decoration: underline;
 }
 
-#picture {
-    width: 36px;
-    height: 36px;
+#avatar {
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
     border-radius: 50%;
+    background: var(--surface);
+}
+
+#picture {
+    display: block;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
 }
 
-small,
-#target {
-    color: var(--muted);
+strong {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 600;
+    text-overflow: ellipsis;
 }
 
-#target {
-    overflow-wrap: anywhere;
+#server,
+#queue {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+#server {
+    display: flex;
+    gap: 8px;
+}
+
+#host {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#status {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 4px;
+}
+
+#status::before {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    content: "";
+}
+
+#status[data-state="online"] {
+    color: var(--good);
+}
+
+#status[data-state="offline"] {
+    color: var(--bad);
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 8px;
+    border-radius: 8px;
+    color: inherit;
+    list-style: none;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 120ms ease-out;
+}
+
+.row:hover {
+    background: var(--surface);
+}
+
+.row img,
+.row svg {
+    width: 20px;
+    height: 20px;
+}
+
+.row svg {
+    padding: 1px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
+}
+
+.row .chevron {
+    margin-left: auto;
+    transition: transform 120ms ease-out;
+}
+
+details[open] .chevron {
+    transform: rotate(180deg);
+}
+
+form {
+    display: grid;
+    gap: 8px;
+    padding: 8px;
+}
+
+label {
+    display: grid;
+    gap: 4px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+select,
+input:not([type="checkbox"]) {
+    width: 100%;
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+}
+
+input:user-invalid {
+    border-color: var(--bad);
+}
+
+.inline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 20px;
+    color: var(--text);
+    font-size: 14px;
+}
+
+.inline input[type="number"] {
+    width: 64px;
+    font-variant-numeric: tabular-nums;
+}
+
+input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--primary);
+}
+
+#problem {
+    color: var(--bad);
+    font-size: 13px;
 }
 
 #problem:empty {
     display: none;
 }
 
-#problem {
-    color: light-dark(#b91c1c, #fca5a5);
-}
-
-.actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-}
-
-button,
-.button,
-select,
-input:not([type="checkbox"]) {
-    width: 100%;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--surface);
-    color: inherit;
-    font: inherit;
-}
-
-button,
-.button {
-    text-align: center;
-    text-decoration: none;
-    cursor: pointer;
-}
-
-button:hover,
-.button:hover {
-    border-color: var(--primary);
-}
-
-.primary {
-    border-color: var(--primary);
-    background: var(--primary);
-    color: var(--on-primary);
-}
-
-:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 1px;
-}
-
-label {
-    display: grid;
-    gap: 4px;
-}
-
-.check {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.check input {
-    margin: 0;
-    accent-color: var(--primary);
-}
-
-dialog {
-    width: 100%;
-    max-width: none;
-    height: 100%;
-    max-height: none;
-    padding: 0;
+#reset {
+    justify-self: start;
+    margin-left: -8px;
+    padding: 4px 8px;
     border: 0;
-    background: var(--background);
-    color: inherit;
+    border-radius: 8px;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: color 120ms ease-out;
+}
+
+#reset:hover {
+    color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+    }
 }

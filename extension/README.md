@@ -18,8 +18,9 @@ reload button there.
 - For previews that link to their original, or name it in a `data-` attribute or
   `srcset`, the original is saved. If the link goes to a page instead of a file,
   open that page and save the image there.
-- Click the icon for the account and the settings: board, tags, name, and the
-  server.
+- Click the icon for the account and the settings, which are saved at once.
+- While the server cannot be reached, or the upload limit is reached, images wait
+  in the browser. It tries again every minute, and when something else is saved.
 - On the first save, Chrome asks for access to all sites, because images are often
   on another domain than the page. Without it, only some images can be saved.
 - The backend only accepts the ID that comes from `key` in `wxt.config.ts`. After

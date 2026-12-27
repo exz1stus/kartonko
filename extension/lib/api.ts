@@ -8,8 +8,21 @@ export type Board = { id: number; name: string; search?: unknown };
 
 type Duplicate = { image: { id: number }; certain: boolean };
 
-function request(server: string, path: string, init?: RequestInit) {
-    return fetch(server + path, { ...init, credentials: "include" });
+/** The server cannot take anything now, but may later. */
+export class TryLaterError extends Error {}
+
+async function request(server: string, path: string, init?: RequestInit) {
+    const response = await fetch(server + path, {
+        ...init,
+        credentials: "include",
+    }).catch(() => {
+        throw new TryLaterError("The server cannot be reached.");
+    });
+    // The proxies in front of the API answer with these while it is down.
+    if (/^(50[234]|52\d|530)$/.test(String(response.status))) {
+        throw new TryLaterError("The server cannot be reached.");
+    }
+    return response;
 }
 
 function postJSON(server: string, path: string, body: unknown) {
@@ -22,7 +35,9 @@ function postJSON(server: string, path: string, body: unknown) {
 
 /** Returns nothing if nobody is logged in. */
 export async function getMe(server: string): Promise<User | undefined> {
-    const response = await request(server, "/user/me");
+    const response = await request(server, "/user/me", {
+        signal: AbortSignal.timeout(10_000),
+    });
     if (response.status === 401) return undefined;
     if (!response.ok) throw new Error(`It answered with ${response.status}.`);
     return response.json();
@@ -78,6 +93,9 @@ export async function uploadImage(
     }
     if (data.error?.includes("name already exists")) {
         return { status: "name-taken" };
+    }
+    if (response.status === 429) {
+        throw new TryLaterError(data.error ?? "Too many uploads.");
     }
     throw new Error(data.error ?? `Kartonko answered with ${response.status}.`);
 }

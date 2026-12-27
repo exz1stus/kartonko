@@ -7,19 +7,24 @@ export type Settings = {
     askName: boolean;
     /** Problems are always shown. */
     notifySaved: boolean;
+    sounds: boolean;
+    /** How many images may wait for the server. */
+    queueSize: number;
 };
 
 export const DEFAULT_SERVER = "https://api.kartonko.lol";
 
-const defaults: Settings = {
+export const defaultSettings: Settings = {
     server: DEFAULT_SERVER,
     tags: [],
     askName: false,
     notifySaved: true,
+    sounds: true,
+    queueSize: 50,
 };
 
 export async function loadSettings(): Promise<Settings> {
-    return { ...defaults, ...(await browser.storage.local.get(null)) };
+    return { ...defaultSettings, ...(await browser.storage.local.get(null)) };
 }
 
 export async function saveSettings(settings: Settings): Promise<void> {
