@@ -194,7 +194,7 @@ func (h *Handler) ListSources(c *gin.Context) {
 		}
 		response := make([]SourceResponse, len(sources))
 		for i := range sources {
-			response[i] = newSourceResponse(&sources[i])
+			response[i] = h.newSourceResponse(&sources[i])
 			response[i].Sync = newSyncResponse(syncs[sources[i].ID])
 		}
 		helpers.RespondJSON(c, http.StatusOK, response)
@@ -226,7 +226,7 @@ func (h *Handler) PostSource(c *gin.Context) {
 		if err != nil {
 			return err
 		}
-		helpers.RespondJSON(c, http.StatusCreated, newSourceResponse(source))
+		helpers.RespondJSON(c, http.StatusCreated, h.newSourceResponse(source))
 		return nil
 	})
 }

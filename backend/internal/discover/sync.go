@@ -48,6 +48,8 @@ type SyncRequest struct {
 	// Backfill adds this many of the newest images that are already there. Nil
 	// changes nothing for a sync that has started.
 	Backfill *int
+	// Usual is the visibility if none is chosen and the source is not secret.
+	Usual access.Visibility
 }
 
 // SetSync starts, changes or pauses the sync of a source.
@@ -56,6 +58,7 @@ func (s *Service) SetSync(ctx context.Context, userID, sourceID uint, request Sy
 	if err != nil {
 		return nil, err
 	}
+	request.Target.Visibility = s.visibility(source, request.Target.Visibility, request.Usual)
 	if err := s.checkSettings(ctx, userID, &request.Settings); err != nil {
 		return nil, err
 	}

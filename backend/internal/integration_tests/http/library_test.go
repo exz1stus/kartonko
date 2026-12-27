@@ -383,6 +383,34 @@ func (s *syncTest) library() []int {
 	return items
 }
 
+// secretTimeline is a timeline that is not for everybody.
+type secretTimeline struct{ *timeline }
+
+func (secretTimeline) Secret(string) bool { return true }
+
+func TestSecretSources(t *testing.T) {
+	ctx, cleanup := setupContext(t, secretTimeline{&timeline{oldest: 1, newest: 4}})
+	defer cleanup()
+	source := ctx.follow("chat", 2) // The default of the user is public.
+	require.True(t, source.Private)
+	save := func(item int, body string) access.Visibility {
+		path := fmt.Sprintf("/sources/%d/items/%d/save", source.ID, item)
+		return into[discoverapi.SaveResponse](ctx, ctx.discover(http.MethodPost, path, body, 2), http.StatusOK).Image.Visibility
+	}
+	require.Equal(t, access.Private, save(1, `{"tags":[]}`))
+	require.Equal(t, access.Public, save(2, `{"tags":[],"visibility":"public"}`), "if the user says so")
+
+	set := func(body string) access.Visibility {
+		return into[discoverapi.SyncResponse](ctx, ctx.discover(http.MethodPut, fmt.Sprintf("/sources/%d/sync", source.ID), body, 2), http.StatusOK).Visibility
+	}
+	require.Equal(t, access.Public, set(`{"enabled":true,"tags":[],"visibility":"public"}`))
+	require.Equal(t, access.Private, set(`{"enabled":true,"tags":[],"backfill":2}`))
+	require.NoError(t, ctx.App.DiscoverService.RunSync(t.Context(), source.ID))
+	_, own := ctx.QueryImagesWithResponse("library=true&limit=100", 2)
+	require.Len(t, own, 4)
+	ctx.AssertImageCount(1) // Others only see the one that was shared.
+}
+
 func TestSync(t *testing.T) {
 	s, cleanup := newSyncTest(t, &timeline{oldest: 1, newest: 8})
 	defer cleanup()

@@ -468,6 +468,7 @@
   "boards.smartSearch": "Search",
   "settings.visibility": "Who can see new images and boards",
   "upload.visibility": "Who can see the images in this queue",
+  "upload.visibilitySecret": "Who can see the images from private sources in this queue",
   "search.filter.source": "Site, channel or address it came from",
   "search.filter.visibility": "Private, unlisted or public",
   "discover.web": "Websites",

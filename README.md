@@ -78,7 +78,8 @@ the images of everyone, with a switch to your own ones.
 The Telegram bot only finds public images.
 
 **Origins.** An image remembers every post and page it was found at, with the
-text and date. Origins from private chats and feeds are only shown to the owner.
+text and date. Origins from private chats and feeds are only shown to the owner, and
+their images are private unless the owner chooses otherwise.
 
 **Sync.** A source in Discover can add its new images on its own ("Sync" in
 "Construct feed"), with tags, a board, a visibility and filters. It can also add

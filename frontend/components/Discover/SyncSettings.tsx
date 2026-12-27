@@ -44,7 +44,7 @@ export default function SyncSettings({ source, reload }: Props) {
     const [tags, setTags] = useState(sync?.tags ?? []);
     const [newTags, setNewTags] = useState<string[]>([]);
     const [board, setBoard] = useState<{ id: number; name: string } | null>(sync?.board_id ? { id: sync.board_id, name: "" } : null);
-    const [visibility, setVisibility] = useState(sync?.visibility ?? user?.default_visibility ?? "public");
+    const [visibility, setVisibility] = useState(sync?.visibility ?? (source.private ? "private" : user?.default_visibility ?? "public"));
     const [backfill, setBackfill] = useState("");
     const [minSide, setMinSide] = useState(sync?.min_side ? String(sync.min_side) : "");
     const [formats, setFormats] = useState(sync?.formats ?? []);

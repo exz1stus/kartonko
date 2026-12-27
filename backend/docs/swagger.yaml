@@ -319,7 +319,8 @@ definitions:
       visibility:
         allOf:
         - $ref: '#/definitions/access.Visibility'
-        description: The default of the user if empty.
+        description: If empty, private for a private source, and otherwise the default
+          of the user.
         enum:
         - private
         - unlisted
@@ -346,6 +347,10 @@ definitions:
         type: integer
       id:
         type: integer
+      private:
+        description: Not for everybody, such as a private chat. Its images are private
+          by default.
+        type: boolean
       provider:
         type: string
       ref:
@@ -358,6 +363,7 @@ definitions:
         type: string
     required:
     - id
+    - private
     - provider
     - ref
     - title

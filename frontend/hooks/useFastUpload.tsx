@@ -8,7 +8,7 @@ import { useTranslations } from "@/contexts/LocaleContext";
 import ApiError from "@/lib/api/error";
 import { ImageDuplicate } from "@/lib/api/generated/model";
 import { imageIdPath } from "@/lib/image/imagePath";
-import { fileOrigin, saveOrigin } from "@/lib/image/fileOrigins";
+import { fileOrigin, isSecret, saveOrigin } from "@/lib/image/fileOrigins";
 import { runUploadAction } from "@/lib/image/runUploadAction";
 import { createUploadSession, uploadImageBatch } from "@/lib/image/upload";
 import { takeBatch } from "@/lib/image/uploadBatches";
@@ -58,7 +58,7 @@ export default function useFastUpload() {
             ?? (newSession ??= askCaptcha().then(createUploadSession).finally(() => { newSession = null; }));
         const send = async (batch: Pending[], onProgress: (loaded: number, total: number) => void) => {
             const attempt = async () => uploadImageBatch(
-                { data: batch.map(({ id, notDuplicateOf }) => ({ client_id: id, name: "", tags: intent.tags ?? [], not_duplicate_of: notDuplicateOf })), common_tags: [] },
+                { data: batch.map(({ id, file, notDuplicateOf }) => ({ client_id: id, name: "", tags: intent.tags ?? [], not_duplicate_of: notDuplicateOf, visibility: isSecret(fileOrigin(file)) ? "private" as const : undefined })), common_tags: [] },
                 batch.map(({ file }) => file),
                 await getSession(),
                 onProgress,

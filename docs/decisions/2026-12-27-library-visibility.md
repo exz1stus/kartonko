@@ -10,8 +10,11 @@ little. Background work says so with `access.System`.
 
 **Consequences:**
 
-- New images and boards use the default of the user, which is public. This is also
-  so for a sync, even of a private chat. Its settings show the visibility.
+- New images and boards use the default of the user, which is public.
+- Images of private chats, and of feeds whose address may have a password, are
+  private whatever the default is. Only a visibility that the user chose for them
+  shares them (`Service.Secret` in `backend/internal/discover`). The upload queue
+  has a separate choice for them.
 - Moderators do not see private things of others.
 - An unlisted image only opens by its hash (`/image/hash/<hash>`), because IDs can
   be counted. By ID and name it does not exist for others. Unlisted boards have a

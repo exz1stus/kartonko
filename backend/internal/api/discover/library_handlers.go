@@ -1,7 +1,6 @@
 package discover
 
 import (
-	"cmp"
 	goerrors "errors"
 	"net/http"
 	"time"
@@ -204,8 +203,8 @@ func (h *Handler) SaveItem(c *gin.Context) {
 		img, existing, err := h.service.Save(c, user.ID, id, c.Param("item"), image.UploadRequest{
 			Tags:           request.Tags,
 			NotDuplicateOf: request.NotDuplicateOf,
-			Visibility:     cmp.Or(request.Visibility, user.DefaultVisibility),
-		})
+			Visibility:     request.Visibility,
+		}, user.DefaultVisibility)
 		return respondSaved(c, img, existing, err)
 	})
 }
@@ -295,11 +294,12 @@ func (h *Handler) PutSync(c *gin.Context) {
 			Enabled: request.Enabled,
 			Settings: discover.Settings{
 				Target: discover.Target{
-					BoardID: request.BoardID, Tags: request.Tags, Visibility: cmp.Or(request.Visibility, user.DefaultVisibility),
+					BoardID: request.BoardID, Tags: request.Tags, Visibility: request.Visibility,
 				},
 				MinSide: request.MinSide, Formats: request.Formats, Include: request.Include, Exclude: request.Exclude,
 			},
 			Backfill: request.Backfill,
+			Usual:    user.DefaultVisibility,
 		})
 		if err != nil {
 			return err

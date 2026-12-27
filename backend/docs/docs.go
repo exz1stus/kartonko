@@ -4677,7 +4677,7 @@ const docTemplate = `{
                     }
                 },
                 "visibility": {
-                    "description": "The default of the user if empty.",
+                    "description": "If empty, private for a private source, and otherwise the default of the user.",
                     "enum": [
                         "private",
                         "unlisted",
@@ -4711,6 +4711,7 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "id",
+                "private",
                 "provider",
                 "ref",
                 "title"
@@ -4722,6 +4723,10 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "integer"
+                },
+                "private": {
+                    "description": "Not for everybody, such as a private chat. Its images are private by default.",
+                    "type": "boolean"
                 },
                 "provider": {
                     "type": "string"

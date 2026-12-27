@@ -4,6 +4,8 @@ import { linkDiscoverItem, putImportOrigin } from "@/lib/api/generated/client";
 export type FileOrigin = {
     sourceId: number;
     itemId: string;
+    /** The source is not for everybody, such as a private chat. */
+    secret?: boolean;
 } | {
     url: string;
     pageUrl?: string;
@@ -15,6 +17,8 @@ const origins = new WeakMap<File, FileOrigin>();
 
 export const setFileOrigin = (file: File, origin: FileOrigin) => void origins.set(file, origin);
 export const fileOrigin = (file: File) => origins.get(file);
+
+export const isSecret = (origin: FileOrigin | undefined) => !!origin && "sourceId" in origin && !!origin.secret;
 
 /** Remembers where an uploaded image of the user is from. */
 export async function saveOrigin(origin: FileOrigin | undefined, imageId: number) {
