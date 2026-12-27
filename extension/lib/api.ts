@@ -1,22 +1,67 @@
-export const SITE = "https://kartonko.lol";
-const API = "https://api.kartonko.lol";
-
 export type UploadResult =
-    | { status: "saved"; id: number }
-    | { status: "exists" | "similar"; id: number }
-    | { status: "login" };
+    | { status: "saved" | "exists" | "similar"; id: number }
+    | { status: "login" }
+    | { status: "name-taken" };
+
+export type User = { id: number; username: string; picture_url: string };
+export type Board = { id: number; name: string; search?: unknown };
 
 type Duplicate = { image: { id: number }; certain: boolean };
 
-export async function uploadImage(image: Blob): Promise<UploadResult> {
+function request(server: string, path: string, init?: RequestInit) {
+    return fetch(server + path, { ...init, credentials: "include" });
+}
+
+function postJSON(server: string, path: string, body: unknown) {
+    return request(server, path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    });
+}
+
+/** Returns nothing if nobody is logged in. */
+export async function getMe(server: string): Promise<User | undefined> {
+    const response = await request(server, "/user/me");
+    if (response.status === 401) return undefined;
+    if (!response.ok) throw new Error(`It answered with ${response.status}.`);
+    return response.json();
+}
+
+/** Returns the boards of a user that images can be added to. */
+export async function getBoards(
+    server: string,
+    userId: number,
+): Promise<Board[]> {
+    const boards: Board[] = [];
+    for (;;) {
+        const response = await request(
+            server,
+            `/board?user_id=${userId}&cursor=${boards.length}&limit=50`,
+        );
+        if (!response.ok) throw new Error(`It answered with ${response.status}.`);
+        const page: Board[] = await response.json();
+        boards.push(...page);
+        // Smart boards collect their images by themselves.
+        if (page.length < 50) return boards.filter(({ search }) => !search);
+    }
+}
+
+export async function uploadImage(
+    server: string,
+    image: Blob,
+    tags: string[],
+    name: string,
+): Promise<UploadResult> {
+    // An upload can only use existing tags. Those that exist are refused here.
+    if (tags.length > 0) await postJSON(server, "/tags/batch", { names: tags });
+
     const body = new FormData();
     body.append("file", image, "image");
+    if (name) body.append("name", name);
+    for (const tag of tags) body.append("tags", tag);
 
-    const response = await fetch(`${API}/image`, {
-        method: "POST",
-        body,
-        credentials: "include",
-    });
+    const response = await request(server, "/image", { method: "POST", body });
     if (response.status === 401) return { status: "login" };
 
     // The proxies in front of the API answer with HTML.
@@ -31,5 +76,24 @@ export async function uploadImage(image: Blob): Promise<UploadResult> {
             id: match.image.id,
         };
     }
+    if (data.error?.includes("name already exists")) {
+        return { status: "name-taken" };
+    }
     throw new Error(data.error ?? `Kartonko answered with ${response.status}.`);
+}
+
+/** Returns if the image is on the board now. */
+export async function addToBoard(
+    server: string,
+    boardId: number,
+    imageId: number,
+): Promise<boolean> {
+    try {
+        const response = await postJSON(server, `/board/${boardId}/image`, {
+            image_id: imageId,
+        });
+        return response.ok || response.status === 409;
+    } catch {
+        return false;
+    }
 }

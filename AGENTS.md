@@ -47,7 +47,7 @@ docker exec frontend npx eslint app components hooks lib
 docker run --rm -v "$PWD/tgbot:/app" -w /app golang:1.26.0 sh -c 'go vet ./... && go test ./...'
 
 # Browser extension: types, tests, build
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/extension:/app" -w /app \
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/repo" -w /repo/extension \
   node:24-alpine sh -c 'npm ci && npm run check && npm test && npm run build'
 ```
 

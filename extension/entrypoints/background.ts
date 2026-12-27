@@ -1,5 +1,8 @@
-import { SITE, uploadImage } from "@/lib/api";
-import { downloadImage } from "@/lib/download";
+import { siteOf } from "@/lib/address";
+import { addToBoard, uploadImage, type UploadResult } from "@/lib/api";
+import { type Clicked, downloadImage } from "@/lib/download";
+import { loadSettings, type Settings } from "@/lib/settings";
+import { sanitizeName } from "../../frontend/lib/sanitizeName";
 
 const MENU_ID = "save-image";
 
@@ -21,23 +24,24 @@ export default defineBackground(() => {
         await browser.permissions
             .request({ origins: ["<all_urls>"] })
             .catch(() => false);
-        await save(info.srcUrl, tab?.id, info.frameId);
-    });
-
-    browser.action.onClicked.addListener(() => {
-        void browser.tabs.create({ url: SITE });
+        await save({
+            srcUrl: info.srcUrl,
+            linkUrl: info.linkUrl,
+            tabId: tab?.id,
+            frameId: info.frameId,
+        });
     });
 
     // The ID of a notification is the page it opens, because the browser may
     // have stopped this script by the time it is clicked.
     browser.notifications.onClicked.addListener((id) => {
-        if (!id.startsWith(SITE)) return;
+        if (!id.startsWith("http")) return;
         void browser.tabs.create({ url: id });
         void browser.notifications.clear(id);
     });
 });
 
-async function save(srcUrl: string, tabId?: number, frameId?: number) {
+async function save(clicked: Clicked) {
     updateBadge(1);
     // Comparing with other images can take longer than the 30 seconds after which
     // the browser stops an idle script. Any call to it counts as activity.
@@ -46,25 +50,29 @@ async function save(srcUrl: string, tabId?: number, frameId?: number) {
         20_000,
     );
     try {
-        const image = await downloadImage(srcUrl, tabId, frameId);
-        const result = await uploadImage(image);
-        switch (result.status) {
-            case "saved":
-                return notify("Saved to Kartonko", "Click to open it.", imagePage(result.id));
-            case "exists":
-                return notify("Already on Kartonko", "Click to open it.", imagePage(result.id));
-            case "similar":
-                return notify(
-                    "Not saved: looks like an existing image",
-                    "Click to open that one. If yours is different, upload it on the site.",
-                    imagePage(result.id),
-                );
-            case "login":
-                return notify(
-                    "Not saved: you are not logged in",
-                    "Click to log in, then save the image again.",
-                    `${SITE}/login`,
-                );
+        const settings = await loadSettings();
+        // Downloads while the user types the name.
+        const downloading = downloadImage(clicked);
+        downloading.catch(() => {});
+        let name = settings.askName ? await askName(clicked.tabId) : "";
+        if (name === null) return;
+        const { image, ofVideo } = await downloading;
+
+        for (;;) {
+            const result = await uploadImage(
+                settings.server,
+                image,
+                settings.tags,
+                name,
+            );
+            if (result.status !== "name-taken") {
+                return await report(settings, result, ofVideo);
+            }
+            name = await askName(
+                clicked.tabId,
+                `You already have an image called "${name}". Another name?`,
+            );
+            if (name === null) return;
         }
     } catch (error) {
         notify("Not saved", error instanceof Error ? error.message : String(error));
@@ -74,8 +82,61 @@ async function save(srcUrl: string, tabId?: number, frameId?: number) {
     }
 }
 
-function imagePage(id: number): string {
-    return `${SITE}/image/id/${id}`;
+/** Returns null if the user cancelled, and no name where a page cannot ask. */
+async function askName(
+    tabId: number | undefined,
+    question = "Name of the image, can be empty:",
+): Promise<string | null> {
+    if (tabId === undefined || tabId < 0) return "";
+    try {
+        const [answer] = await browser.scripting.executeScript({
+            target: { tabId },
+            func: (text: string) => ({ name: window.prompt(text) }),
+            args: [question],
+        });
+        const name = answer?.result?.name;
+        return name === null ? null : sanitizeName(name ?? "");
+    } catch {
+        return "";
+    }
+}
+
+async function report(
+    settings: Settings,
+    result: Exclude<UploadResult, { status: "name-taken" }>,
+    ofVideo: boolean,
+) {
+    const site = siteOf(settings.server);
+    if (result.status === "login") {
+        return notify(
+            "Not saved: you are not logged in",
+            "Click to log in, then save the image again.",
+            `${site}/login`,
+        );
+    }
+
+    const page = `${site}/image/id/${result.id}`;
+    if (result.status === "similar") {
+        return notify(
+            "Not saved: looks like an existing image",
+            "Click to open that one. If yours is different, upload it on the site.",
+            page,
+        );
+    }
+
+    const title =
+        result.status === "saved" ? "Saved to Kartonko" : "Already on Kartonko";
+    // Images that were there already are still wanted on the board.
+    const onBoard =
+        settings.boardId === undefined ||
+        (await addToBoard(settings.server, settings.boardId, result.id));
+    if (!onBoard) {
+        notify(title, "But it could not be added to the board. Choose another one in the settings.", page);
+    } else if (ofVideo) {
+        notify(title, "Only the preview: the original is a video.", page);
+    } else if (settings.notifySaved) {
+        notify(title, "Click to open it.", page);
+    }
 }
 
 function notify(title: string, message: string, page?: string) {

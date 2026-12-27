@@ -3,11 +3,11 @@ import { defineConfig } from "wxt";
 export default defineConfig({
     manifest: {
         name: "Kartonko",
-        action: { default_title: "Open Kartonko" },
-        permissions: ["contextMenus", "notifications", "scripting", "activeTab"],
+        permissions: ["contextMenus", "notifications", "scripting", "activeTab", "storage"],
         // Also makes the browser send the login cookie.
         host_permissions: ["https://api.kartonko.lol/*"],
-        // Images are often on another domain than the page. Asked for on first use.
+        // Images are often on another domain than the page. Asked for on first use,
+        // like access to another server.
         optional_host_permissions: ["<all_urls>"],
         // Keeps the ID the same everywhere. The backend only allows this ID, see
         // extensionOrigin in backend/internal/api/middleware.go.
