@@ -188,12 +188,23 @@ func (b *Bot) connect(ctx context.Context, message *Message, code string) (reply
 	if err := b.groups.addMember(ctx, member); err != nil {
 		return "", err
 	}
-	err = b.sources.Connect(ctx, userID, GroupKind, message.Chat.ref(), message.Chat.Title)
+	source, err := b.sources.Connect(ctx, userID, GroupKind, message.Chat.ref(), message.Chat.Title)
 	if stderrors.Is(err, errors.ErrBadRequest) {
 		return "Could not connect this group: " + err.Error(), nil
 	}
 	if err != nil {
 		return "", err
+	}
+	if source.Provider != GroupKind {
+		// The bot has nothing to do, unless somebody else connected the group.
+		if followed, err := b.sources.Followed(ctx, GroupKind, message.Chat.ref()); err != nil {
+			return "", err
+		} else if !followed {
+			if err := b.groups.Forget(ctx, message.Chat.ref()); err != nil {
+				return "", err
+			}
+		}
+		return "This group is already in the feed of the person who sent the link, through their Telegram account.", nil
 	}
 	return "Connected. New images in this group now show up on the Discover page of the person who sent the link. Remove the bot to stop this.", nil
 }

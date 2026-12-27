@@ -133,6 +133,8 @@ export interface DiscoverSaveResponse {
 }
 
 export interface DiscoverSource {
+  /** The source that shows the same images and is used instead, if any. */
+  duplicate_of?: number;
   id: number;
   provider: string;
   ref: string;
@@ -148,6 +150,8 @@ export interface DiscoverSourceRequest {
 export interface DiscoverTelegramChat {
   /** For adding it as a source. */
   ref: string;
+  /** The source that already shows this chat, also if it was added in another way. */
+  source_id?: number;
   title: string;
 }
 
@@ -1446,6 +1450,7 @@ export const getListDiscoverTelegramChatsUrl = (params: ListDiscoverTelegramChat
 }
 
 /**
+ * Also tells which ones are in the feed.
  * @summary List chats of the user's Telegram account
  */
 export const listDiscoverTelegramChats = async (params: ListDiscoverTelegramChatsParams, options?: Parameters<typeof serverMutator>[1]): Promise<DiscoverTelegramChat[]> => {

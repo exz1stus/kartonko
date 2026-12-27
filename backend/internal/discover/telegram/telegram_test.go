@@ -37,6 +37,20 @@ func TestParse(t *testing.T) {
 	require.ErrorIs(t, err, errors.ErrUnavailable)
 }
 
+func TestChannelID(t *testing.T) {
+	data, err := os.ReadFile("testdata/channel.html")
+	require.NoError(t, err)
+	page, err := NewChannels().parse(data)
+	require.NoError(t, err)
+	require.EqualValues(t, 1005640892, page.channelID)
+	for _, token := range []string{"", "%", "bm8ganNvbg", "eyJjIjo1fQ"} {
+		require.Zero(t, channelID(token), token)
+	}
+	// The bot sees the same channel as -100<id>.
+	require.Equal(t, ChannelKey(1005640892), botChatKey(-1001005640892))
+	require.Equal(t, GroupKey(1234), botChatKey(-1234))
+}
+
 func TestParseRef(t *testing.T) {
 	for _, input := range []string{"wallpapers", " @Wallpapers ", "t.me/wallpapers", "https://t.me/s/wallpapers", "https://t.me/wallpapers/6002?single", "http://telegram.me/wallpapers?x=1"} {
 		ref, err := NewChannels().ParseRef(input)
@@ -108,6 +122,11 @@ func TestRequests(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "Wall & Papers", info.Title)
 	require.NotNil(t, info.Icon)
+	key, err := channels.Key(ctx, "wallpapers")
+	require.NoError(t, err)
+	require.Equal(t, "telegram:channel:1005640892", key)
+	_, err = channels.Key(ctx, "missing")
+	require.ErrorIs(t, err, errors.ErrNotFound)
 
 	item, err := channels.Find(ctx, "wallpapers", "6003")
 	require.NoError(t, err)

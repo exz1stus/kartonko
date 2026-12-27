@@ -9,11 +9,12 @@ import { recall, remember } from "@/lib/gallery/memory";
 import ConstructFeed from "./ConstructFeed";
 import DiscoverFeed from "./DiscoverFeed";
 import SourceIcon from "./SourceIcon";
+import { primaryButton, secondaryButton } from "./styles";
 
 const ACTIVE_KEY = "discover:active";
 
 const chip = (active: boolean) =>
-    `inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm transition cursor-pointer ${active ? "gallery-selection-toggle-selected" : "border-surface-30 hover:bg-surface-20"}`;
+    `inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm transition-colors cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${active ? "gallery-selection-toggle-selected" : "border-transparent hover:bg-surface-20"}`;
 
 /** The feed that the user constructed, or one of its sources. */
 export default function Discover() {
@@ -28,8 +29,10 @@ export default function Discover() {
         remember(ACTIVE_KEY, id);
     };
     const [constructing, setConstructing] = useState(false);
-    const active = sources?.find((source) => source.id === activeId);
-    const shown = active ? [active] : sources ?? [];
+    // What was added in two ways is only shown once.
+    const distinct = sources?.filter((source) => !source.duplicate_of) ?? [];
+    const active = distinct.find((source) => source.id === activeId);
+    const shown = active ? [active] : distinct;
 
     const load = useCallback(async () => {
         try {
@@ -54,7 +57,7 @@ export default function Discover() {
     }, [load]);
 
     const constructButton = (
-        <button type="button" aria-label={t("discover.construct")} title={t("discover.construct")} onClick={() => setConstructing(true)} className={chip(false)}>
+        <button type="button" aria-label={t("discover.construct")} title={t("discover.construct")} onClick={() => setConstructing(true)} className={sources?.length ? secondaryButton : primaryButton}>
             <SlidersHorizontal size={16} /><span className={sources?.length ? "hidden sm:inline" : ""}>{t("discover.construct")}</span>
         </button>
     );
@@ -62,7 +65,7 @@ export default function Discover() {
     return (
         <div className="flex flex-col h-full">
             {feed && !!sources?.length && (
-                <div className="flex items-center gap-2 p-4 border-surface-20 border-b shrink-0">
+                <div className="flex items-center gap-2 px-4 border-surface-20 border-b h-14 shrink-0">
                     <button type="button" aria-pressed={!active} title={feed.name || undefined} onClick={() => show(null)} className={chip(!active)}>
                         <span className="max-w-32 sm:max-w-48 font-medium truncate">{feed.name || t("discover.defaultName")}</span>
                     </button>
@@ -71,9 +74,9 @@ export default function Discover() {
                         aria-label={t("discover.sources")}
                         // Lets a normal mouse wheel scroll it sideways.
                         onWheel={(event) => { if (!event.deltaX) event.currentTarget.scrollLeft += event.deltaY; }}
-                        className="flex flex-1 gap-2 px-2 border-surface-20 border-x min-w-0 overflow-x-auto [scrollbar-width:thin]"
+                        className="flex flex-1 items-center gap-1 px-2 border-surface-20 border-l min-w-0 h-9 overflow-x-auto [scrollbar-width:thin]"
                     >
-                        {sources.map((source) => (
+                        {distinct.map((source) => (
                             <button key={source.id} type="button" aria-pressed={source === active} title={source.title} onClick={() => show(source.id)} className={chip(source === active)}>
                                 <SourceIcon source={source} />
                                 <span className="max-w-48 truncate">{source.title}</span>
@@ -86,8 +89,11 @@ export default function Discover() {
             {error && <p role="alert" className="p-6 text-red-500 text-center">{error}</p>}
             {!error && sources === null && <p role="status" className="p-6 text-muted-foreground text-center">{t("common.loading")}</p>}
             {sources?.length === 0 && (
-                <div className="flex flex-col items-center gap-4 p-6 text-muted-foreground text-center">
-                    <p>{t("discover.empty")}</p>
+                <div className="flex flex-col flex-1 justify-center items-center gap-4 p-6 text-center">
+                    <div className="space-y-2 max-w-sm">
+                        <h1 className="font-medium text-xl">{t("discover.emptyTitle")}</h1>
+                        <p className="text-muted-foreground text-sm">{t("discover.empty")}</p>
+                    </div>
                     {constructButton}
                 </div>
             )}
@@ -97,8 +103,7 @@ export default function Discover() {
                     feed={feed}
                     sources={sources ?? []}
                     onRenamed={setFeed}
-                    onAdded={(source) => setSources((current) => [...(current ?? []).filter(({ id }) => id !== source.id), source])}
-                    onRemoved={(source) => setSources((current) => (current ?? []).filter(({ id }) => id !== source.id))}
+                    onAdded={(source) => setSources((current) => current?.some(({ id }) => id === source.id) ? current : [...(current ?? []), source])}
                     reload={load}
                     onClose={() => setConstructing(false)}
                 />

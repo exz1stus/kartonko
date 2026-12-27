@@ -33,10 +33,12 @@ type SourceResponse struct {
 	Provider string `json:"provider"`
 	Ref      string `json:"ref"`
 	Title    string `json:"title"`
+	// The source that shows the same images and is used instead, if any.
+	DuplicateOf uint `json:"duplicate_of,omitempty" validate:"optional"`
 } // @name DiscoverSource
 
 func newSourceResponse(source *discover.Source) SourceResponse {
-	return SourceResponse{ID: source.ID, Provider: source.Provider, Ref: source.Ref, Title: source.Title}
+	return SourceResponse{ID: source.ID, Provider: source.Provider, Ref: source.Ref, Title: source.Title, DuplicateOf: source.DuplicateOf}
 }
 
 type TelegramLinkResponse struct {
@@ -75,6 +77,8 @@ type TelegramChatResponse struct {
 	// For adding it as a source.
 	Ref   string `json:"ref"`
 	Title string `json:"title"`
+	// The source that already shows this chat, also if it was added in another way.
+	SourceID uint `json:"source_id,omitempty" validate:"optional"`
 } // @name DiscoverTelegramChat
 
 type ItemResponse struct {

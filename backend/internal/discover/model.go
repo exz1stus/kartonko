@@ -9,12 +9,17 @@ import (
 
 // Source is a channel or similar that a user follows.
 type Source struct {
-	ID        uint   `gorm:"primaryKey"`
-	UserID    uint   `gorm:"not null;uniqueIndex:idx_discover_source"`
-	Provider  string `gorm:"not null;uniqueIndex:idx_discover_source"`
-	Ref       string `gorm:"not null;uniqueIndex:idx_discover_source"`
-	Title     string `gorm:"not null"`
+	ID       uint   `gorm:"primaryKey"`
+	UserID   uint   `gorm:"not null;uniqueIndex:idx_discover_source"`
+	Provider string `gorm:"not null;uniqueIndex:idx_discover_source"`
+	Ref      string `gorm:"not null;uniqueIndex:idx_discover_source"`
+	Title    string `gorm:"not null"`
+	// Key is Provider.Key. Empty if it was not known yet.
+	Key       string `gorm:"not null;default:''"`
 	CreatedAt time.Time
+
+	// DuplicateOf is the source of the same user that shows the same images.
+	DuplicateOf uint `gorm:"-"`
 
 	User user.User `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE;"`
 }

@@ -164,11 +164,11 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
     const newCount = all.length - items.length;
     return (
         <div className="relative flex flex-col flex-1 min-h-0">
-            <div className="flex justify-between items-center py-2 pl-4 border-surface-20 border-b shrink-0">
+            <div className="flex justify-between items-center py-1 pl-4 border-surface-20 border-b min-h-10 shrink-0">
                 <p role="status" className={`min-w-0 truncate text-sm ${delayed.size > 0 ? "text-amber-600" : "text-muted-foreground"}`}>
                     {delayed.size > 0
                         ? t("discover.delayed", { names: sources.filter(({ id }) => delayed.has(id)).map(({ title }) => title).join(", ") })
-                        : t("discover.hint")}
+                        : <span className="pointer-coarse:hidden">{t("discover.hint")}</span>}
                 </p>
                 <GallerySelectionControls scope={DISCOVER_SCOPE} images={images} />
             </div>
@@ -176,7 +176,7 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
                 <button
                     type="button"
                     onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
-                    className="top-16 left-1/2 z-30 absolute inline-flex items-center gap-1 bg-surface-0 shadow-lg px-4 py-2 border border-surface-30 rounded-full text-sm -translate-x-1/2"
+                    className="top-16 left-1/2 z-30 absolute inline-flex items-center gap-1 bg-surface-0 hover:bg-surface-20 shadow-lg px-4 py-2 border border-surface-30 transition-colors cursor-pointer rounded-full text-sm -translate-x-1/2"
                 >
                     <ArrowUp size={16} />{t("discover.showNew", { count: newCount })}
                 </button>

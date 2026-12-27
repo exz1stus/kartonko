@@ -1,6 +1,7 @@
 package telegram_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -271,4 +272,31 @@ func TestWatchedGroup(t *testing.T) {
 	f.send(fmt.Sprintf(`{"message":{"message_id":9,%s,"migrate_to_chat_id":-1009}}`, chat))
 	_, err = watch.WithSaved(t.Context(), update)
 	require.Error(t, err, "has to watch the new group instead")
+}
+
+// accountChats stands for the chats of a Telegram account.
+type accountChats struct{ discover.Provider }
+
+func (accountChats) Kind() string                                { return "account" }
+func (accountChats) ParseRef(input string) (string, error)       { return input, nil }
+func (accountChats) Key(context.Context, string) (string, error) { return telegram.ChannelKey(5), nil }
+func (accountChats) Describe(context.Context, string) (*discover.Info, error) {
+	return &discover.Info{Title: "Cats"}, nil
+}
+
+func TestGroupThatIsAlreadyInTheFeed(t *testing.T) {
+	f := setup(t)
+	f.service = discover.NewService(f.db, nil, f.groups, accountChats{})
+	f.bot = telegram.NewBot(f.groups, f.service)
+	source, err := f.service.Follow(t.Context(), 1, "account", "cats")
+	require.NoError(t, err)
+
+	connect := fmt.Sprintf(`{"message":{"message_id":1,%s,"text":"/start %s"}}`, chat, f.bot.TestCode(1, time.Now().Add(time.Minute)))
+	require.Contains(t, f.send(strings.ReplaceAll(connect, "-1001234", "-1000000000005")), "already in the feed")
+	sources := f.sources(1)
+	require.Len(t, sources, 1)
+	require.Equal(t, source.ID, sources[0].ID)
+	var members int64
+	require.NoError(t, f.db.Model(&telegram.GroupMember{}).Count(&members).Error)
+	require.Zero(t, members)
 }

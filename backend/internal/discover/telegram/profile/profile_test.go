@@ -12,6 +12,7 @@ import (
 
 	"server/internal/database"
 	"server/internal/discover"
+	"server/internal/discover/telegram"
 	"server/internal/discover/telegram/profile"
 	"server/internal/errors"
 	"server/internal/user"
@@ -533,4 +534,84 @@ type recorder struct {
 func (r *recorder) Write(data []byte) (int, error) {
 	r.writes++
 	return r.Buffer.Write(data)
+}
+
+// publicChannels stands for the web preview, where refs are names.
+type publicChannels struct {
+	discover.Provider
+	lookups int
+	err     error
+}
+
+func (*publicChannels) Kind() string                          { return "telegram_channel" }
+func (*publicChannels) ParseRef(input string) (string, error) { return input, nil }
+func (p *publicChannels) Key(context.Context, string) (string, error) {
+	p.lookups++
+	return telegram.ChannelKey(10), p.err
+}
+func (*publicChannels) Describe(context.Context, string) (*discover.Info, error) {
+	return &discover.Info{Title: "Public name"}, nil
+}
+
+func TestSameChannelFromTwoProviders(t *testing.T) {
+	f := setup(t)
+	public := &publicChannels{}
+	f.service = discover.NewService(f.db, nil, append(f.profiles.Providers(), public)...)
+	f.connect()
+	first, err := f.service.Follow(t.Context(), alice, "telegram_channel", "wallpapers")
+	require.NoError(t, err)
+
+	chats, err := f.profiles.Chats(t.Context(), alice, profile.ChannelKind)
+	require.NoError(t, err)
+	added, err := f.service.SourcesByKey(t.Context(), alice)
+	require.NoError(t, err)
+	require.Equal(t, first.ID, added[chats[0].Key], "the account shows the channel as added")
+	require.Equal(t, first.ID, f.follow().ID, "and does not add it again")
+
+	require.NoError(t, f.service.Unfollow(t.Context(), alice, first.ID))
+	second := f.follow()
+	require.Equal(t, profile.ChannelKind, second.Provider)
+	again, err := f.service.Follow(t.Context(), alice, "telegram_channel", "wallpapers")
+	require.NoError(t, err)
+	require.Equal(t, second.ID, again.ID)
+}
+
+func TestDuplicatesFromBeforeThereWereKeys(t *testing.T) {
+	f := setup(t)
+	public := &publicChannels{err: errors.ErrUnavailable}
+	service := func() *discover.Service {
+		return discover.NewService(f.db, nil, append(f.profiles.Providers(), public)...)
+	}
+	f.connect()
+	old := []*discover.Source{
+		{UserID: alice, Provider: "telegram_channel", Ref: "wallpapers", Title: "Public name"},
+		{UserID: alice, Provider: profile.ChannelKind, Ref: f.channel(), Title: "Private channel"},
+	}
+	for _, source := range old {
+		require.NoError(t, f.db.Omit("User").Create(source).Error)
+	}
+
+	f.service = service()
+	for range 2 {
+		sources, err := f.service.Sources(t.Context(), alice)
+		require.NoError(t, err, "sources without a key still work")
+		require.Zero(t, sources[0].DuplicateOf)
+	}
+	require.Equal(t, 1, public.lookups, "not looked up on every request")
+
+	public.err = nil
+	f.service = service()
+	for range 2 {
+		sources, err := f.service.Sources(t.Context(), alice)
+		require.NoError(t, err)
+		require.Equal(t, old[1].ID, sources[0].DuplicateOf, "the account has the original files")
+		require.Zero(t, sources[1].DuplicateOf)
+	}
+	require.Equal(t, 2, public.lookups, "the key is stored")
+
+	require.NoError(t, f.profiles.Disconnect(t.Context(), alice))
+	sources, err := f.service.Sources(t.Context(), alice)
+	require.NoError(t, err)
+	require.Len(t, sources, 1)
+	require.Zero(t, sources[0].DuplicateOf, "the public one is shown again")
 }

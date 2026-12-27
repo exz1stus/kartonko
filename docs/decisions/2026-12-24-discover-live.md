@@ -32,7 +32,7 @@ browser that connects again needs nothing else.
 ## Constructing the feed
 
 A user has one feed: a name and a list of sources. The menu on the page lists
-providers from `frontend/components/Discover/providers/`, each with its own form,
+integrations from `frontend/components/Discover/integrations/`, each with its own forms,
 because they are added in different ways: channels by name, a group through
 Telegram. The backend only tells which kinds are set up (`GET /discover/feed`).
 

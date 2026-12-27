@@ -2,6 +2,8 @@ package telegram
 
 import (
 	"bytes"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/url"
@@ -29,6 +31,8 @@ type parsedPage struct {
 	discover.Page
 	title string
 	icon  string
+	// channelID is 0 if the page does not tell.
+	channelID int64
 }
 
 func (c *Channels) parse(data []byte) (*parsedPage, error) {
@@ -55,6 +59,9 @@ func (c *Channels) parse(data []byte) (*parsedPage, error) {
 		case attr(node, "data-post") != "":
 			known = true
 			c.addPost(page, node, seen)
+			if page.channelID == 0 {
+				page.channelID = channelID(attr(node, "data-view"))
+			}
 		}
 	}
 	if !known {
@@ -63,6 +70,22 @@ func (c *Channels) parse(data []byte) (*parsedPage, error) {
 	// Telegram has the newest at the end. Images of one post stay in order.
 	slices.SortStableFunc(page.Items, func(a, b discover.Item) int { return b.PostedAt.Compare(a.PostedAt) })
 	return page, nil
+}
+
+// channelID reads the token with which the page counts views of a post. It is
+// base64 of JSON with the negative ID of the channel.
+func channelID(token string) int64 {
+	data, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(token, "="))
+	if err != nil {
+		return 0
+	}
+	var view struct {
+		Channel int64 `json:"c"`
+	}
+	if json.Unmarshal(data, &view) != nil || view.Channel >= 0 {
+		return 0
+	}
+	return -view.Channel
 }
 
 func (c *Channels) addPost(page *parsedPage, post *html.Node, seen map[string]bool) {

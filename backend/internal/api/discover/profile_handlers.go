@@ -150,6 +150,7 @@ func (h *Handler) PostTelegramPassword(c *gin.Context) {
 
 // ListTelegramChats godoc
 // @Summary List chats of the user's Telegram account
+// @Description Also tells which ones are in the feed.
 // @Tags discover
 // @Security BearerAuth
 // @Produce json
@@ -166,9 +167,13 @@ func (h *Handler) ListTelegramChats(c *gin.Context) {
 		if err != nil {
 			return err
 		}
+		added, err := h.service.SourcesByKey(c, userID)
+		if err != nil {
+			return err
+		}
 		response := make([]TelegramChatResponse, len(chats))
 		for i, chat := range chats {
-			response[i] = TelegramChatResponse{Ref: chat.Ref, Title: chat.Title}
+			response[i] = TelegramChatResponse{Ref: chat.Ref, Title: chat.Title, SourceID: added[chat.Key]}
 		}
 		helpers.RespondJSON(c, http.StatusOK, response)
 		return nil

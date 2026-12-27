@@ -7,6 +7,8 @@
  */
 
 export interface DiscoverSource {
+  /** The source that shows the same images and is used instead, if any. */
+  duplicate_of?: number;
   id: number;
   provider: string;
   ref: string;

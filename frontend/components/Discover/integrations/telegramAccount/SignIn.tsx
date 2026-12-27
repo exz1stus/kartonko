@@ -11,30 +11,27 @@ import {
     postDiscoverTelegramPassword,
 } from "@/lib/api/generated/client";
 import { DiscoverTelegramProfile } from "@/lib/api/generated/model";
+import { dangerButton, primaryButton, secondaryButton } from "../../styles";
+import { AccountFormProps } from "../types";
 
 /** How often to look what is needed next. The code is scanned on another device. */
 const CHECK_MS = 1500;
 
-const button = "inline-flex items-center gap-2 bg-primary-0 disabled:opacity-50 px-3 py-2 rounded-lg font-medium text-primary-foreground text-sm cursor-pointer";
-
-interface Props {
-    profile: DiscoverTelegramProfile;
-    onChanged: (profile: DiscoverTelegramProfile) => void;
-    /** Reads the feed again, because other providers and sources are there now. */
-    reload: () => Promise<void>;
-}
-
 /** Connects the Telegram account of the user, or disconnects it. */
-export default function TelegramProfile({ profile, onChanged, reload }: Props) {
+export default function SignIn({ reload }: AccountFormProps) {
     const { t } = useTranslations();
+    const [profile, setProfile] = useState<DiscoverTelegramProfile | null>(null);
     const [password, setPassword] = useState("");
     const [busy, setBusy] = useState(false);
     const [confirming, setConfirming] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const login = profile.connected ? undefined : profile.login;
+    const login = profile?.connected ? undefined : profile?.login;
     const active = !!login && login.status !== "failed";
     const activeRef = useRef(false);
 
+    useEffect(() => {
+        getDiscoverTelegramProfile().then(setProfile, (cause) => setError(cause instanceof Error ? cause.message : String(cause)));
+    }, []);
     useEffect(() => { activeRef.current = active; }, [active]);
     // Do not leave a code behind that still signs in.
     useEffect(() => () => {
@@ -50,7 +47,7 @@ export default function TelegramProfile({ profile, onChanged, reload }: Props) {
                 const current = await getDiscoverTelegramProfile();
                 if (stopped) return;
                 setError(null);
-                onChanged(current);
+                setProfile(current);
                 if (current.connected) {
                     activeRef.current = false;
                     await reload();
@@ -65,7 +62,7 @@ export default function TelegramProfile({ profile, onChanged, reload }: Props) {
             stopped = true;
             clearTimeout(timer);
         };
-    }, [active, onChanged, reload]);
+    }, [active, reload]);
 
     const attempt = async (action: () => Promise<void>) => {
         if (busy) return;
@@ -79,48 +76,51 @@ export default function TelegramProfile({ profile, onChanged, reload }: Props) {
         setBusy(false);
     };
 
-    const start = () => attempt(async () => onChanged(await postDiscoverTelegramLogin()));
+    const start = () => attempt(async () => setProfile(await postDiscoverTelegramLogin()));
     const cancel = () => attempt(async () => {
         await deleteDiscoverTelegramLogin();
-        onChanged({ ...profile, login: undefined });
+        setProfile(await getDiscoverTelegramProfile());
     });
     const enterPassword = (event: FormEvent) => {
         event.preventDefault();
         void attempt(async () => {
             setPassword("");
-            onChanged(await postDiscoverTelegramPassword({ password }));
+            setProfile(await postDiscoverTelegramPassword({ password }));
         });
     };
     const disconnect = () => attempt(async () => {
         await deleteDiscoverTelegramProfile();
         setConfirming(false);
-        onChanged(await getDiscoverTelegramProfile());
+        setProfile(await getDiscoverTelegramProfile());
         await reload();
     });
 
+    if (!profile) return error
+        ? <p role="alert" className="text-red-500 text-sm">{error}</p>
+        : <p role="status" className="text-muted-foreground text-sm">{t("common.loading")}</p>;
     return (
-        <div className="space-y-3 text-sm">
+        <div className="space-y-4 text-sm">
             {error && <p role="alert" className="text-red-500">{error}</p>}
             {profile.connected ? (
                 <>
                     <p>{t("discover.profile.connected", { name: profile.username ? `${profile.name} (@${profile.username})` : profile.name })}</p>
                     <p className="text-muted-foreground">{t("discover.profile.connectedHelp")}</p>
                     {confirming ? (
-                        <div role="alert" className="space-y-2">
+                        <div role="alert" className="space-y-3">
                             <p>{t("discover.profile.disconnectWarning")}</p>
-                            <div className="flex gap-4">
-                                <button type="button" disabled={busy} onClick={() => void disconnect()} className="text-red-500 underline cursor-pointer">{t("discover.profile.disconnect")}</button>
-                                <button type="button" onClick={() => setConfirming(false)} className="underline cursor-pointer">{t("common.cancel")}</button>
+                            <div className="flex gap-2">
+                                <button type="button" disabled={busy} onClick={() => void disconnect()} className={dangerButton}>{t("discover.profile.disconnect")}</button>
+                                <button type="button" onClick={() => setConfirming(false)} className={secondaryButton}>{t("common.cancel")}</button>
                             </div>
                         </div>
-                    ) : <button type="button" onClick={() => setConfirming(true)} className="text-red-500 underline cursor-pointer">{t("discover.profile.disconnect")}</button>}
+                    ) : <button type="button" onClick={() => setConfirming(true)} className={dangerButton}>{t("discover.profile.disconnect")}</button>}
                 </>
             ) : !active ? (
                 <>
                     <p>{t("discover.profile.help")}</p>
                     <p className="text-muted-foreground">{t("discover.profile.access")}</p>
                     {login && <p role="alert" className="text-red-500">{login.error}</p>}
-                    <button type="button" disabled={busy} onClick={() => void start()} className={button}><QrCode size={16} />{t("discover.profile.showCode")}</button>
+                    <button type="button" disabled={busy} onClick={() => void start()} className={primaryButton}><QrCode size={16} />{t("discover.profile.showCode")}</button>
                 </>
             ) : (
                 <>
@@ -134,15 +134,15 @@ export default function TelegramProfile({ profile, onChanged, reload }: Props) {
                     )}
                     {login.status === "password" && (
                         <form onSubmit={enterPassword} className="space-y-3">
-                            <label className="block space-y-1">
+                            <label className="flex flex-col gap-2">
                                 <span>{t("discover.profile.password")}</span>
                                 <input autoFocus type="password" autoComplete="off" value={password} onChange={(event) => setPassword(event.target.value)} className="px-3 py-2 w-full control-shell" />
                             </label>
                             {login.wrong_password && <p role="alert" className="text-red-500">{t("discover.profile.wrongPassword")}</p>}
-                            <button disabled={busy || !password} className={button}>{t("discover.profile.continue")}</button>
+                            <button disabled={busy || !password} className={primaryButton}>{t("discover.profile.continue")}</button>
                         </form>
                     )}
-                    <button type="button" onClick={() => void cancel()} className="underline cursor-pointer">{t("common.cancel")}</button>
+                    <button type="button" onClick={() => void cancel()} className={secondaryButton}>{t("common.cancel")}</button>
                 </>
             )}
         </div>

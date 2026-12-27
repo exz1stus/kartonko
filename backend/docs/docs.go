@@ -1449,6 +1449,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
+                "description": "Also tells which ones are in the feed.",
                 "produces": [
                     "application/json"
                 ],
@@ -3869,6 +3870,10 @@ const docTemplate = `{
                 "title"
             ],
             "properties": {
+                "duplicate_of": {
+                    "description": "The source that shows the same images and is used instead, if any.",
+                    "type": "integer"
+                },
                 "id": {
                     "type": "integer"
                 },
@@ -3911,6 +3916,10 @@ const docTemplate = `{
                 "ref": {
                     "description": "For adding it as a source.",
                     "type": "string"
+                },
+                "source_id": {
+                    "description": "The source that already shows this chat, also if it was added in another way.",
+                    "type": "integer"
                 },
                 "title": {
                     "type": "string"

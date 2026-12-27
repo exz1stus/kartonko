@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"server/internal/errors"
@@ -29,6 +30,7 @@ type Service struct {
 	uploaded  image.ImageRepository
 	reader    *reader
 	live      *live
+	keys      *keys
 }
 
 func NewService(db *gorm.DB, images image.ImageService, providers ...Provider) *Service {
@@ -41,6 +43,7 @@ func NewService(db *gorm.DB, images image.ImageService, providers ...Provider) *
 		uploaded:  image.NewImageRepository(db),
 		reader:    reader,
 		live:      newLive(reader, liveInterval, liveSpacing),
+		keys:      &keys{tried: map[string]time.Time{}},
 	}
 	for _, provider := range providers {
 		service.providers[provider.Kind()] = provider
@@ -95,6 +98,8 @@ func (s *Service) Sources(ctx context.Context, userID uint) ([]Source, error) {
 			return nil, err
 		}
 	}
+	s.fillKeys(ctx, allowed)
+	s.markDuplicates(allowed)
 	return allowed, nil
 }
 
@@ -105,7 +110,8 @@ func (s *Service) allowed(ctx context.Context, source *Source) (bool, error) {
 	return true, nil
 }
 
-// Follow adds a source to those of a user, or returns it if it is there.
+// Follow adds a source to those of a user, or returns the one that is there and
+// shows the same, even if it was added through another provider.
 func (s *Service) Follow(ctx context.Context, userID uint, kind, input string) (*Source, error) {
 	provider, ok := s.providers[kind]
 	if !ok {
@@ -130,12 +136,21 @@ func (s *Service) Follow(ctx context.Context, userID uint, kind, input string) (
 }
 
 func (s *Service) add(ctx context.Context, userID uint, kind, ref string, title func() (string, error)) (*Source, error) {
-	followed, err := s.sources.sources(ctx, userID)
+	followed, err := s.Sources(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 	for _, source := range followed {
 		if source.Provider == kind && source.Ref == ref {
+			return &source, nil
+		}
+	}
+	key, err := s.providers[kind].Key(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	for _, source := range followed {
+		if key != "" && source.Key == key && source.DuplicateOf == 0 {
 			return &source, nil
 		}
 	}
@@ -146,14 +161,13 @@ func (s *Service) add(ctx context.Context, userID uint, kind, ref string, title 
 	if err != nil {
 		return nil, err
 	}
-	source := &Source{UserID: userID, Provider: kind, Ref: ref, Title: name}
+	source := &Source{UserID: userID, Provider: kind, Ref: ref, Title: name, Key: key}
 	return source, s.sources.addSource(ctx, source)
 }
 
 // Connect is Follow for a source that is known to exist and to be allowed.
-func (s *Service) Connect(ctx context.Context, userID uint, kind, ref, title string) error {
-	_, err := s.add(ctx, userID, kind, ref, func() (string, error) { return title, nil })
-	return err
+func (s *Service) Connect(ctx context.Context, userID uint, kind, ref, title string) (*Source, error) {
+	return s.add(ctx, userID, kind, ref, func() (string, error) { return title, nil })
 }
 
 func (s *Service) Followed(ctx context.Context, kind, ref string) (bool, error) {

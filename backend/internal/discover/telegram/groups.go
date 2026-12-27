@@ -85,6 +85,11 @@ func (*Groups) ParseRef(string) (string, error) {
 	return "", errors.WrapBadRequest(fmt.Errorf("groups are connected by adding the bot to them"))
 }
 
+// Key only needs the ID.
+func (*Groups) Key(_ context.Context, ref string) (string, error) {
+	return botChatKey(chatID(ref)), nil
+}
+
 func (g *Groups) Describe(ctx context.Context, ref string) (*discover.Info, error) {
 	var chat struct {
 		Title string `json:"title"`

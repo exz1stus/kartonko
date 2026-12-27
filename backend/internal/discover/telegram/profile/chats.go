@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"server/internal/discover"
+	"server/internal/discover/telegram"
 	"server/internal/errors"
 
 	"github.com/gotd/td/telegram/query/dialogs"
@@ -74,6 +75,18 @@ func parseRef(ref string) (chatRef, error) {
 
 func (r chatRef) isChannel() bool { return r.chatType == supergroup || r.chatType == broadcast }
 
+// key is the same for every account, unlike the ref.
+func (r chatRef) key() string {
+	switch r.chatType {
+	case person:
+		return telegram.UserKey(r.id)
+	case basicGroup:
+		return telegram.GroupKey(r.id)
+	default:
+		return telegram.ChannelKey(r.id)
+	}
+}
+
 func (r chatRef) peer() tg.InputPeerClass {
 	switch r.chatType {
 	case person:
@@ -107,6 +120,7 @@ func (r chatRef) has(message *tg.Message) bool {
 type Chat struct {
 	Kind  string
 	Ref   string
+	Key   string // As in discover.Source.
 	Title string
 }
 
@@ -190,7 +204,7 @@ func (a *account) chat(dialog dialogs.Elem) (Chat, bool) {
 	default:
 		return Chat{}, false
 	}
-	return Chat{Kind: kinds[ref.chatType], Ref: ref.String(), Title: title}, true
+	return Chat{Kind: kinds[ref.chatType], Ref: ref.String(), Key: ref.key(), Title: title}, true
 }
 
 const savedMessagesTitle = "Saved Messages"
@@ -200,7 +214,7 @@ func (a *account) savedMessages(self *tg.User) (Chat, bool) {
 		return Chat{}, false
 	}
 	ref := chatRef{a.profile.UserID, a.profile.TelegramID, person, self.ID, self.AccessHash}
-	return Chat{Kind: DirectKind, Ref: ref.String(), Title: savedMessagesTitle}, true
+	return Chat{Kind: DirectKind, Ref: ref.String(), Key: ref.key(), Title: savedMessagesTitle}, true
 }
 
 // Provider shows one kind of chats of the accounts.
@@ -230,6 +244,15 @@ func (p *Provider) ParseRef(input string) (string, error) {
 		return "", errors.WrapBadRequest(stderrors.New("this chat is of another kind"))
 	}
 	return input, nil
+}
+
+// Key only needs the ref.
+func (*Provider) Key(_ context.Context, ref string) (string, error) {
+	chat, err := parseRef(ref)
+	if err != nil {
+		return "", err
+	}
+	return chat.key(), nil
 }
 
 // Offered tells whether the user connected an account.

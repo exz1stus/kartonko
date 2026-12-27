@@ -9,5 +9,7 @@
 export interface DiscoverTelegramChat {
   /** For adding it as a source. */
   ref: string;
+  /** The source that already shows this chat, also if it was added in another way. */
+  source_id?: number;
   title: string;
 }

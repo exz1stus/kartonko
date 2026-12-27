@@ -51,6 +51,10 @@ func (fakeChannels) ParseRef(input string) (string, error) {
 	return strings.TrimPrefix(input, "@"), nil
 }
 
+func (fakeChannels) Key(_ context.Context, ref string) (string, error) {
+	return "fake:" + ref, nil
+}
+
 func (f fakeChannels) Describe(_ context.Context, ref string) (*discover.Info, error) {
 	if ref == "missing" {
 		return nil, errors.ErrNotFound

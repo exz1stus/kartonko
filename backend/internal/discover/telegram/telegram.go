@@ -97,6 +97,19 @@ func (*Channels) ParseRef(input string) (string, error) {
 	return name, nil
 }
 
+// Key reads the ID of the channel, because its name can change and the other
+// providers only have the ID.
+func (c *Channels) Key(ctx context.Context, ref string) (string, error) {
+	page, err := c.load(ctx, ref, "", "")
+	if err != nil {
+		return "", err
+	}
+	if page.channelID == 0 {
+		return "", nil // Only posts have it.
+	}
+	return ChannelKey(page.channelID), nil
+}
+
 func (c *Channels) Describe(ctx context.Context, ref string) (*discover.Info, error) {
 	page, err := c.load(ctx, ref, "", "")
 	if err != nil {

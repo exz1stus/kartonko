@@ -14,6 +14,7 @@ import { BoardResponse, ImageDuplicate, ImageDuplicateError } from "@/lib/api/ge
 import { FeedItem } from "@/lib/discover/feed";
 import { DISCOVER_SCOPE, selectionId } from "@/lib/discover/selection";
 import { addImagesToBoard } from "@/lib/image/addImagesToBoard";
+import { iconButton, primaryButton } from "./styles";
 
 interface Props {
     items: FeedItem[];
@@ -90,11 +91,11 @@ export default function DiscoverTray({ items, getSrc, onSaved }: Props) {
     };
 
     return (
-        <aside aria-label={t("gallery.selectedActions")} className="right-4 bottom-4 z-50 fixed flex flex-col gap-2 bg-surface-0 shadow-xl p-3 border border-surface-30 rounded-2xl w-[min(22rem,calc(100vw-2rem))] interface-chrome">
+        <aside aria-label={t("gallery.selectedActions")} className="right-4 bottom-4 z-50 fixed flex flex-col gap-3 bg-surface-0 shadow-xl p-4 border border-surface-30 rounded-2xl w-[min(22rem,calc(100vw-2rem))] interface-chrome">
             <div className="flex items-center gap-2">
                 <ListChecks size={18} />
-                <strong className="flex-1">{t("gallery.selected", { count: items.length })}</strong>
-                <button type="button" disabled={saving} onClick={clear} aria-label={t("gallery.clearSelection")}><X size={18} /></button>
+                <strong className="flex-1 font-medium tabular-nums">{t("gallery.selected", { count: items.length })}</strong>
+                <button type="button" disabled={saving} onClick={clear} aria-label={t("gallery.clearSelection")} title={t("gallery.clearSelection")} className={`-my-1 -mr-1 ${iconButton}`}><X size={18} /></button>
             </div>
             <TagSelector
                 tags={tags}
@@ -114,7 +115,7 @@ export default function DiscoverTray({ items, getSrc, onSaved }: Props) {
                     )} />
                 </div>
             </details>
-            <button type="button" disabled={saving} onClick={() => void saveAll()} className="bg-primary-0 disabled:opacity-60 px-3 py-2 rounded-lg font-medium text-primary-foreground">
+            <button type="button" disabled={saving} onClick={() => void saveAll()} className={`tabular-nums ${primaryButton}`}>
                 {saving ? t("discover.saving", { done: progress, total: items.length }) : t("discover.save", { count: items.length })}
             </button>
         </aside>

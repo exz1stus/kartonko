@@ -240,6 +240,10 @@ definitions:
     type: object
   DiscoverSource:
     properties:
+      duplicate_of:
+        description: The source that shows the same images and is used instead, if
+          any.
+        type: integer
       id:
         type: integer
       provider:
@@ -272,6 +276,10 @@ definitions:
       ref:
         description: For adding it as a source.
         type: string
+      source_id:
+        description: The source that already shows this chat, also if it was added
+          in another way.
+        type: integer
       title:
         type: string
     required:
@@ -1645,6 +1653,7 @@ paths:
       - discover
   /discover/telegram/chats:
     get:
+      description: Also tells which ones are in the feed.
       operationId: ListDiscoverTelegramChats
       parameters:
       - description: Kind of chats

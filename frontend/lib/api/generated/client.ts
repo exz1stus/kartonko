@@ -892,6 +892,7 @@ export const getListDiscoverTelegramChatsUrl = (params: ListDiscoverTelegramChat
 }
 
 /**
+ * Also tells which ones are in the feed.
  * @summary List chats of the user's Telegram account
  */
 export const listDiscoverTelegramChats = async (params: ListDiscoverTelegramChatsParams, options?: Parameters<typeof clientMutator>[1]): Promise<DiscoverTelegramChat[]> => {

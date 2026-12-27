@@ -60,14 +60,18 @@ func (r *repository) rename(ctx context.Context, provider, ref, title string) er
 	return r.db.WithContext(ctx).Model(&Source{}).Where("provider = ? AND ref = ?", provider, ref).Update("title", title).Error
 }
 
+func (r *repository) setKey(ctx context.Context, provider, ref, key string) error {
+	return r.db.WithContext(ctx).Model(&Source{}).Where("provider = ? AND ref = ?", provider, ref).Update("key", key).Error
+}
+
 func (r *repository) move(ctx context.Context, provider, from, to string) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		for _, model := range []any{&Source{}, &Save{}} {
-			if err := tx.Model(model).Where("provider = ? AND ref = ?", provider, from).Update("ref", to).Error; err != nil {
-				return err
-			}
+		if err := tx.Model(&Save{}).Where("provider = ? AND ref = ?", provider, from).Update("ref", to).Error; err != nil {
+			return err
 		}
-		return nil
+		// The key has to be looked up again.
+		return tx.Model(&Source{}).Where("provider = ? AND ref = ?", provider, from).
+			Updates(map[string]any{"ref": to, "key": ""}).Error
 	})
 }
 

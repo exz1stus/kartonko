@@ -16,6 +16,9 @@ type Provider interface {
 	// ParseRef turns what a user typed into a ref, without checking that the
 	// source exists. It fails with errors.ErrBadRequest.
 	ParseRef(input string) (string, error)
+	// Key names what a ref stands for, so that the same channel is recognised if
+	// it was also added through another provider. Empty if it is not known.
+	Key(ctx context.Context, ref string) (string, error)
 	// Describe returns errors.ErrNotFound if the source does not exist.
 	Describe(ctx context.Context, ref string) (*Info, error)
 	// Fetch returns the posts before a cursor, or the newest without one.
