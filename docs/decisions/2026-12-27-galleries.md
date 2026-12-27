@@ -25,4 +25,7 @@ Delete key and the hints in the footer read that from the selection of the galle
 - The owner of a board can remove images of others from it, but not delete them.
 - On a smart board, removing its tag takes the image off. There is nothing else to
   remove it from.
-- Links to a tag lead to the tags page (`/tags?tag=`). `/?tag=` still works.
+- `/tags` is a plain list of all tags with their counts, by name or by number of
+  images. A row of chips above a gallery hid most tags. A tag opens its gallery
+  (`/tags?tag=`), which works like the others.
+- Links to a tag lead to that gallery. `/?tag=` still works.

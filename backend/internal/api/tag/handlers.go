@@ -37,6 +37,7 @@ func (h *Handler) RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterG
 // @Tags tags
 // @Produce json
 // @Param prefix query string false "Tag name prefix"
+// @Param sort query string false "Most images first, or by name" Enums(popular, name) default(popular)
 // @Param cursor query int false "Pagination cursor"
 // @Param limit query int false "Limit results" default(20)
 // @Success 200 {array} TagResponse
@@ -46,7 +47,7 @@ func (h *Handler) RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterG
 func (h *Handler) GetTags(c *gin.Context) {
 	helpers.HandleList(c, func(cursor, limit int) ([]tagpkg.Tag, error) {
 		prefix := c.Query("prefix")
-		tags, err := h.tagService.SearchPrefix(c, prefix, cursor, limit)
+		tags, err := h.tagService.SearchPrefix(c, prefix, c.Query("sort") == "name", cursor, limit)
 		if err != nil {
 			return nil, err
 		}

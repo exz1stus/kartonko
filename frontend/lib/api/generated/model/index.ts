@@ -67,6 +67,7 @@ export * from './getImageParams';
 export * from './getImagesByQueryParams';
 export * from './getLogParams';
 export * from './getTagsParams';
+export * from './getTagsSort';
 export * from './imageDuplicate';
 export * from './imageDuplicateError';
 export * from './imageError';

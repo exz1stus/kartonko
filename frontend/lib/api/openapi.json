@@ -4554,6 +4554,19 @@
                         }
                     },
                     {
+                        "description": "Most images first, or by name",
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "popular",
+                                "name"
+                            ],
+                            "default": "popular"
+                        }
+                    },
+                    {
                         "description": "Pagination cursor",
                         "name": "cursor",
                         "in": "query",

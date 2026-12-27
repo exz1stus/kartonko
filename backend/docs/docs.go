@@ -3701,6 +3701,17 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "enum": [
+                            "popular",
+                            "name"
+                        ],
+                        "type": "string",
+                        "default": "popular",
+                        "description": "Most images first, or by name",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "Pagination cursor",
                         "name": "cursor",

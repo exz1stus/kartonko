@@ -18,7 +18,7 @@ type TagService interface {
 	Update(ctx context.Context, userID, tagID uint, req *TagPatchRequest) (*Tag, error)
 	Delete(ctx context.Context, userID, tagID uint) error
 
-	SearchPrefix(ctx context.Context, prefix string, cursor int, limit int) ([]Tag, error)
+	SearchPrefix(ctx context.Context, prefix string, byName bool, cursor int, limit int) ([]Tag, error)
 
 	ExistsByName(ctx context.Context, name string) (bool, error)
 	ExistMany(ctx context.Context, tags []Tag) ([]bool, error)
@@ -151,8 +151,8 @@ func (s *tagService) Update(ctx context.Context, userID, tagID uint, req *TagPat
 	return board, nil
 }
 
-func (s *tagService) SearchPrefix(ctx context.Context, prefix string, cursor int, limit int) ([]Tag, error) {
-	return s.tags.SearchPrefix(ctx, prefix, cursor, limit)
+func (s *tagService) SearchPrefix(ctx context.Context, prefix string, byName bool, cursor int, limit int) ([]Tag, error) {
+	return s.tags.SearchPrefix(ctx, prefix, byName, cursor, limit)
 }
 
 func (s *tagService) ExistsByName(ctx context.Context, name string) (bool, error) {

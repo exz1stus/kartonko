@@ -5,12 +5,17 @@
  * kartonko web server
  * OpenAPI spec version: 1.0
  */
+import type { GetTagsSort } from './getTagsSort';
 
 export type GetTagsParams = {
 /**
  * Tag name prefix
  */
 prefix?: string;
+/**
+ * Most images first, or by name
+ */
+sort?: GetTagsSort;
 /**
  * Pagination cursor
  */
