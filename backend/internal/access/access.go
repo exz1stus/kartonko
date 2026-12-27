@@ -19,11 +19,11 @@ const (
 	Public   Visibility = "public"
 )
 
-// Parse accepts an empty value as Private.
+// Parse accepts an empty value as Public, because the site is for sharing.
 func Parse(value string) (Visibility, error) {
 	switch v := Visibility(value); v {
 	case "":
-		return Private, nil
+		return Public, nil
 	case Private, Unlisted, Public:
 		return v, nil
 	default:

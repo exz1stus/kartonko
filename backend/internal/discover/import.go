@@ -24,33 +24,48 @@ type Link struct {
 	PageTitle string
 }
 
-// Import adds an image by its address, like Save does with an item of a source.
-func (s *Service) Import(ctx context.Context, userID uint, link Link, req image.UploadRequest) (img *image.ImageMetadata, existing bool, err error) {
+// ReadLink returns the image at an address in a format that can be uploaded.
+func (s *Service) ReadLink(ctx context.Context, address string) (image.Format, []byte, error) {
+	parsed, err := fetch.Parse(address)
+	if err != nil {
+		return 0, nil, err
+	}
+	response, err := s.web.Get(ctx, parsed.String(), maxFileSize)
+	if err != nil {
+		return 0, nil, err
+	}
+	format, data, err := image.ToSupportedFormat(response.Data)
+	if err != nil {
+		return 0, nil, errors.ErrUnsupportedFormat
+	}
+	return format, data, nil
+}
+
+// LinkImport remembers that an image of the user is from the web.
+func (s *Service) LinkImport(ctx context.Context, userID, imageID uint, link Link) error {
 	address, err := fetch.Parse(link.URL)
 	if err != nil {
-		return nil, false, err
+		return err
 	}
 	page := address
 	if link.PageURL != "" {
 		if page, err = fetch.Parse(link.PageURL); err != nil {
-			return nil, false, err
+			return err
 		}
 	}
-	response, err := s.web.Get(ctx, address.String(), maxFileSize)
+	img, err := s.images.Get(ctx, imageID)
 	if err != nil {
-		return nil, false, err
+		return err
 	}
-	format, data, err := image.ToSupportedFormat(response.Data)
-	if err != nil {
-		return nil, false, errors.ErrUnsupportedFormat
+	if img.UserID != userID {
+		return errors.ErrPermissionDenied
 	}
 	title := []rune(cmp.Or(link.PageTitle, page.Hostname()))
 	sum := sha256.Sum256([]byte(address.String()))
-	record := &Record{UserID: userID, Origin: Origin{
+	return s.sources.record(ctx, &Record{UserID: userID, Status: Saved, ImageID: &img.ID, Origin: Origin{
 		Provider: LinkKind, Ref: page.Hostname(), ItemID: hex.EncodeToString(sum[:16]),
 		Title: string(title[:min(len(title), maxTitle)]), URL: page.String(),
 		// The rest of the address may have a password.
 		Public: address.User == nil && page.User == nil,
-	}}
-	return s.save(ctx, record, req, format, data)
+	}})
 }

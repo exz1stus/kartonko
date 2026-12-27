@@ -27,7 +27,7 @@ type User struct {
 	ProviderID     *string   `gorm:"uniqueIndex:idx_provider_provider_id"`
 	PictureURL     string    `json:"picture_url"`
 	// DefaultVisibility is that of new images and boards.
-	DefaultVisibility access.Visibility `json:"default_visibility" gorm:"not null;default:private"`
+	DefaultVisibility access.Visibility `json:"default_visibility" gorm:"not null;default:public"`
 }
 
 func (user *User) IsOauth() bool {

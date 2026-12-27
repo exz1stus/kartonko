@@ -112,7 +112,7 @@ definitions:
         allOf:
         - $ref: '#/definitions/BoardSearch'
         description: |-
-          Search makes a smart board, which shows what matches in the library of its
+          Search makes a smart board, which shows what matches among all images that its
           owner.
       visibility:
         allOf:
@@ -845,6 +845,21 @@ definitions:
     required:
     - url
     type: object
+  ImportOrigin:
+    properties:
+      image_id:
+        type: integer
+      page_title:
+        type: string
+      page_url:
+        description: The page that the image was found on, if any.
+        type: string
+      url:
+        type: string
+    required:
+    - image_id
+    - url
+    type: object
   ImportPage:
     properties:
       feed:
@@ -863,38 +878,6 @@ definitions:
     - feed
     - images
     - title
-    - url
-    type: object
-  ImportRequest:
-    properties:
-      name:
-        type: string
-      not_duplicate_of:
-        description: Similar images that the user says are different.
-        items:
-          type: integer
-        type: array
-      page_title:
-        type: string
-      page_url:
-        description: The page that the image was found on, if any.
-        type: string
-      tags:
-        items:
-          type: string
-        type: array
-      url:
-        type: string
-      visibility:
-        allOf:
-        - $ref: '#/definitions/access.Visibility'
-        description: The default of the user if empty.
-        enum:
-        - private
-        - unlisted
-        - public
-    required:
-    - tags
     - url
     type: object
   LoginResponse:
@@ -1736,27 +1719,29 @@ paths:
       summary: Tells where an image came from
       tags:
       - discover
-  /discover/import:
+  /discover/import/file:
     post:
       consumes:
       - application/json
-      description: Works like an upload, including the duplicate check and the upload
-        limit, and remembers where the image came from.
-      operationId: ImportImage
+      description: Browsers cannot read files of other sites. Formats that are not
+        stored are converted.
+      operationId: ReadImportFile
       parameters:
-      - description: Address and metadata
+      - description: Address
         in: body
-        name: image
+        name: link
         required: true
         schema:
-          $ref: '#/definitions/ImportRequest'
+          $ref: '#/definitions/ImportLink'
       produces:
-      - application/json
+      - image/jpeg
+      - image/png
+      - image/gif
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/DiscoverSaveResponse'
+            type: file
         "400":
           description: Bad Request
           schema:
@@ -1769,21 +1754,49 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/ErrorResponse'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/ImageDuplicateError'
-        "429":
-          description: Too Many Requests
-          schema:
-            $ref: '#/definitions/ErrorResponse'
         "503":
           description: Service Unavailable
           schema:
             $ref: '#/definitions/ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Upload an image by its web address
+      summary: Download the image at a web address
+      tags:
+      - discover
+  /discover/import/origin:
+    put:
+      consumes:
+      - application/json
+      operationId: PutImportOrigin
+      parameters:
+      - description: Image of the user and its address
+        in: body
+        name: origin
+        required: true
+        schema:
+          $ref: '#/definitions/ImportOrigin'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remember that an uploaded image is from a web address
       tags:
       - discover
   /discover/import/page:

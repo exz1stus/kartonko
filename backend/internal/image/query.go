@@ -23,6 +23,9 @@ type Query struct {
 	// Library restricts the result to the images of this user, if set. Unlike
 	// User it is not a filter that somebody chose.
 	Library uint
+	// FoundBy restricts the result to what this user can find, if set. It comes on
+	// top of what the viewer can find.
+	FoundBy uint
 	// Filters are conditions that all have to match, see ParseFilters.
 	Filters []Filter
 	// matches holds the images that clearly match a term such as semantic:dog, by

@@ -956,33 +956,35 @@
                 }
             }
         },
-        "/discover/import": {
+        "/discover/import/file": {
             "post": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "Works like an upload, including the duplicate check and the upload limit, and remembers where the image came from.",
+                "description": "Browsers cannot read files of other sites. Formats that are not stored are converted.",
                 "consumes": [
                     "application/json"
                 ],
                 "produces": [
-                    "application/json"
+                    "image/jpeg",
+                    "image/png",
+                    "image/gif"
                 ],
                 "tags": [
                     "discover"
                 ],
-                "summary": "Upload an image by its web address",
-                "operationId": "ImportImage",
+                "summary": "Download the image at a web address",
+                "operationId": "ReadImportFile",
                 "parameters": [
                     {
-                        "description": "Address and metadata",
-                        "name": "image",
+                        "description": "Address",
+                        "name": "link",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/ImportRequest"
+                            "$ref": "#/definitions/ImportLink"
                         }
                     }
                 ],
@@ -990,7 +992,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/DiscoverSaveResponse"
+                            "type": "file"
                         }
                     },
                     "400": {
@@ -1011,20 +1013,65 @@
                             "$ref": "#/definitions/ErrorResponse"
                         }
                     },
-                    "409": {
-                        "description": "Conflict",
+                    "503": {
+                        "description": "Service Unavailable",
                         "schema": {
-                            "$ref": "#/definitions/ImageDuplicateError"
+                            "$ref": "#/definitions/ErrorResponse"
                         }
+                    }
+                }
+            }
+        },
+        "/discover/import/origin": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Remember that an uploaded image is from a web address",
+                "operationId": "PutImportOrigin",
+                "parameters": [
+                    {
+                        "description": "Image of the user and its address",
+                        "name": "origin",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/ImportOrigin"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
                     },
-                    "429": {
-                        "description": "Too Many Requests",
+                    "400": {
+                        "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
                     },
-                    "503": {
-                        "description": "Service Unavailable",
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -4325,7 +4372,7 @@
                     "type": "string"
                 },
                 "search": {
-                    "description": "Search makes a smart board, which shows what matches in the library of its\nowner.",
+                    "description": "Search makes a smart board, which shows what matches among all images that its\nowner.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/BoardSearch"
@@ -5372,6 +5419,28 @@
                 }
             }
         },
+        "ImportOrigin": {
+            "type": "object",
+            "required": [
+                "image_id",
+                "url"
+            ],
+            "properties": {
+                "image_id": {
+                    "type": "integer"
+                },
+                "page_title": {
+                    "type": "string"
+                },
+                "page_url": {
+                    "description": "The page that the image was found on, if any.",
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
         "ImportPage": {
             "type": "object",
             "required": [
@@ -5396,54 +5465,6 @@
                 },
                 "url": {
                     "type": "string"
-                }
-            }
-        },
-        "ImportRequest": {
-            "type": "object",
-            "required": [
-                "tags",
-                "url"
-            ],
-            "properties": {
-                "name": {
-                    "type": "string"
-                },
-                "not_duplicate_of": {
-                    "description": "Similar images that the user says are different.",
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                },
-                "page_title": {
-                    "type": "string"
-                },
-                "page_url": {
-                    "description": "The page that the image was found on, if any.",
-                    "type": "string"
-                },
-                "tags": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "url": {
-                    "type": "string"
-                },
-                "visibility": {
-                    "description": "The default of the user if empty.",
-                    "enum": [
-                        "private",
-                        "unlisted",
-                        "public"
-                    ],
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/access.Visibility"
-                        }
-                    ]
                 }
             }
         },

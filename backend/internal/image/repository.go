@@ -276,11 +276,7 @@ func (r *imageRepository) WasDeleted(ctx context.Context, userID uint, hash stri
 
 func (r *imageRepository) Fingerprints(ctx context.Context) ([]ImageMetadata, error) {
 	var images []ImageMetadata
-	db := r.db.WithContext(ctx)
-	if viewer := access.From(ctx); !viewer.System {
-		db = db.Where("user_id = ?", viewer.UserID)
-	}
-	err := db.Select("id", "perceptual_hash", "embedding_status").Order("id desc").Find(&images).Error
+	err := r.listed(ctx).Select("id", "perceptual_hash", "embedding_status").Order("id desc").Find(&images).Error
 	return images, err
 }
 
@@ -374,6 +370,9 @@ func applyFilters(db *gorm.DB, query *Query) *gorm.DB {
 
 	if query.Library != 0 {
 		db = db.Where("image_metadata.user_id = ?", query.Library)
+	}
+	if query.FoundBy != 0 {
+		db = db.Where("(image_metadata.visibility = ? OR image_metadata.user_id = ?)", access.Public, query.FoundBy)
 	}
 
 	db = WhereFilters(db, query)

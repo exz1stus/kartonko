@@ -7,7 +7,7 @@ type BoardCreateRequest struct {
 	Description string `json:"description"`
 	// Private, unlisted or public. The default of the user if empty.
 	Visibility access.Visibility `json:"visibility,omitempty"`
-	// Search makes a smart board, which shows what matches in the library of its
+	// Search makes a smart board, which shows what matches among all images that its
 	// owner.
 	Search *Search `json:"search,omitempty"`
 } // @name BoardPostRequest

@@ -179,7 +179,8 @@ func (s *imageService) StoredVector(ctx context.Context, id uint) ([]float32, er
 
 func (s *imageService) FindDuplicates(ctx context.Context, data []byte) ([]Duplicate, error) {
 	existing, err := s.images.GetByHash(ctx, HashBytes(data))
-	if err == nil && existing.UserID == access.From(ctx).UserID {
+	// Whoever has the hash can open an unlisted image, but it must not turn up here.
+	if err == nil && (existing.Visibility == access.Public || existing.UserID == access.From(ctx).UserID) {
 		return []Duplicate{{Image: existing, Score: 1}}, nil
 	}
 	if err != nil && !stderrors.Is(err, gorm.ErrRecordNotFound) {
@@ -191,7 +192,7 @@ func (s *imageService) FindDuplicates(ctx context.Context, data []byte) ([]Dupli
 // rejectDuplicates fails with a DuplicateError unless the image is new, or only
 // resembles images that the user says are different.
 func (s *imageService) rejectDuplicates(ctx context.Context, data []byte, notDuplicateOf []uint) error {
-	found, err := s.duplicates.Find(ctx, data)
+	found, err := s.FindDuplicates(ctx, data)
 	if err != nil {
 		return fmt.Errorf("check for duplicates: %w", err)
 	}
@@ -398,7 +399,7 @@ func (s *imageService) Upload(ctx context.Context, userID uint, req UploadReques
 		return nil, err
 	}
 
-	// The checks look at the library that the image is added to.
+	// The checks look at what the owner of the image can find.
 	ctx = access.As(ctx, userID)
 	img := ConstructImageMetadata(strings.TrimSpace(req.Name), HashBytes(data), req.Tags, format, imgWidth, imgHeight, userID, visibility)
 	img.Synced = req.Synced

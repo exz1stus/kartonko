@@ -199,7 +199,7 @@ func (r *reader) hash(ctx context.Context, provider Provider, ref, itemID string
 	return entry.Hash, entry.Valid, nil
 }
 
-// Uploaded returns the IDs of images in the library of the user that items look
+// Uploaded returns the IDs of images that the user can find and that items look
 // the same as, by item ID. It may be wrong, and misses items whose file cannot be read now.
 func (s *Service) Uploaded(ctx context.Context, userID, sourceID uint, itemIDs []string) (map[string]uint, error) {
 	source, provider, err := s.open(ctx, userID, sourceID)

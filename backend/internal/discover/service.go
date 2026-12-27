@@ -385,7 +385,7 @@ func (s *Service) WriteFile(ctx context.Context, userID, sourceID uint, itemID s
 	return s.reader.write(ctx, provider, source.Ref, itemID, preview, w)
 }
 
-// Save uploads an item as it is now. If the user already has the same image, it
+// Save uploads an item as it is now. If the same image is already there, it
 // returns that one and existing is true. It fails with an image.DuplicateError
 // if the user has to decide.
 func (s *Service) Save(ctx context.Context, userID, sourceID uint, itemID string, req image.UploadRequest) (img *image.ImageMetadata, existing bool, err error) {

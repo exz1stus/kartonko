@@ -12,7 +12,7 @@ export interface BoardPostRequest {
   description: string;
   name: string;
   /**
-     * Search makes a smart board, which shows what matches in the library of its
+     * Search makes a smart board, which shows what matches among all images that its
      * owner.
      */
   search?: BoardSearch;

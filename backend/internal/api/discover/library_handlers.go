@@ -149,18 +149,13 @@ type LinkedPageResponse struct {
 	Feed string `json:"feed"`
 } // @name ImportPage
 
-type ImportRequest struct {
-	URL string `json:"url"`
+type ImportOriginRequest struct {
+	ImageID uint   `json:"image_id"`
+	URL     string `json:"url"`
 	// The page that the image was found on, if any.
-	PageURL   string   `json:"page_url,omitempty" validate:"optional"`
-	PageTitle string   `json:"page_title,omitempty" validate:"optional"`
-	Name      string   `json:"name,omitempty" validate:"optional"`
-	Tags      []string `json:"tags"`
-	// The default of the user if empty.
-	Visibility access.Visibility `json:"visibility,omitempty" validate:"optional" enums:"private,unlisted,public"`
-	// Similar images that the user says are different.
-	NotDuplicateOf []uint `json:"not_duplicate_of,omitempty" validate:"optional"`
-} // @name ImportRequest
+	PageURL   string `json:"page_url,omitempty" validate:"optional"`
+	PageTitle string `json:"page_title,omitempty" validate:"optional"`
+} // @name ImportOrigin
 
 func (h *Handler) registerLibraryRoutes(public *gin.RouterGroup, protected *gin.RouterGroup) {
 	public.GET("/images/:id/origins", h.ListOrigins)
@@ -173,7 +168,8 @@ func (h *Handler) registerLibraryRoutes(public *gin.RouterGroup, protected *gin.
 	protected.GET("/review/:id/raw", h.GetRawReview)
 	protected.POST("/review/:id", h.DecideReview)
 	protected.POST("/import/page", h.ReadImportPage)
-	protected.POST("/import", h.ImportImage)
+	protected.POST("/import/file", h.ReadImportFile)
+	protected.PUT("/import/origin", h.PutImportOrigin)
 }
 
 // SaveItem godoc
@@ -518,34 +514,62 @@ func (h *Handler) ReadImportPage(c *gin.Context) {
 	})
 }
 
-// ImportImage godoc
-// @Summary Upload an image by its web address
-// @Description Works like an upload, including the duplicate check and the upload limit, and remembers where the image came from.
+// ReadImportFile godoc
+// @Summary Download the image at a web address
+// @Description Browsers cannot read files of other sites. Formats that are not stored are converted.
 // @Tags discover
 // @Security BearerAuth
 // @Accept json
-// @Produce json
-// @Param image body ImportRequest true "Address and metadata"
-// @Success 200 {object} SaveResponse
+// @Produce image/jpeg,image/png,image/gif
+// @Param link body LinkRequest true "Address"
+// @Success 200 {file} binary
 // @Failure 400 {object} errors.ErrorResponse
 // @Failure 401 {object} errors.ErrorResponse
 // @Failure 404 {object} errors.ErrorResponse
-// @Failure 409 {object} imageapi.DuplicateErrorResponse
-// @Failure 429 {object} errors.ErrorResponse
 // @Failure 503 {object} errors.ErrorResponse
-// @Router /discover/import [post]
-// @ID ImportImage
-func (h *Handler) ImportImage(c *gin.Context) {
-	helpers.WithUser(c, func(user *user.User) error {
-		var request ImportRequest
+// @Router /discover/import/file [post]
+// @ID ReadImportFile
+func (h *Handler) ReadImportFile(c *gin.Context) {
+	helpers.WithUser(c, func(*user.User) error {
+		var request LinkRequest
 		if err := helpers.GetJSON(c, &request, "URL"); err != nil {
 			return err
 		}
-		img, existing, err := h.service.Import(c, user.ID, discover.Link{URL: request.URL, PageURL: request.PageURL, PageTitle: request.PageTitle}, image.UploadRequest{
-			Name: request.Name, Tags: request.Tags, NotDuplicateOf: request.NotDuplicateOf,
-			Visibility: cmp.Or(request.Visibility, user.DefaultVisibility),
-		})
-		return respondSaved(c, img, existing, err)
+		format, data, err := h.service.ReadLink(c, request.URL)
+		if err != nil {
+			return err
+		}
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Data(http.StatusOK, format.MIMEType(), data)
+		return nil
+	})
+}
+
+// PutImportOrigin godoc
+// @Summary Remember that an uploaded image is from a web address
+// @Tags discover
+// @Security BearerAuth
+// @Accept json
+// @Param origin body ImportOriginRequest true "Image of the user and its address"
+// @Success 204
+// @Failure 400 {object} errors.ErrorResponse
+// @Failure 401 {object} errors.ErrorResponse
+// @Failure 403 {object} errors.ErrorResponse
+// @Failure 404 {object} errors.ErrorResponse
+// @Router /discover/import/origin [put]
+// @ID PutImportOrigin
+func (h *Handler) PutImportOrigin(c *gin.Context) {
+	helpers.WithUser(c, func(user *user.User) error {
+		var request ImportOriginRequest
+		if err := helpers.GetJSON(c, &request, "ImageID", "URL"); err != nil {
+			return err
+		}
+		link := discover.Link{URL: request.URL, PageURL: request.PageURL, PageTitle: request.PageTitle}
+		if err := h.service.LinkImport(c, user.ID, request.ImageID, link); err != nil {
+			return err
+		}
+		c.Status(http.StatusNoContent)
+		return nil
 	})
 }
 

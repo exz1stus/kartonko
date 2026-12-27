@@ -90,7 +90,7 @@ export interface BoardPostRequest {
   description: string;
   name: string;
   /**
-     * Search makes a smart board, which shows what matches in the library of its
+     * Search makes a smart board, which shows what matches among all images that its
      * owner.
      */
   search?: BoardSearch;
@@ -470,37 +470,20 @@ export interface ImportLink {
   url: string;
 }
 
+export interface ImportOrigin {
+  image_id: number;
+  page_title?: string;
+  /** The page that the image was found on, if any. */
+  page_url?: string;
+  url: string;
+}
+
 export interface ImportPage {
   /** Address of the RSS or Atom feed of the page. Empty if it has none. */
   feed: string;
   images: ImportImage[];
   title: string;
   url: string;
-}
-
-/**
- * The default of the user if empty.
- */
-export type ImportRequestVisibility = typeof ImportRequestVisibility[keyof typeof ImportRequestVisibility];
-
-
-export const ImportRequestVisibility = {
-  private: 'private',
-  unlisted: 'unlisted',
-  public: 'public',
-} as const;
-
-export interface ImportRequest {
-  name?: string;
-  /** Similar images that the user says are different. */
-  not_duplicate_of?: number[];
-  page_title?: string;
-  /** The page that the image was found on, if any. */
-  page_url?: string;
-  tags: string[];
-  url: string;
-  /** The default of the user if empty. */
-  visibility?: ImportRequestVisibility;
 }
 
 export interface UserUserResponce {
@@ -604,6 +587,11 @@ export interface UserUserPatchRequest {
  * username and password
  */
 export type AuthRequestBody = AuthRequest;
+
+/**
+ * Address
+ */
+export type ImportLinkBody = ImportLink;
 
 export type PostImageDuplicatesBody = {
   /** JPEG, PNG or GIF image */
@@ -1514,19 +1502,19 @@ export const listImageOrigins = async (id: number, options?: Parameters<typeof s
 
 
 
-export const getImportImageUrl = () => {
+export const getReadImportFileUrl = () => {
 
 
 
 
-  return `/discover/import`
+  return `/discover/import/file`
 }
 
 /**
- * Works like an upload, including the duplicate check and the upload limit, and remembers where the image came from.
- * @summary Upload an image by its web address
+ * Browsers cannot read files of other sites. Formats that are not stored are converted.
+ * @summary Download the image at a web address
  */
-export const importImage = async (importRequest: ImportRequest, options?: Parameters<typeof serverMutator>[1]): Promise<DiscoverSaveResponse> => {
+export const readImportFile = async (importLinkBody: ImportLinkBody, options?: Parameters<typeof serverMutator>[1]): Promise<Blob> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -1534,12 +1522,42 @@ export const importImage = async (importRequest: ImportRequest, options?: Parame
     if (Array.isArray(h)) return Object.fromEntries(h);
     return h;
   };
-return serverMutator<DiscoverSaveResponse>(getImportImageUrl(),
+return serverMutator<Blob>(getReadImportFileUrl(),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(importRequest)
+    body: JSON.stringify(importLinkBody)
+  }
+);}
+
+
+
+export const getPutImportOriginUrl = () => {
+
+
+
+
+  return `/discover/import/origin`
+}
+
+/**
+ * @summary Remember that an uploaded image is from a web address
+ */
+export const putImportOrigin = async (importOrigin: ImportOrigin, options?: Parameters<typeof serverMutator>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return serverMutator<void>(getPutImportOriginUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(importOrigin)
   }
 );}
 
@@ -1557,7 +1575,7 @@ export const getReadImportPageUrl = () => {
  * The address can be that of an image or of a page
  * @summary List the images at a web address
  */
-export const readImportPage = async (importLink: ImportLink, options?: Parameters<typeof serverMutator>[1]): Promise<ImportPage> => {
+export const readImportPage = async (importLinkBody: ImportLinkBody, options?: Parameters<typeof serverMutator>[1]): Promise<ImportPage> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -1570,7 +1588,7 @@ return serverMutator<ImportPage>(getReadImportPageUrl(),
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(importLink)
+    body: JSON.stringify(importLinkBody)
   }
 );}
 

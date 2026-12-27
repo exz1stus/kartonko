@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"slices"
 
 	"server/internal/errors"
 	"server/internal/image"
@@ -168,14 +167,17 @@ func (s *Service) replaceSimilar(ctx context.Context, record *Record, pending *P
 	if err != nil {
 		return nil, err
 	}
-	i := slices.IndexFunc(pending.Similar, func(similar Similar) bool {
-		_, err := s.images.Get(ctx, similar.ImageID)
-		return err == nil
-	})
-	if i < 0 {
-		return nil, fmt.Errorf("%w: the similar image was deleted", errors.ErrNotFound)
+	// The similar image may be of somebody else, or deleted since.
+	var img *image.ImageMetadata
+	err = fmt.Errorf("%w: the similar image was deleted", errors.ErrNotFound)
+	for _, similar := range pending.Similar {
+		if _, missing := s.images.Get(ctx, similar.ImageID); missing != nil {
+			continue
+		}
+		if img, err = s.images.Replace(ctx, record.UserID, similar.ImageID, format, data); !stderrors.Is(err, errors.ErrPermissionDenied) {
+			break
+		}
 	}
-	img, err := s.images.Replace(ctx, record.UserID, pending.Similar[i].ImageID, format, data)
 	if err != nil {
 		return nil, err
 	}

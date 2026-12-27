@@ -79,6 +79,8 @@ export * from './imageProcessing';
 export * from './imageProcessingStatus';
 export * from './importImage';
 export * from './importLink';
+export * from './importLinkBody';
+export * from './importOrigin';
 export * from './importPage';
 export * from './importRequest';
 export * from './importRequestVisibility';

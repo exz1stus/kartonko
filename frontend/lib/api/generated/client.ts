@@ -50,9 +50,9 @@ import type {
   ImagePatchRequest,
   ImagePostBatchResponse,
   ImageProcessing,
-  ImportLink,
+  ImportLinkBody,
+  ImportOrigin,
   ImportPage,
-  ImportRequest,
   ListBoardImageIDsParams,
   ListBoardImagesParams,
   ListBoardsParams,
@@ -672,19 +672,19 @@ export const listImageOrigins = async (id: number, options?: Parameters<typeof c
 
 
 
-export const getImportImageUrl = () => {
+export const getReadImportFileUrl = () => {
 
 
 
 
-  return `/discover/import`
+  return `/discover/import/file`
 }
 
 /**
- * Works like an upload, including the duplicate check and the upload limit, and remembers where the image came from.
- * @summary Upload an image by its web address
+ * Browsers cannot read files of other sites. Formats that are not stored are converted.
+ * @summary Download the image at a web address
  */
-export const importImage = async (importRequest: ImportRequest, options?: Parameters<typeof clientMutator>[1]): Promise<DiscoverSaveResponse> => {
+export const readImportFile = async (importLinkBody: ImportLinkBody, options?: Parameters<typeof clientMutator>[1]): Promise<Blob> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -692,12 +692,42 @@ export const importImage = async (importRequest: ImportRequest, options?: Parame
     if (Array.isArray(h)) return Object.fromEntries(h);
     return h;
   };
-return clientMutator<DiscoverSaveResponse>(getImportImageUrl(),
+return clientMutator<Blob>(getReadImportFileUrl(),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(importRequest)
+    body: JSON.stringify(importLinkBody)
+  }
+);}
+
+
+
+export const getPutImportOriginUrl = () => {
+
+
+
+
+  return `/discover/import/origin`
+}
+
+/**
+ * @summary Remember that an uploaded image is from a web address
+ */
+export const putImportOrigin = async (importOrigin: ImportOrigin, options?: Parameters<typeof clientMutator>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return clientMutator<void>(getPutImportOriginUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(importOrigin)
   }
 );}
 
@@ -715,7 +745,7 @@ export const getReadImportPageUrl = () => {
  * The address can be that of an image or of a page
  * @summary List the images at a web address
  */
-export const readImportPage = async (importLink: ImportLink, options?: Parameters<typeof clientMutator>[1]): Promise<ImportPage> => {
+export const readImportPage = async (importLinkBody: ImportLinkBody, options?: Parameters<typeof clientMutator>[1]): Promise<ImportPage> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -728,7 +758,7 @@ return clientMutator<ImportPage>(getReadImportPageUrl(),
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(importLink)
+    body: JSON.stringify(importLinkBody)
   }
 );}
 

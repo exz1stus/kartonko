@@ -7,8 +7,8 @@ import "context"
 // certainty than similarHashDistance.
 const sameHashDistance = 2
 
-// Lookalikes finds an image of the viewer for each perceptual hash that is as good as
-// equal. It is a cheap hint: only a DuplicateFinder compares the images.
+// Lookalikes finds an image that the viewer can find for each perceptual hash that is as
+// good as equal. It is a cheap hint: only a DuplicateFinder compares the images.
 func Lookalikes(ctx context.Context, images ImageRepository, hashes map[string]int64) (map[string]uint, error) {
 	found := make(map[string]uint)
 	if len(hashes) == 0 {

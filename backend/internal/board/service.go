@@ -73,7 +73,7 @@ func smartQuery(board *Board, query *image.Query) (*image.Query, error) {
 	}
 	combined := *query
 	combined.Filters = slices.Concat(filters, query.Filters)
-	combined.Library = board.UserID
+	combined.FoundBy = board.UserID
 	return &combined, nil
 }
 

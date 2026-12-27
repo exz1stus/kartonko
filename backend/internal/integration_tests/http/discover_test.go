@@ -279,13 +279,13 @@ func TestDiscoverUploaded(t *testing.T) {
 	}
 	require.Equal(t, []discoverapi.UploadedItemResponse{}, uploaded())
 
-	// Somebody else has it, but not this user.
-	_, err := ctx.ImageService.Upload(t.Context(), 3, imgpkg.UploadRequest{}, imgpkg.FormatPNG, picture(640, 1, png.Encode))
+	// A private image of somebody else is not given away.
+	_, err := ctx.ImageService.Upload(t.Context(), 3, imgpkg.UploadRequest{Visibility: access.Private}, imgpkg.FormatPNG, picture(640, 1, png.Encode))
 	require.NoError(t, err)
 	require.Empty(t, uploaded())
 
-	// Uploaded by hand, larger and as another type.
-	original, err := ctx.ImageService.Upload(t.Context(), 2, imgpkg.UploadRequest{}, imgpkg.FormatPNG, picture(640, 1, png.Encode))
+	// Uploaded by hand, by somebody else, larger and as another type.
+	original, err := ctx.ImageService.Upload(t.Context(), 1, imgpkg.UploadRequest{}, imgpkg.FormatPNG, picture(640, 1, png.Encode))
 	require.NoError(t, err)
 	require.Equal(t, []discoverapi.UploadedItemResponse{{ItemID: "1", ImageID: original.ID}}, uploaded())
 
@@ -301,7 +301,7 @@ func TestDiscoverUploaded(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, map[string]uint{"1": original.ID}, found)
 
-	require.NoError(t, ctx.ImageService.Delete(access.As(t.Context(), 2), 2, original.ID))
+	require.NoError(t, ctx.ImageService.Delete(access.As(t.Context(), 1), 1, original.ID))
 	require.Empty(t, uploaded())
 
 	ctx.AssertStatus(ctx.discover(http.MethodGet, path, "", 2), http.StatusBadRequest)

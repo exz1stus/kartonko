@@ -72,6 +72,7 @@ func TestUpload_Success(t *testing.T) {
 		ExistsByName(mock.Anything, uint(1), name).
 		Return(false, nil).Once()
 
+	imageRepo.EXPECT().GetByHash(mock.Anything, image.HashBytes(data)).Return(nil, gorm.ErrRecordNotFound).Once()
 	imageRepo.EXPECT().Fingerprints(mock.Anything).Return(nil, nil).Once()
 	embeddingsService := embeddingMocks.NewMockEmbeddingsService(t)
 	embeddingsService.EXPECT().NearestImages(mock.Anything, data, mock.Anything).Return(nil, nil).Once()

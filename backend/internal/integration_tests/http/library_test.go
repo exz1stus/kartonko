@@ -132,8 +132,13 @@ func TestLibrary(t *testing.T) {
 	defer cleanup()
 	mine := ctx.add("same", 20, access.Private, 2)
 	theirs := ctx.add("same", 20, access.Public, 3)
-	require.NotEqual(t, mine.ID, theirs.ID, "two users can have the same image under the same name")
+	require.NotEqual(t, mine.ID, theirs.ID, "a private image of somebody else is not given away")
 	require.Equal(t, mine.Hash, theirs.Hash)
+	_, err := ctx.ImageService.Upload(t.Context(), 1, image.UploadRequest{}, image.FormatPNG, testutil.MakeTestPNG(t, 20, 20))
+	var duplicate *image.DuplicateError
+	require.ErrorAs(t, err, &duplicate, "public images are shared")
+	require.True(t, duplicate.Duplicates[0].Certain())
+	require.Equal(t, theirs.ID, duplicate.Duplicates[0].Image.ID)
 	other := ctx.add("other", 30, access.Public, 3)
 
 	_, library := ctx.QueryImagesWithResponse("library=true", 2)
@@ -164,6 +169,8 @@ func TestLibrary(t *testing.T) {
 func TestDefaultVisibility(t *testing.T) {
 	ctx, cleanup := setupContext(t)
 	defer cleanup()
+	_, shared := ctx.UploadImageWithResponse(imgapi.ImagePostRequest{Name: "shared"}, "image/png", testutil.MakeTestPNG(t, 30, 30), 2)
+	require.Equal(t, access.Public, shared.Visibility)
 	require.NoError(t, ctx.DB.Exec("UPDATE users SET default_visibility = 'private' WHERE id = 2").Error)
 	_, img := ctx.UploadImageWithResponse(imgapi.ImagePostRequest{Name: "a"}, "image/png", testutil.MakeTestPNG(t, 20, 20), 2)
 	require.Equal(t, access.Private, img.Visibility)
@@ -245,17 +252,18 @@ func TestSmartBoards(t *testing.T) {
 		return names, into[boardapi.BoardResponse](ctx, ctx.request(http.MethodGet, page, "", userID), http.StatusOK).ImageCount
 	}
 	names, count := content(3)
-	require.Equal(t, []string{"first"}, names, "only the library of the owner")
-	require.EqualValues(t, 1, count)
+	require.Equal(t, []string{"first", "foreign"}, names)
+	require.EqualValues(t, 2, count)
 
 	ctx.add("later", 50, access.Public, 2, "cat")
 	ctx.add("secret", 60, access.Private, 2, "cat")
 	names, count = content(2)
-	require.Equal(t, []string{"first", "later", "secret"}, names)
-	require.EqualValues(t, 3, count)
+	require.Equal(t, []string{"first", "foreign", "later", "secret"}, names)
+	require.EqualValues(t, 4, count)
+	ctx.add("elsewhere", 70, access.Private, 3, "cat")
 	names, count = content(3)
-	require.Equal(t, []string{"first", "later"}, names)
-	require.EqualValues(t, 2, count)
+	require.Equal(t, []string{"first", "foreign", "later"}, names)
+	require.EqualValues(t, 3, count, "everybody sees the same board, without their own private images")
 
 	ctx.AssertStatus(ctx.request(http.MethodPost, path+"/image", fmt.Sprintf(`{"image_id":%d}`, first.ID), 2), http.StatusBadRequest)
 	ctx.AssertStatus(ctx.request(http.MethodPatch, path, `{"search":{"tags":["dog"]}}`, 2), http.StatusOK)
@@ -556,22 +564,29 @@ func TestImport(t *testing.T) {
 
 	ctx, cleanup := setupContext(t)
 	defer cleanup()
-	body := fmt.Sprintf(`{"url":"%[1]s/a.png","page_url":"%[1]s/page","page_title":"Page","tags":[],"visibility":"public"}`, server.URL)
-	ctx.AssertStatus(ctx.discover(http.MethodPost, "/import", body, 2), http.StatusBadRequest) // A private address.
-	ctx.AssertStatus(ctx.discover(http.MethodPost, "/import/page", fmt.Sprintf(`{"url":"%s/page"}`, server.URL), 2), http.StatusBadRequest)
+	link := func(path string) string { return fmt.Sprintf(`{"url":"%s%s"}`, server.URL, path) }
+	ctx.AssertStatus(ctx.discover(http.MethodPost, "/import/file", link("/a.png"), 2), http.StatusBadRequest) // A private address.
+	ctx.AssertStatus(ctx.discover(http.MethodPost, "/import/page", link("/page"), 2), http.StatusBadRequest)
 
 	*ctx.App.Web = *fetch.NewUnrestricted()
-	ctx.AssertStatus(ctx.discover(http.MethodPost, "/import", body, 0), http.StatusUnauthorized)
-	page := into[discoverapi.LinkedPageResponse](ctx, ctx.discover(http.MethodPost, "/import/page", fmt.Sprintf(`{"url":"%s/page"}`, server.URL), 2), http.StatusOK)
+	ctx.AssertStatus(ctx.discover(http.MethodPost, "/import/file", link("/a.png"), 0), http.StatusUnauthorized)
+	page := into[discoverapi.LinkedPageResponse](ctx, ctx.discover(http.MethodPost, "/import/page", link("/page"), 2), http.StatusOK)
 	require.Equal(t, server.URL+"/a.png", page.Images[0].URL)
-	saved := into[discoverapi.SaveResponse](ctx, ctx.discover(http.MethodPost, "/import", body, 2), http.StatusOK)
-	require.False(t, saved.Existing)
-	require.True(t, into[discoverapi.SaveResponse](ctx, ctx.discover(http.MethodPost, "/import", body, 2), http.StatusOK).Existing)
-	origins := into[[]discoverapi.OriginResponse](ctx, ctx.discover(http.MethodGet, fmt.Sprintf("/images/%d/origins", saved.Image.ID), "", 0), http.StatusOK)
+	file := ctx.discover(http.MethodPost, "/import/file", link("/a.png"), 2)
+	ctx.AssertStatus(file, http.StatusOK)
+	require.Equal(t, "image/png", file.Header().Get("Content-Type"))
+	require.Equal(t, picture, file.Body.Bytes())
+	ctx.AssertStatus(ctx.discover(http.MethodPost, "/import/file", link("/page"), 2), http.StatusBadRequest)
+
+	mine := ctx.add("mine", 25, access.Public, 2)
+	origin := fmt.Sprintf(`{"image_id":%d,"url":"%[2]s/a.png","page_url":"%[2]s/page","page_title":"Page"}`, mine.ID, server.URL)
+	ctx.AssertStatus(ctx.discover(http.MethodPut, "/import/origin", origin, 3), http.StatusForbidden)
+	ctx.AssertStatus(ctx.discover(http.MethodPut, "/import/origin", strings.Replace(origin, "http://", "javascript://", 1), 2), http.StatusBadRequest)
+	ctx.AssertStatus(ctx.discover(http.MethodPut, "/import/origin", origin, 2), http.StatusNoContent)
+	origins := into[[]discoverapi.OriginResponse](ctx, ctx.discover(http.MethodGet, fmt.Sprintf("/images/%d/origins", mine.ID), "", 0), http.StatusOK)
 	require.Len(t, origins, 1)
 	require.Equal(t, server.URL+"/page", origins[0].URL)
 	require.Equal(t, "Page", origins[0].Title)
-	ctx.AssertStatus(ctx.discover(http.MethodPost, "/import", fmt.Sprintf(`{"url":"%s/page","tags":[]}`, server.URL), 2), http.StatusBadRequest)
 }
 
 func TestLinkItem(t *testing.T) {
