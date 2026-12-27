@@ -472,3 +472,36 @@
 :root[data-accent="custom"] { --clr-primary-a0: var(--app-accent-color); --clr-primary-a10: color-mix(in srgb, var(--app-accent-color) 85%, white); --clr-primary-a20: color-mix(in srgb, var(--app-accent-color) 70%, white); --clr-primary-a30: color-mix(in srgb, var(--app-accent-color) 55%, white); --clr-primary-a40: color-mix(in srgb, var(--app-accent-color) 40%, white); --clr-primary-a50: color-mix(in srgb, var(--app-accent-color) 25%, white); }
 :root:not(.dark)[data-accent="custom"] { --primary-foreground: var(--app-accent-foreground); }
 :root.dark[data-accent="custom"] { --clr-primary-a0: color-mix(in srgb, var(--app-accent-color) 55%, white); --clr-primary-a10: color-mix(in srgb, var(--app-accent-color) 45%, white); --clr-primary-a20: color-mix(in srgb, var(--app-accent-color) 35%, white); --clr-primary-a30: color-mix(in srgb, var(--app-accent-color) 70%, white); --clr-primary-a40: color-mix(in srgb, var(--app-accent-color) 55%, white); --clr-primary-a50: color-mix(in srgb, var(--app-accent-color) 40%, white); }
+
+/*
+ * Discover with Shift held: what a right-click uploads right away. That is the
+ * image under the pointer, or the whole selection if the image is part of it.
+ */
+:root:not([data-gallery-sweeping]) [data-upload-hint] [data-gallery-grid] [data-gallery-image-id]:not(:has([data-uploaded])),
+:root:not([data-gallery-sweeping]) [data-upload-hint] [data-gallery-grid] [data-gallery-image-id]:not(:has([data-uploaded])) * {
+    cursor: copy;
+}
+
+:root:not([data-gallery-sweeping]) [data-upload-hint] [data-gallery-image-id]:not(:has([data-uploaded])):hover,
+:root:not([data-gallery-sweeping]) [data-upload-hint]:has(.gallery-selection-outline:hover) .gallery-selection-outline:not(:has([data-uploaded])) {
+    outline: 3px solid #16a34a;
+    outline-offset: 1px;
+}
+
+:root:not([data-gallery-sweeping]) [data-upload-hint] [data-gallery-image-id]:not(:has([data-uploaded])):hover::after,
+:root:not([data-gallery-sweeping]) [data-upload-hint]:has(.gallery-selection-outline:hover) .gallery-selection-outline:not(:has([data-uploaded]))::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    margin: auto;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 9999px;
+    background:
+        linear-gradient(white, white) center / 1.5rem 3px no-repeat,
+        linear-gradient(white, white) center / 3px 1.5rem no-repeat,
+        #16a34a;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
+    pointer-events: none;
+}

@@ -18,6 +18,7 @@ import { getGetDiscoverItemThumbnailUrl, getGetRawDiscoverItemUrl } from "@/lib/
 import { DiscoverItem, DiscoverSource, ImageMetadata } from "@/lib/api/generated/model";
 import { Feed, FeedItem } from "@/lib/discover/feed";
 import { DISCOVER_SCOPE, selectionId } from "@/lib/discover/selection";
+import { markShift } from "@/lib/discover/shiftHint";
 import { recall, remember } from "@/lib/gallery/memory";
 import DiscoverPreview from "./DiscoverPreview";
 import DiscoverTray from "./DiscoverTray";
@@ -209,7 +210,7 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
                 </button>
             )}
             <Scrollbar ref={scrollRef} className="min-h-0 overflow-x-hidden overscroll-contain">
-                <div onContextMenu={onContextMenu} onMouseDown={(event) => void onMouseDown(event)} onLoadCapture={onImageLoad}><GalleryImageGrid
+                <div ref={markShift} onContextMenu={onContextMenu} onMouseDown={(event) => void onMouseDown(event)} onLoadCapture={onImageLoad}><GalleryImageGrid
                     gridRef={gridRef}
                     images={images}
                     selectionScope={DISCOVER_SCOPE}
