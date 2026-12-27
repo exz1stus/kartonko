@@ -888,6 +888,10 @@ export type GetTagsParams = {
  */
 prefix?: string;
 /**
+ * Most images first, or by name
+ */
+sort?: GetTagsSort;
+/**
  * Pagination cursor
  */
 cursor?: number;
@@ -896,6 +900,14 @@ cursor?: number;
  */
 limit?: number;
 };
+
+export type GetTagsSort = typeof GetTagsSort[keyof typeof GetTagsSort];
+
+
+export const GetTagsSort = {
+  popular: 'popular',
+  name: 'name',
+} as const;
 
 export type ListUploadersParams = {
 /**

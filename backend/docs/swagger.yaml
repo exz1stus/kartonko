@@ -3531,6 +3531,14 @@ paths:
         in: query
         name: prefix
         type: string
+      - default: popular
+        description: Most images first, or by name
+        enum:
+        - popular
+        - name
+        in: query
+        name: sort
+        type: string
       - description: Pagination cursor
         in: query
         name: cursor

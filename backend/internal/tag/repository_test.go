@@ -29,7 +29,7 @@ func TestSearchPrefixOrdersByVisibleImageCount(t *testing.T) {
 	}
 
 	repo := NewTagRepository(db)
-	tags, err := repo.SearchPrefix(context.Background(), "", 0, 10)
+	tags, err := repo.SearchPrefix(context.Background(), "", false, 0, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,14 +37,22 @@ func TestSearchPrefixOrdersByVisibleImageCount(t *testing.T) {
 		t.Fatalf("unexpected tags: %+v", tags)
 	}
 
-	page, err := repo.SearchPrefix(context.Background(), "", 2, 2)
+	page, err := repo.SearchPrefix(context.Background(), "", false, 2, 2)
 	if err != nil || len(page) != 2 || page[0].ID != 3 || page[1].ID != 4 {
 		t.Fatalf("unexpected second page: %+v, %v", page, err)
 	}
 
-	match, err := repo.SearchPrefix(context.Background(), "B-", 0, 10)
+	match, err := repo.SearchPrefix(context.Background(), "B-", false, 0, 10)
 	if err != nil || len(match) != 1 || match[0].ID != 2 {
 		t.Fatalf("unexpected prefix results: %+v, %v", match, err)
+	}
+
+	if err := db.Exec("UPDATE tags SET name = 'Z-two' WHERE id = 1").Error; err != nil {
+		t.Fatal(err)
+	}
+	named, err := repo.SearchPrefix(context.Background(), "", true, 0, 10)
+	if err != nil || len(named) != 4 || named[0].ID != 2 || named[3].ID != 1 {
+		t.Fatalf("unexpected order by name: %+v, %v", named, err)
 	}
 
 	tag, err := repo.Get(context.Background(), 1)

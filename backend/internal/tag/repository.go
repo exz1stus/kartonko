@@ -19,7 +19,8 @@ type TagRepository interface {
 	Update(ctx context.Context, tag *Tag) error
 	Delete(ctx context.Context, tagID uint) error
 
-	SearchPrefix(ctx context.Context, prefix string, cursor int, limit int) ([]Tag, error)
+	// SearchPrefix sorts by the number of images, or by name.
+	SearchPrefix(ctx context.Context, prefix string, byName bool, cursor int, limit int) ([]Tag, error)
 
 	ExistsByName(ctx context.Context, name string) (bool, error)
 	ExistMany(ctx context.Context, tags []Tag) ([]bool, error)
@@ -80,12 +81,16 @@ func (r *tagRepository) Create(ctx context.Context, tag *Tag) error {
 	return r.db.WithContext(ctx).Create(tag).Error
 }
 
-func (r *tagRepository) SearchPrefix(ctx context.Context, prefix string, cursor int, limit int) ([]Tag, error) {
+func (r *tagRepository) SearchPrefix(ctx context.Context, prefix string, byName bool, cursor int, limit int) ([]Tag, error) {
 	type tagCountRow struct {
 		Tag
 		ImageCount int64 `gorm:"column:image_count"`
 	}
 	var rows []tagCountRow
+	order := "image_count DESC, tags.name ASC, tags.id ASC"
+	if byName {
+		order = "LOWER(tags.name) ASC, tags.id ASC"
+	}
 	listed, args := access.Listed(ctx, "image_metadata")
 	if err := r.db.WithContext(ctx).Table("tags").
 		Joins(`LEFT JOIN (
@@ -97,7 +102,7 @@ func (r *tagRepository) SearchPrefix(ctx context.Context, prefix string, cursor 
 		) AS image_counts ON image_counts.tag_id = tags.id`, args...).
 		Select("tags.*, COALESCE(image_counts.image_count, 0) AS image_count").
 		Where("tags.deleted_at IS NULL AND LOWER(tags.name) LIKE ?", strings.ToLower(prefix)+"%").
-		Order("image_count DESC, tags.name ASC, tags.id ASC").
+		Order(order).
 		Offset(cursor).
 		Limit(limit).
 		Scan(&rows).Error; err != nil {

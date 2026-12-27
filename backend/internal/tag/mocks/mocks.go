@@ -365,8 +365,8 @@ func (_c *MockTagRepository_Get_Call) RunAndReturn(run func(ctx context.Context,
 }
 
 // SearchPrefix provides a mock function for the type MockTagRepository
-func (_mock *MockTagRepository) SearchPrefix(ctx context.Context, prefix string, cursor int, limit int) ([]tag.Tag, error) {
-	ret := _mock.Called(ctx, prefix, cursor, limit)
+func (_mock *MockTagRepository) SearchPrefix(ctx context.Context, prefix string, byName bool, cursor int, limit int) ([]tag.Tag, error) {
+	ret := _mock.Called(ctx, prefix, byName, cursor, limit)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SearchPrefix")
@@ -374,18 +374,18 @@ func (_mock *MockTagRepository) SearchPrefix(ctx context.Context, prefix string,
 
 	var r0 []tag.Tag
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]tag.Tag, error)); ok {
-		return returnFunc(ctx, prefix, cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool, int, int) ([]tag.Tag, error)); ok {
+		return returnFunc(ctx, prefix, byName, cursor, limit)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []tag.Tag); ok {
-		r0 = returnFunc(ctx, prefix, cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool, int, int) []tag.Tag); ok {
+		r0 = returnFunc(ctx, prefix, byName, cursor, limit)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]tag.Tag)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) error); ok {
-		r1 = returnFunc(ctx, prefix, cursor, limit)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, bool, int, int) error); ok {
+		r1 = returnFunc(ctx, prefix, byName, cursor, limit)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -400,13 +400,14 @@ type MockTagRepository_SearchPrefix_Call struct {
 // SearchPrefix is a helper method to define mock.On call
 //   - ctx context.Context
 //   - prefix string
+//   - byName bool
 //   - cursor int
 //   - limit int
-func (_e *MockTagRepository_Expecter) SearchPrefix(ctx any, prefix any, cursor any, limit any) *MockTagRepository_SearchPrefix_Call {
-	return &MockTagRepository_SearchPrefix_Call{Call: _e.mock.On("SearchPrefix", ctx, prefix, cursor, limit)}
+func (_e *MockTagRepository_Expecter) SearchPrefix(ctx any, prefix any, byName any, cursor any, limit any) *MockTagRepository_SearchPrefix_Call {
+	return &MockTagRepository_SearchPrefix_Call{Call: _e.mock.On("SearchPrefix", ctx, prefix, byName, cursor, limit)}
 }
 
-func (_c *MockTagRepository_SearchPrefix_Call) Run(run func(ctx context.Context, prefix string, cursor int, limit int)) *MockTagRepository_SearchPrefix_Call {
+func (_c *MockTagRepository_SearchPrefix_Call) Run(run func(ctx context.Context, prefix string, byName bool, cursor int, limit int)) *MockTagRepository_SearchPrefix_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -416,19 +417,24 @@ func (_c *MockTagRepository_SearchPrefix_Call) Run(run func(ctx context.Context,
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 int
+		var arg2 bool
 		if args[2] != nil {
-			arg2 = args[2].(int)
+			arg2 = args[2].(bool)
 		}
 		var arg3 int
 		if args[3] != nil {
 			arg3 = args[3].(int)
+		}
+		var arg4 int
+		if args[4] != nil {
+			arg4 = args[4].(int)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
 		)
 	})
 	return _c
@@ -439,7 +445,7 @@ func (_c *MockTagRepository_SearchPrefix_Call) Return(tags []tag.Tag, err error)
 	return _c
 }
 
-func (_c *MockTagRepository_SearchPrefix_Call) RunAndReturn(run func(ctx context.Context, prefix string, cursor int, limit int) ([]tag.Tag, error)) *MockTagRepository_SearchPrefix_Call {
+func (_c *MockTagRepository_SearchPrefix_Call) RunAndReturn(run func(ctx context.Context, prefix string, byName bool, cursor int, limit int) ([]tag.Tag, error)) *MockTagRepository_SearchPrefix_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -930,8 +936,8 @@ func (_c *MockTagService_Get_Call) RunAndReturn(run func(ctx context.Context, ta
 }
 
 // SearchPrefix provides a mock function for the type MockTagService
-func (_mock *MockTagService) SearchPrefix(ctx context.Context, prefix string, cursor int, limit int) ([]tag.Tag, error) {
-	ret := _mock.Called(ctx, prefix, cursor, limit)
+func (_mock *MockTagService) SearchPrefix(ctx context.Context, prefix string, byName bool, cursor int, limit int) ([]tag.Tag, error) {
+	ret := _mock.Called(ctx, prefix, byName, cursor, limit)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SearchPrefix")
@@ -939,18 +945,18 @@ func (_mock *MockTagService) SearchPrefix(ctx context.Context, prefix string, cu
 
 	var r0 []tag.Tag
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]tag.Tag, error)); ok {
-		return returnFunc(ctx, prefix, cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool, int, int) ([]tag.Tag, error)); ok {
+		return returnFunc(ctx, prefix, byName, cursor, limit)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []tag.Tag); ok {
-		r0 = returnFunc(ctx, prefix, cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool, int, int) []tag.Tag); ok {
+		r0 = returnFunc(ctx, prefix, byName, cursor, limit)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]tag.Tag)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) error); ok {
-		r1 = returnFunc(ctx, prefix, cursor, limit)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, bool, int, int) error); ok {
+		r1 = returnFunc(ctx, prefix, byName, cursor, limit)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -965,13 +971,14 @@ type MockTagService_SearchPrefix_Call struct {
 // SearchPrefix is a helper method to define mock.On call
 //   - ctx context.Context
 //   - prefix string
+//   - byName bool
 //   - cursor int
 //   - limit int
-func (_e *MockTagService_Expecter) SearchPrefix(ctx any, prefix any, cursor any, limit any) *MockTagService_SearchPrefix_Call {
-	return &MockTagService_SearchPrefix_Call{Call: _e.mock.On("SearchPrefix", ctx, prefix, cursor, limit)}
+func (_e *MockTagService_Expecter) SearchPrefix(ctx any, prefix any, byName any, cursor any, limit any) *MockTagService_SearchPrefix_Call {
+	return &MockTagService_SearchPrefix_Call{Call: _e.mock.On("SearchPrefix", ctx, prefix, byName, cursor, limit)}
 }
 
-func (_c *MockTagService_SearchPrefix_Call) Run(run func(ctx context.Context, prefix string, cursor int, limit int)) *MockTagService_SearchPrefix_Call {
+func (_c *MockTagService_SearchPrefix_Call) Run(run func(ctx context.Context, prefix string, byName bool, cursor int, limit int)) *MockTagService_SearchPrefix_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -981,19 +988,24 @@ func (_c *MockTagService_SearchPrefix_Call) Run(run func(ctx context.Context, pr
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 int
+		var arg2 bool
 		if args[2] != nil {
-			arg2 = args[2].(int)
+			arg2 = args[2].(bool)
 		}
 		var arg3 int
 		if args[3] != nil {
 			arg3 = args[3].(int)
+		}
+		var arg4 int
+		if args[4] != nil {
+			arg4 = args[4].(int)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
 		)
 	})
 	return _c
@@ -1004,7 +1016,7 @@ func (_c *MockTagService_SearchPrefix_Call) Return(tags []tag.Tag, err error) *M
 	return _c
 }
 
-func (_c *MockTagService_SearchPrefix_Call) RunAndReturn(run func(ctx context.Context, prefix string, cursor int, limit int) ([]tag.Tag, error)) *MockTagService_SearchPrefix_Call {
+func (_c *MockTagService_SearchPrefix_Call) RunAndReturn(run func(ctx context.Context, prefix string, byName bool, cursor int, limit int) ([]tag.Tag, error)) *MockTagService_SearchPrefix_Call {
 	_c.Call.Return(run)
 	return _c
 }
