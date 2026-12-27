@@ -12,6 +12,8 @@ interface Props {
     similarTo?: number;
     /** Whether to show only images of the user. Leave it out to offer no choice. */
     library?: boolean;
+    /** Shows only images with this tag, whatever the user searches for. */
+    tag?: string;
     /** Scroll with the page around it instead of on its own. */
     embedded?: boolean;
 }
@@ -23,6 +25,7 @@ const GalleryServer = async ({
     initialQuery = INITIAL_QUERY,
     similarTo,
     library,
+    tag,
     embedded,
 }: Props) => {
     const fetchImages = async (
@@ -32,6 +35,7 @@ const GalleryServer = async ({
         const response = await getImagesByQuery(
             {
                 ...initialQuery,
+                tags: tag ? [tag] : initialQuery.tags,
                 library: library || undefined,
                 limit: intialFetchSize,
             },
@@ -75,6 +79,7 @@ const GalleryServer = async ({
             initialQuery={initialQuery}
             initialSimilar={similar}
             library={library}
+            tag={tag}
             embedded={embedded}
         />
     );

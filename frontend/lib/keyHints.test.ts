@@ -26,6 +26,11 @@ test("a field, a dialog and a drag come before the page", () => {
     assert.deepEqual(show({}), []);
 });
 
+test("the picker adds to the board like Discover adds to the upload", () => {
+    assert.deepEqual(show({ area: "picker", over: "image" }).slice(0, 2), ["left show", "right toBoard"]);
+    assert.equal(show({ area: "gallery", over: "image" })[0], "left show");
+});
+
 test("every hint has a text in every language", () => {
     const pick = <K extends keyof KeyContext>(key: K, ...values: KeyContext[K][]) => values.map((value) => ({ [key]: value }));
     let all: Partial<KeyContext>[] = [{ hasSearch: true, canDelete: true }];

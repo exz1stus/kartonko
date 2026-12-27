@@ -6,7 +6,7 @@ import { useTranslations } from "@/contexts/LocaleContext";
 import { DiscoverSource } from "@/lib/api/generated/model";
 import { originOf } from "./integrations";
 import SourceIcon from "./SourceIcon";
-import { dangerButton, iconButton, list, row, secondaryButton } from "./styles";
+import { dangerButton, iconButton, list, row, secondaryButton } from "@/components/controls";
 
 interface Props {
     sources: DiscoverSource[];

@@ -23,6 +23,7 @@ import CopyHash from "@/components/CopyHash";
 import ImageOrigins from "@/components/ImageOrigins";
 import VisibilityBadge from "@/components/VisibilityBadge";
 import { skipsOptimizer } from "@/lib/visibility";
+import { tagPath } from "@/lib/image/imagePath";
 
 interface Props {
     image: ImageMetadata;
@@ -124,7 +125,7 @@ const ImageContent: React.FC<Props> = async ({ image }) => {
                                     {tags.map((tag) => (
                                         <li key={tag} className="max-w-full">
                                             <Link
-                                                href={`/?tag=${encodeURIComponent(tag)}`}
+                                                href={tagPath(tag)}
                                                 className="block bg-surface-20 hover:bg-surface-30 px-3 py-1 rounded-full text-sm truncate transition-colors"
                                             >
                                                 {tag}

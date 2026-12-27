@@ -4,12 +4,13 @@
 already say what belongs on it.
 
 **How:** `boards.search` has the fields of a search. The images are looked up
-every time, in the library of the owner.
+every time, among those that both the owner and the viewer can find.
 
 **Consequences:**
 
 - Images cannot be added, removed or ordered by hand.
-- Others see the images on it that they may see. The board does not share them.
+- Everybody sees the same images, except for private ones of the owner. The board
+  does not share those.
 - The number of images depends on who looks, and costs a search for each board in
   a list.
 - A search by an uploaded picture cannot be kept, because it is not stored.

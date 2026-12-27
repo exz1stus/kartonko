@@ -12,4 +12,7 @@ export function imagePath(image: { id: number; filename: string; hash: string; v
         : imageIdPath(image.id);
 }
 
+/** The gallery of a tag. */
+export const tagPath = (tag: string) => `/tags?tag=${encodeURIComponent(tag)}`;
+
 export const imageIdPath = (id: number) => `/image/id/${id}`;

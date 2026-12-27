@@ -10,7 +10,7 @@ import { integrations } from "./integrations";
 import { Account, Integration, Provider } from "./integrations/types";
 import IntegrationSection from "./IntegrationSection";
 import SyncSettings from "./SyncSettings";
-import { iconButton } from "./styles";
+import { iconButton } from "@/components/controls";
 
 interface Props {
     feed: DiscoverFeed;

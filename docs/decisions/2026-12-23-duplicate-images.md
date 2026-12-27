@@ -35,4 +35,4 @@ memes:
   those of the last 300 in memory. The backend sends hashes first and only the
   files that are missing after that.
 
-**Later:** Only the own library is compared since `2026-12-27-library-visibility.md`.
+**Later:** Private images of others are left out since `2026-12-27-library-visibility.md`.

@@ -143,7 +143,7 @@ export default function BoardsList({
                                     className="bg-surface-10 px-3 py-2 border border-surface-30 focus:border-primary-0 rounded-lg outline-none"
                                 />
                             </label>
-                            <VisibilitySelect board value={visibility ?? user?.default_visibility ?? "private"} onChange={setVisibility} />
+                            <VisibilitySelect board value={visibility ?? user?.default_visibility ?? "public"} onChange={setVisibility} />
                             <div className="space-y-2 text-sm">
                                 <label className="flex items-center gap-2">
                                     <input type="checkbox" checked={smart} onChange={(event) => setSmart(event.target.checked)} />

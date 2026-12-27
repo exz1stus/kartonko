@@ -43,7 +43,7 @@ export function sanitizeFormats(files: File[]): File[] {
 export async function checkForHashes(
     files: File[],
     onProgress: (completed: number) => void,
-    /** Only images of this user count. Others can have the same ones. */
+    /** Images that others share by link do not count, because the user should not learn of them. */
     userId?: number,
 ): Promise<{ ready: File[]; existing: ImageMetadata[] }> {
     let completed = 0;
@@ -54,7 +54,7 @@ export async function checkForHashes(
                 const hash = await hashFile(file);
                 try {
                     const image = await getImageByHash(hash);
-                    return { file, hash, existing: image.user_id === userId ? image : null };
+                    return { file, hash, existing: image.visibility === "public" || image.user_id === userId ? image : null };
                 } catch (error) {
                     if (error instanceof ApiError && error.status === 404) return { file, hash, existing: null };
                     throw error;

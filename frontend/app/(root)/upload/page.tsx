@@ -26,8 +26,7 @@ import { ImageDuplicate } from "@/lib/api/generated/model";
 import { takeBatch } from "@/lib/image/uploadBatches";
 import { ImageBatchUploadRequest, createUploadSession, uploadImageBatch } from "@/lib/image/upload";
 import VisibilitySelect from "@/components/VisibilitySelect";
-import ImportDialog from "@/components/UploadImage/ImportDialog";
-import { linkDiscoverItem } from "@/lib/api/generated/client";
+import { saveOrigin } from "@/lib/image/fileOrigins";
 import ProgressBarToast from "@/components/ProgressBarToast";
 import { Progress } from "@/components/ui/progress";
 import { runUploadAction } from "@/lib/image/runUploadAction";
@@ -193,7 +192,6 @@ const UploadPage = () => {
                     }}
                 />
             </label>
-            <ImportDialog className={browseClass} />
         </div>
     );
 
@@ -209,14 +207,7 @@ const UploadPage = () => {
         const completedIds: string[] = [];
         for (const item of useUploadStore.getState().items) {
             if (!item.uploadedImageId) continue;
-            if (item.origin) {
-                try {
-                    await linkDiscoverItem(item.origin.sourceId, item.origin.itemId, { image_id: item.uploadedImageId });
-                } catch (error) {
-                    // The image is there. The post may have been deleted since.
-                    console.warn("Could not remember where an image is from:", error);
-                }
-            }
+            await saveOrigin(item.origin, item.uploadedImageId);
             for (const action of item.actions) {
                 const key = uploadActionKey(action);
                 if (
@@ -521,7 +512,7 @@ const UploadPage = () => {
                                         />
                                     </section>
 
-                                    <VisibilitySelect value={visibility ?? user?.default_visibility ?? "private"} onChange={(next) => useUploadStore.getState().setVisibility(next)} label={t("upload.visibility")} disabled={loading} />
+                                    <VisibilitySelect value={visibility ?? user?.default_visibility ?? "public"} onChange={(next) => useUploadStore.getState().setVisibility(next)} label={t("upload.visibility")} disabled={loading} />
 
                                     {selectedFile && !storeImages[imageIndex]?.uploadedImageId && <ConversionLabel file={selectedFile} />}
 

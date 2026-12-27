@@ -4,7 +4,10 @@
 breaks often, and sites like Pinterest and Reddit forbid or limit it.
 
 **How:** `backend/internal/discover/web` reads RSS and Atom as a provider, and
-finds the images of a page for the upload page. All requests go through
+finds the images of a page. An image or link that is dragged from another site is
+treated like a dropped file (`frontend/lib/image/droppedLink.ts`). There is no form
+for addresses: dragging is quicker, and one more button is one more thing to
+learn. All requests go through
 `backend/internal/fetch`.
 
 **Consequences:**
@@ -16,5 +19,6 @@ finds the images of a page for the upload page. All requests go through
 - A feed only has its newest posts, so older ones cannot be added.
 - The address of a feed can contain a token. If it has a query or a password, its
   origins are only shown to the owner.
-- The browser loads previews in the import dialog from the site itself, without
-  a referrer.
+- Browsers cannot read files of other sites, so the backend sends them
+  (`/discover/import/file`). The origin is stored after the upload.
+- For a link to a page, the image that the page wants to be shown for it is used.

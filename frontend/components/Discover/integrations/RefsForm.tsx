@@ -4,7 +4,7 @@ import { FormEvent, useState } from "react";
 import { Plus } from "lucide-react";
 import { MessageKey, useTranslations } from "@/contexts/LocaleContext";
 import { postDiscoverSource } from "@/lib/api/generated/client";
-import { primaryButton } from "../styles";
+import { primaryButton } from "@/components/controls";
 import { ProviderFormProps } from "./types";
 
 interface Props extends ProviderFormProps {

@@ -33,6 +33,6 @@ export default function GallerySelectionControls({ scope, images }: { scope: str
     useEffect(() => () => resetSelection(), [resetSelection]);
 
     return <button type="button" aria-pressed={selectionMode} onClick={() => { setActiveGalleryScope(scope); setSelectionMode(!selectionMode); }} className={`mr-4 inline-flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm transition ${selectionMode ? "gallery-selection-toggle-selected" : "border-surface-30 hover:bg-surface-20"}`}>
-        <ListChecks size={18} />{selectionMode ? `${t("gallery.done")}${selectedCount ? ` · ${selectedCount}` : ""}` : t("gallery.selectImages")}
+        <ListChecks size={18} />{selectionMode ? `${t("gallery.done")}${selectedCount ? ` · ${selectedCount}` : ""}` : <span className="sr-only sm:not-sr-only">{t("gallery.selectImages")}</span>}
     </button>;
 }

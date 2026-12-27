@@ -1,8 +1,9 @@
 "use client";
 
-import { ReactNode, Ref } from "react";
+import { ReactNode, Ref, useState } from "react";
 import { ImageMetadata } from "@/lib/api/generated/model";
 import GalleryImageGrid from "./GalleryImageGrid";
+import ImagePreview from "./ImagePreview";
 import DragDropZone from "@/components/UploadImage/DragDropZone";
 import useFastUpload from "@/hooks/useFastUpload";
 import usePreUpload from "@/hooks/usePreUpload";
@@ -16,18 +17,18 @@ interface Props {
     error: string | null;
     retry: () => void;
     sentinelRef: Ref<HTMLDivElement>;
-    emptyMessage?: string;
+    emptyMessage: string;
     renderAction?: (image: ImageMetadata, index: number) => ReactNode;
-    onImageClick?: (image: ImageMetadata, index: number) => void;
-    actionClickThrough?: boolean;
-    edgeToEdge?: boolean;
+    /** A button in the preview of an image. */
+    previewAction?: (image: ImageMetadata, close: () => void) => ReactNode;
     dropIntent?: UploadIntent;
     onImagesDropped?: (imageIds: number[], sourceBoardId?: number, sourceScope?: string) => void;
     dragSourceBoardId?: number;
-    selectionScope?: string;
+    selectionScope: string;
     gridRef?: Ref<HTMLDivElement>;
 }
 
+/** Uploaded images. A click shows one large, and dropped files are uploaded. */
 export default function InfiniteImageGrid({
     images,
     loading,
@@ -35,11 +36,9 @@ export default function InfiniteImageGrid({
     error,
     retry,
     sentinelRef,
-    emptyMessage = "No images match this search.",
+    emptyMessage,
     renderAction,
-    onImageClick,
-    actionClickThrough,
-    edgeToEdge,
+    previewAction,
     dropIntent,
     onImagesDropped,
     dragSourceBoardId,
@@ -49,6 +48,8 @@ export default function InfiniteImageGrid({
     const { t } = useTranslations();
     const queueFiles = usePreUpload();
     const uploadNow = useFastUpload();
+    const [preview, setPreview] = useState<ImageMetadata | null>(null);
+    const close = () => setPreview(null);
     return (
         <DragDropZone
             onFilesDropped={(files, fast) => void (fast ? uploadNow : queueFiles)(files, dropIntent)}
@@ -64,31 +65,18 @@ export default function InfiniteImageGrid({
                 gridRef={gridRef}
                 images={images}
                 renderAction={renderAction}
-                onImageClick={onImageClick}
-                actionClickThrough={actionClickThrough}
-                edgeToEdge={edgeToEdge}
+                onImageClick={setPreview}
                 dragSourceBoardId={dragSourceBoardId}
                 selectionScope={selectionScope}
             />
-            {!loading && !error && images.length === 0 && (
-                <p className="p-6 text-muted-foreground text-center">
-                    {emptyMessage}
-                </p>
-            )}
-            {error && (
-                <p role="alert" className="p-3 text-red-500 text-center">
-                    {error}{" "}
-                    <button onClick={retry} className="underline">
-                        {t("common.retry")}
-                    </button>
-                </p>
-            )}
-            {(loading || (!error && images.length > 0)) && (
-                <p role="status" className={`p-3 text-muted-foreground text-center ${loading ? "" : "invisible"}`}>
-                    {t("common.loading")}
-                </p>
-            )}
+            {/* One row that is always there, so that nothing moves when its text changes. */}
+            <div role={error ? "alert" : "status"} className="flex justify-center items-center px-4 h-16 text-muted-foreground text-center">
+                {error ? <p className="text-red-500 truncate">{error} <button type="button" onClick={retry} className="underline">{t("common.retry")}</button></p>
+                    : loading ? t("common.loading")
+                    : images.length === 0 && emptyMessage}
+            </div>
             {!reachedEnd && !error && <div ref={sentinelRef} className="h-1" />}
+            {preview && <ImagePreview image={preview} action={previewAction?.(preview, close)} onClose={close} />}
         </DragDropZone>
     );
 }

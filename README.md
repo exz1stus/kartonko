@@ -66,17 +66,16 @@ The reasons are in `docs/decisions/2026-12-23-duplicate-images.md`.
 
 # Library
 
-Everyone has a library of their own images. The gallery opens on it, with a
-switch to the images of everyone.
+Kartonko is for sharing, so new images and boards are public. The gallery shows
+the images of everyone, with a switch to your own ones.
 
 | Visibility | Who sees an image or board |
 |---|---|
-| `private` | Only the owner. The default for new ones, which can be changed in the settings |
+| `public` | Everyone. The default, which can be changed in the settings |
 | `unlisted` | Everyone with the link, which cannot be guessed. Not in the gallery or in searches |
-| `public` | Everyone |
+| `private` | Only the owner |
 
-Names and files only have to be unique in one library. Everything from before
-visibility stays public. The Telegram bot only finds public images.
+The Telegram bot only finds public images.
 
 **Origins.** An image remembers every post and page it was found at, with the
 text and date. Origins from private chats and feeds are only shown to the owner.
@@ -84,16 +83,21 @@ text and date. Origins from private chats and feeds are only shown to the owner.
 **Sync.** A source in Discover can add its new images on its own ("Sync" in
 "Construct feed"), with tags, a board, a visibility and filters. It can also add
 up to 1000 older images. Deleted images do not come back, from any source.
-Images that look like one in the library wait in the inbox (`/inbox`).
+Images that look like one that is already there wait in the inbox (`/inbox`).
 
-**From the web.** Discover follows RSS and Atom feeds. The upload page takes the
-address of an image or a page.
+**From the web.** Drag an image or a link from another website to a gallery, a
+board or the upload page, like a file. With Shift it is uploaded right away.
+Discover follows RSS and Atom feeds.
 
-**Smart boards** show what matches a search in the library of their owner. Others
-only see the images on them that are shared.
+**Smart boards** show what matches a search, among everything that is shared.
+
+**Galleries** work like Discover everywhere: a click shows an image large, and
+selected images get tags or go to a board. Delete asks whether to take them off
+the board, remove the tag, or delete them from the server.
 
 The reasons are in `docs/decisions/2026-12-27-library-visibility.md`,
-`2026-12-27-sync.md`, `2026-12-27-web-sources.md` and `2026-12-27-smart-boards.md`.
+`2026-12-27-sync.md`, `2026-12-27-web-sources.md`, `2026-12-27-smart-boards.md` and
+`2026-12-27-galleries.md`.
 
 # Search
 

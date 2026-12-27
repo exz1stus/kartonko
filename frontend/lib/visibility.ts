@@ -1,7 +1,7 @@
 import type { AccessVisibility } from "@/lib/api/generated/model";
 
-/** From nobody to everybody. */
-export const visibilities = ["private", "unlisted", "public"] as const satisfies readonly AccessVisibility[];
+/** From everybody to nobody. The first one is the default. */
+export const visibilities = ["public", "unlisted", "private"] as const satisfies readonly AccessVisibility[];
 
 /**
  * The image optimizer reads files without the cookies of the user, so it cannot

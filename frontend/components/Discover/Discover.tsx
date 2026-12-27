@@ -9,12 +9,10 @@ import { recall, remember } from "@/lib/gallery/memory";
 import ConstructFeed from "./ConstructFeed";
 import DiscoverFeed from "./DiscoverFeed";
 import SourceIcon from "./SourceIcon";
-import { primaryButton, secondaryButton } from "./styles";
+import ChipBar from "@/components/ChipBar";
+import { chip, primaryButton, secondaryButton } from "@/components/controls";
 
 const ACTIVE_KEY = "discover:active";
-
-const chip = (active: boolean) =>
-    `inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm transition-colors cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${active ? "gallery-selection-toggle-selected" : "border-transparent hover:bg-surface-20"}`;
 
 /** The feed that the user constructed, or one of its sources. */
 export default function Discover() {
@@ -65,26 +63,22 @@ export default function Discover() {
     return (
         <div className="flex flex-col h-full">
             {feed && !!sources?.length && (
-                <div className="flex items-center gap-2 px-4 border-surface-20 border-b h-14 shrink-0">
-                    <button type="button" aria-pressed={!active} title={feed.name || undefined} onClick={() => show(null)} className={chip(!active)}>
-                        <span className="max-w-32 sm:max-w-48 font-medium truncate">{feed.name || t("discover.defaultName")}</span>
-                    </button>
-                    <div
-                        role="group"
-                        aria-label={t("discover.sources")}
-                        // Lets a normal mouse wheel scroll it sideways.
-                        onWheel={(event) => { if (!event.deltaX) event.currentTarget.scrollLeft += event.deltaY; }}
-                        className="flex flex-1 items-center gap-1 px-2 border-surface-20 border-l min-w-0 h-9 overflow-x-auto [scrollbar-width:thin]"
-                    >
-                        {distinct.map((source) => (
-                            <button key={source.id} type="button" aria-pressed={source === active} title={source.title} onClick={() => show(source.id)} className={chip(source === active)}>
-                                <SourceIcon source={source} />
-                                <span className="max-w-48 truncate">{source.title}</span>
-                            </button>
-                        ))}
-                    </div>
-                    {constructButton}
-                </div>
+                <ChipBar
+                    label={t("discover.sources")}
+                    first={(
+                        <button type="button" aria-pressed={!active} title={feed.name || undefined} onClick={() => show(null)} className={chip(!active)}>
+                            <span className="max-w-32 sm:max-w-48 font-medium truncate">{feed.name || t("discover.defaultName")}</span>
+                        </button>
+                    )}
+                    action={constructButton}
+                >
+                    {distinct.map((source) => (
+                        <button key={source.id} type="button" aria-pressed={source === active} title={source.title} onClick={() => show(source.id)} className={chip(source === active)}>
+                            <SourceIcon source={source} />
+                            <span className="max-w-48 truncate">{source.title}</span>
+                        </button>
+                    ))}
+                </ChipBar>
             )}
             {error && <p role="alert" className="p-6 text-red-500 text-center">{error}</p>}
             {!error && sources === null && <p role="status" className="p-6 text-muted-foreground text-center">{t("common.loading")}</p>}

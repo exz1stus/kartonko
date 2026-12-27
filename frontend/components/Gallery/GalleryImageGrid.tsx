@@ -11,17 +11,15 @@ interface Props {
     images: ImageMetadata[];
     getKey?: (image: ImageMetadata, index: number) => string;
     renderAction?: (image: ImageMetadata, index: number) => ReactNode;
-    onImageClick?: (image: ImageMetadata, index: number) => void;
-    actionClickThrough?: boolean;
-    edgeToEdge?: boolean;
+    onImageClick: (image: ImageMetadata) => void;
     dragSourceBoardId?: number;
-    selectionScope?: string;
+    selectionScope: string;
     /** For images that are not uploaded. */
     getExternalSrc?: (image: ImageMetadata) => string;
     gridRef?: Ref<HTMLDivElement>;
 }
 
-export default function GalleryImageGrid({ images, getKey, renderAction, onImageClick, actionClickThrough, edgeToEdge = false, dragSourceBoardId, selectionScope = "home", getExternalSrc, gridRef }: Props) {
+export default function GalleryImageGrid({ images, getKey, renderAction, onImageClick, dragSourceBoardId, selectionScope, getExternalSrc, gridRef }: Props) {
     const selectionMode = useGallerySelection(selectionScope, (state) => state.selectionMode);
     const beginSpatialSelection = useGallerySelection(selectionScope, (state) => state.beginSpatialSelection);
     const extendSpatialSelection = useGallerySelection(selectionScope, (state) => state.extendSpatialSelection);
@@ -31,16 +29,13 @@ export default function GalleryImageGrid({ images, getKey, renderAction, onImage
     const latest = useRef({ images, onImageClick });
     useLayoutEffect(() => { latest.current = { images, onImageClick }; });
     const getSelectionOrder = useCallback(() => latest.current.images.map((image) => image.id), []);
-    const click = useCallback((image: ImageMetadata) => {
-        const { images, onImageClick } = latest.current;
-        onImageClick?.(image, images.findIndex(({ id }) => id === image.id));
-    }, []);
+    const click = useCallback((image: ImageMetadata) => latest.current.onImageClick(image), []);
     const masonryItems: MasonryItem[] = images.map((image, index) => ({
         key: getKey?.(image, index) ?? (image.id > 0 ? String(image.id) : `${image.filename}-${index}`),
         ratio: image.height / image.width,
         // ImageCard's filename is one line with leading-6, if there is one.
         extraHeightPx: image.filename ? 24 : 0,
-        item: <ImageCard image={image} getSelectionOrder={getSelectionOrder} action={renderAction?.(image, index)} onClick={onImageClick && click} actionClickThrough={actionClickThrough} dragSourceBoardId={dragSourceBoardId} selectionScope={selectionScope} externalSrc={getExternalSrc?.(image)} />,
+        item: <ImageCard image={image} getSelectionOrder={getSelectionOrder} action={renderAction?.(image, index)} onClick={click} dragSourceBoardId={dragSourceBoardId} selectionScope={selectionScope} externalSrc={getExternalSrc?.(image)} />,
     }));
 
     const startBlankSelection = (event: PointerEvent<HTMLDivElement>) => {
@@ -56,7 +51,7 @@ export default function GalleryImageGrid({ images, getKey, renderAction, onImage
         trackGalleryMarquee(grid, startX, startY, (ids, nextBounds) => extendSpatialSelection(ids, nextBounds), endSelection);
     };
 
-    return <div ref={gridRef} data-gallery-grid data-gallery-selection-scope={selectionScope} onPointerDown={startBlankSelection} className={edgeToEdge ? "flex w-full p-3 sm:p-4 lg:p-6 2xl:p-8" : "flex justify-center p-4"}>
-        <Masonry items={masonryItems} colWidthPx={180} maxColWidthPx={edgeToEdge ? 0 : 320} minCols={2} />
+    return <div ref={gridRef} data-gallery-grid data-gallery-selection-scope={selectionScope} onPointerDown={startBlankSelection} className="flex justify-center p-4">
+        <Masonry items={masonryItems} colWidthPx={180} maxColWidthPx={320} minCols={2} />
     </div>;
 }

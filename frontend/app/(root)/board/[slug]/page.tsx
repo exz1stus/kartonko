@@ -34,7 +34,7 @@ export default async function BoardPage({
                 ? listBoardImageIDs(board.id, undefined, { cache: "no-store" })
                 : Promise.resolve([]),
             canAdd
-                ? getImagesByQuery({ limit: 30, library: true }, { cache: "no-store" })
+                ? getImagesByQuery({ limit: 30 }, { cache: "no-store" })
                 : Promise.resolve([]),
         ]);
 

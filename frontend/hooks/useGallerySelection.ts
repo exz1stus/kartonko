@@ -8,6 +8,16 @@ import {
     SpatialSelectionBounds,
 } from "@/lib/image/rangeSelection";
 
+/** A way to take images out of a gallery without deleting them. */
+export interface Removal {
+    key: string;
+    label: string;
+    /** Whether it changes the images, so only those who may edit them can do it. */
+    needsOwner: boolean;
+    /** Tells the user how it went, and returns the images that are still there. */
+    run: (ids: number[]) => Promise<number[]>;
+}
+
 export interface GallerySelection {
     selectedIds: number[];
     imageOwners: Record<number, number>;
@@ -16,6 +26,12 @@ export interface GallerySelection {
     selectionGesture: SelectionGesture<number> | null;
     anchorId: number | null;
     selectionBounds: SpatialSelectionBounds | null;
+    /** What the Delete key can do besides deleting. */
+    removals: Removal[];
+    setRemovals: (removals: Removal[]) => void;
+    /** Where selected images are added, unless the user chooses another board. */
+    targetBoard: { id: number; name: string } | null;
+    setTargetBoard: (board: { id: number; name: string } | null) => void;
     toggle: (id: number) => void;
     selectClick: (
         order: number[],
@@ -65,7 +81,12 @@ const stores = new Map<string, UseBoundStore<StoreApi<GallerySelection>>>();
 function createSelectionStore() {
     return create<GallerySelection>((set) => ({
         ...empty(),
+        // Those who set these also clear them, so a reset leaves them alone.
+        removals: [],
+        targetBoard: null,
         setDragging: (ids) => set({ draggingIds: ids }),
+        setRemovals: (removals) => set({ removals }),
+        setTargetBoard: (targetBoard) => set({ targetBoard }),
         toggle: (id) =>
             set((state) => ({
                 selectedIds: state.selectedIds.includes(id)

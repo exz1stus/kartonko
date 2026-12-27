@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { getGallerySelectionState } from "@/hooks/useGallerySelection";
 import useHeldKeys from "@/hooks/useHeldKeys";
 import { DISCOVER_SCOPE } from "@/lib/discover/selection";
-import { GALLERY_IMAGES_MIME } from "@/lib/image/galleryDrag";
+import { draggedKind } from "@/lib/image/dragSource";
 import { KeyContext } from "@/lib/keyHints";
 import { hasDialog, isTyping } from "@/lib/keys";
 import { UserDataResponse } from "@/lib/api/generated/model";
@@ -38,13 +38,14 @@ function readContext(pointed: Element | null, dragging: KeyContext["dragging"], 
         return { ...context, area: "queue", selected, canDelete: selected > 0 };
     }
     if (!scope) return context;
-    const { selectedIds, imageOwners } = getGallerySelectionState(scope);
+    const { selectedIds, imageOwners, removals } = getGallerySelectionState(scope);
     const area = scope === DISCOVER_SCOPE ? "discover" : scope.endsWith(":picker") ? "picker" : "gallery";
     return {
         ...context,
         area,
         selected: selectedIds.length,
-        canDelete: area === "gallery" && !!user && selectedIds.length > 0 && (user.privilege === "Moderator" || selectedIds.every((id) => imageOwners[id] === user.id)),
+        canDelete: area !== "discover" && !!user && selectedIds.length > 0 &&
+            (user.privilege === "Moderator" || selectedIds.every((id) => imageOwners[id] === user.id) || removals.some(({ needsOwner }) => !needsOwner)),
     };
 }
 
@@ -75,8 +76,7 @@ export default function useKeyContext(): KeyContext {
         };
         const onDrag = (event: DragEvent) => {
             pointed = event.target instanceof Element ? event.target : null;
-            const types = event.dataTransfer?.types;
-            dragging = types?.includes(GALLERY_IMAGES_MIME) ? "images" : types?.includes("Files") ? "files" : null;
+            dragging = draggedKind(event.dataTransfer);
             update();
         };
         const onDragEnd = () => { dragging = null; update(); };

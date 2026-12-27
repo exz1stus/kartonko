@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "@/contexts/LocaleContext";
 import { postDiscoverTelegramLink } from "@/lib/api/generated/client";
 import { DiscoverTelegramLink } from "@/lib/api/generated/model";
-import { primaryButton } from "../../styles";
+import { primaryButton } from "@/components/controls";
 import { ProviderFormProps } from "../types";
 
 /** How often to look whether the group was connected. That happens in Telegram. */

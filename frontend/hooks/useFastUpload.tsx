@@ -8,6 +8,7 @@ import { useTranslations } from "@/contexts/LocaleContext";
 import ApiError from "@/lib/api/error";
 import { ImageDuplicate } from "@/lib/api/generated/model";
 import { imageIdPath } from "@/lib/image/imagePath";
+import { fileOrigin, saveOrigin } from "@/lib/image/fileOrigins";
 import { runUploadAction } from "@/lib/image/runUploadAction";
 import { createUploadSession, uploadImageBatch } from "@/lib/image/upload";
 import { takeBatch } from "@/lib/image/uploadBatches";
@@ -89,7 +90,10 @@ export default function useFastUpload() {
                     for (const item of batch) {
                         const result = response.results?.find(({ client_id }) => client_id === item.id);
                         const duplicates = result?.duplicates ?? [];
-                        if (result?.image) uploaded.push(result.image.id);
+                        if (result?.image) {
+                            uploaded.push(result.image.id);
+                            await saveOrigin(fileOrigin(item.file), result.image.id);
+                        }
                         else if (duplicates[0]?.certain) existing.push(duplicates[0].image.id);
                         // Asked about later, so that the other images do not wait for an answer.
                         else if (duplicates.length > 0 && !item.notDuplicateOf) similar.push({ item, duplicates });

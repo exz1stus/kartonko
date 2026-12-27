@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { INBOX_EVENT } from "@/components/InboxLink";
 import Scrollbar from "@/components/template/Scrollbar";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
 import { useTranslations } from "@/contexts/LocaleContext";
 import ApiError from "@/lib/api/error";
 import { decideDiscoverReview, getGetRawDiscoverReviewUrl, listDiscoverReviews } from "@/lib/api/generated/client";
@@ -22,6 +23,7 @@ const picture = "max-w-full max-h-full object-contain";
 /** Synced images that look like others, for the user to decide about. */
 export default function Inbox() {
     const { t } = useTranslations();
+    const { user } = useAuth();
     const [reviews, setReviews] = useState<DiscoverReview[] | null>(null);
     const [more, setMore] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -74,6 +76,7 @@ export default function Inbox() {
                 {reviews?.length === 0 && <p className="p-8 border border-surface-20 rounded-2xl text-center">{t("inbox.empty")}</p>}
                 {reviews?.map((review) => {
                     const [best, ...others] = review.similar;
+                    const canReplace = !!user && review.similar.some(({ image }) => image.user_id === user.id || user.privilege === "Moderator");
                     const source = `/api${getGetRawDiscoverReviewUrl(review.id)}`;
                     return (
                         <article key={review.id} className="space-y-3 p-4 border border-surface-20 rounded-2xl content-card">
@@ -91,7 +94,7 @@ export default function Inbox() {
                                             {/* eslint-disable-next-line @next/next/no-img-element */}
                                             <img src={`/apilocal/image/hash/${best.image.hash}/raw`} alt={best.image.filename || t("image.unnamed")} className={picture} />
                                         </a>
-                                        <figcaption>{t("inbox.yours", { percent: Math.round(best.score * 100) })} <span className="text-muted-foreground tabular-nums">{best.image.width} × {best.image.height} <span className="uppercase">{best.image.format}</span></span></figcaption>
+                                        <figcaption>{t("upload.existingImage", { percent: Math.round(best.score * 100) })} <span className="text-muted-foreground tabular-nums">{best.image.width} × {best.image.height} <span className="uppercase">{best.image.format}</span></span></figcaption>
                                     </> : <div className={`p-4 text-center text-muted-foreground ${frame}`}>{t("inbox.deleted")}</div>}
                                 </figure>
                             </div>
@@ -102,7 +105,7 @@ export default function Inbox() {
                             </p>
                             <div className="flex flex-wrap gap-2">
                                 <Button disabled={deciding !== null} onClick={() => void decide(review, "keep")}>{best ? t("inbox.keep") : t("inbox.add")}</Button>
-                                {best && <Button variant="outline" disabled={deciding !== null} title={t("inbox.replaceHelp")} onClick={() => void decide(review, "replace")}>{t("inbox.replace")}</Button>}
+                                {canReplace && <Button variant="outline" disabled={deciding !== null} title={t("inbox.replaceHelp")} onClick={() => void decide(review, "replace")}>{t("inbox.replace")}</Button>}
                                 <Button variant="outline" disabled={deciding !== null} title={t("inbox.skipHelp")} onClick={() => void decide(review, "skip")}>{t("inbox.skip")}</Button>
                             </div>
                         </article>
