@@ -21,17 +21,17 @@ func TestUpdate_RejectsDuplicateFilename(t *testing.T) {
 	ctx := context.Background()
 	owner := &user.User{Model: gorm.Model{ID: 7}}
 	current := &image.ImageMetadata{Model: gorm.Model{ID: 11}, Filename: "current", UserID: owner.ID}
-	existing := &image.ImageMetadata{Model: gorm.Model{ID: 12}, Filename: "taken", UserID: owner.ID}
+	taken := "taken"
 
 	images := imageMocks.NewMockImageRepository(t)
 	images.EXPECT().Get(mock.Anything, current.ID).Return(current, nil).Once()
-	images.EXPECT().GetByName(mock.Anything, existing.Filename).Return(existing, nil).Once()
+	images.EXPECT().ExistsByName(mock.Anything, owner.ID, taken).Return(true, nil).Once()
 
 	users := userMocks.NewMockUserRepository(t)
 	users.EXPECT().Get(mock.Anything, owner.ID).Return(owner, nil).Once()
 
 	service := image.NewImageService(images, users, nil, nil, nil, transaction.TestRunner{}, nil)
-	_, err := service.Update(ctx, owner.ID, current.ID, &image.ImagePatchRequest{Filename: &existing.Filename})
+	_, err := service.Update(ctx, owner.ID, current.ID, &image.ImagePatchRequest{Filename: &taken})
 
 	require.Error(t, err)
 	require.True(t, stderrors.Is(err, errors.ErrDuplicateName))
@@ -46,7 +46,7 @@ func TestUpdate_ReplacesTagsInTransaction(t *testing.T) {
 
 	images := imageMocks.NewMockImageRepository(t)
 	images.EXPECT().Get(mock.Anything, current.ID).Return(current, nil).Once()
-	images.EXPECT().GetByName(mock.Anything, filename).Return(nil, gorm.ErrRecordNotFound).Once()
+	images.EXPECT().ExistsByName(mock.Anything, owner.ID, filename).Return(false, nil).Once()
 
 	transactionImages := imageMocks.NewMockImageRepository(t)
 	images.EXPECT().WithTx((*gorm.DB)(nil)).Return(transactionImages).Once()

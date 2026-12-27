@@ -120,6 +120,6 @@ func TestRankerFilters(t *testing.T) {
 	for _, input := range []string{"!semantic:dog", "semantic:dog|tag:dog", "semantic:!dog"} {
 		query := resolve(input)
 		require.False(t, query.IsRanked(), input)
-		require.ElementsMatch(t, []uint{1, 2, 3}, query.semanticMatches["dog"], input)
+		require.ElementsMatch(t, []uint{1, 2, 3}, query.matches[Term{"semantic", "dog"}], input)
 	}
 }

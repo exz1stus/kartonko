@@ -25,3 +25,5 @@ two at a time, and nobody waits for them.
   had the previews, so the backend downloaded each again, and marks took up to a
   minute. Rows only have digests of the item and its address, and are deleted
   after 30 days.
+
+**Later:** Private images of others are left out since `2026-12-27-library-visibility.md`.

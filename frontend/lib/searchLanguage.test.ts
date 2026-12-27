@@ -7,6 +7,7 @@ import {
     addFilter,
     completeTerm,
     continuesFilter,
+    describeQuery,
     extractFilters,
     filterLabel,
     formatFilter,
@@ -73,7 +74,7 @@ test("only an unfinished prefix applies while typing", () => {
 });
 
 test("filter names are suggested and inserted at the caret", () => {
-    assert.equal(suggestKeys(at("")).length, 7);
+    assert.equal(suggestKeys(at("")).length, 9);
     assert.deepEqual(suggestKeys(at("red pr")), ["prefix"]);
     assert.deepEqual(suggestKeys(at("red ")), []);
     assert.deepEqual(insertKey(at("red pr"), "prefix"), at("red prefix:"));
@@ -154,7 +155,7 @@ test("unfinished negated prefixes apply while typing", () => {
 });
 
 test("filter names are suggested after operators", () => {
-    assert.equal(suggestKeys(at("!")).length, 7);
+    assert.equal(suggestKeys(at("!")).length, 9);
     assert.deepEqual(suggestKeys(at("red (!us")), ["user"]);
     assert.deepEqual(insertKey(at("red (!us"), "user"), at("red (!user:"));
     assert.deepEqual(suggestKeys(at("wow!")), []);
@@ -180,4 +181,16 @@ test("resolutions are suggested by name and by number", () => {
     assert.deepEqual(values("<h"), ["<hd"]);
     assert.deepEqual(values("1920x1080"), ["1920x1080"]);
     assert.deepEqual(values("big"), []);
+});
+
+test("source and visibility are part of the expression", () => {
+    assert.deepEqual(search("source:Telegram visibility:PRIVATE"), { filter: "source:Telegram visibility:private" });
+    assert.deepEqual(search('source:"my feed" visibility:public visibility:private'), { filter: 'source:"my feed" visibility:private' });
+    assert.deepEqual(search("tag:cat !source:rss"), { tags: ["cat"], filter: "!source:rss" });
+});
+
+test("a query is described the way it is typed", () => {
+    for (const text of ["", "tag:cat old man", 'prefix:pin_ user:bob source:"my feed"', "!tag:cat|dog"])
+        assert.deepEqual(search(describeQuery(search(text))), search(text));
+    assert.equal(describeQuery({ tags: ["cat"], text: "old man" }), "tag:cat old man");
 });

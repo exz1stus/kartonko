@@ -12,6 +12,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"server/internal/api"
+	"server/internal/api/auth"
 	imgapi "server/internal/api/image"
 	embeddings "server/internal/embedding"
 	"server/internal/image"
@@ -23,6 +25,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 const testAuthHeader = "X-Test-User-ID"
@@ -47,7 +50,7 @@ func TestAuthMiddleware(userSvc userpkg.UserService) gin.HandlerFunc {
 			c.Abort()
 			return
 		}
-		c.Set("user", usr)
+		auth.SetUser(c, usr)
 		c.Next()
 	}
 }
@@ -60,6 +63,8 @@ type TestContext struct {
 	Router       *gin.Engine
 	Storage      storage.TestStorage
 	Embeddings   *embeddings.MockEmbeddingsClient
+	DB           *gorm.DB
+	App          *api.App
 
 	seedImageCount int
 	seededTags     map[string]struct{}

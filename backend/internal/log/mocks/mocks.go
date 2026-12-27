@@ -99,8 +99,8 @@ func (_c *MockLogRepository_Create_Call) RunAndReturn(run func(entry *log.AuditE
 }
 
 // GetEntries provides a mock function for the type MockLogRepository
-func (_mock *MockLogRepository) GetEntries(cursor int, limit int) ([]log.AuditEntry, error) {
-	ret := _mock.Called(cursor, limit)
+func (_mock *MockLogRepository) GetEntries(viewerID uint, cursor int, limit int) ([]log.AuditEntry, error) {
+	ret := _mock.Called(viewerID, cursor, limit)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetEntries")
@@ -108,18 +108,18 @@ func (_mock *MockLogRepository) GetEntries(cursor int, limit int) ([]log.AuditEn
 
 	var r0 []log.AuditEntry
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(int, int) ([]log.AuditEntry, error)); ok {
-		return returnFunc(cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(uint, int, int) ([]log.AuditEntry, error)); ok {
+		return returnFunc(viewerID, cursor, limit)
 	}
-	if returnFunc, ok := ret.Get(0).(func(int, int) []log.AuditEntry); ok {
-		r0 = returnFunc(cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(uint, int, int) []log.AuditEntry); ok {
+		r0 = returnFunc(viewerID, cursor, limit)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]log.AuditEntry)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(int, int) error); ok {
-		r1 = returnFunc(cursor, limit)
+	if returnFunc, ok := ret.Get(1).(func(uint, int, int) error); ok {
+		r1 = returnFunc(viewerID, cursor, limit)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -132,25 +132,31 @@ type MockLogRepository_GetEntries_Call struct {
 }
 
 // GetEntries is a helper method to define mock.On call
+//   - viewerID uint
 //   - cursor int
 //   - limit int
-func (_e *MockLogRepository_Expecter) GetEntries(cursor any, limit any) *MockLogRepository_GetEntries_Call {
-	return &MockLogRepository_GetEntries_Call{Call: _e.mock.On("GetEntries", cursor, limit)}
+func (_e *MockLogRepository_Expecter) GetEntries(viewerID any, cursor any, limit any) *MockLogRepository_GetEntries_Call {
+	return &MockLogRepository_GetEntries_Call{Call: _e.mock.On("GetEntries", viewerID, cursor, limit)}
 }
 
-func (_c *MockLogRepository_GetEntries_Call) Run(run func(cursor int, limit int)) *MockLogRepository_GetEntries_Call {
+func (_c *MockLogRepository_GetEntries_Call) Run(run func(viewerID uint, cursor int, limit int)) *MockLogRepository_GetEntries_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 int
+		var arg0 uint
 		if args[0] != nil {
-			arg0 = args[0].(int)
+			arg0 = args[0].(uint)
 		}
 		var arg1 int
 		if args[1] != nil {
 			arg1 = args[1].(int)
 		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -161,14 +167,14 @@ func (_c *MockLogRepository_GetEntries_Call) Return(auditEntrys []log.AuditEntry
 	return _c
 }
 
-func (_c *MockLogRepository_GetEntries_Call) RunAndReturn(run func(cursor int, limit int) ([]log.AuditEntry, error)) *MockLogRepository_GetEntries_Call {
+func (_c *MockLogRepository_GetEntries_Call) RunAndReturn(run func(viewerID uint, cursor int, limit int) ([]log.AuditEntry, error)) *MockLogRepository_GetEntries_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetGroupEntries provides a mock function for the type MockLogRepository
-func (_mock *MockLogRepository) GetGroupEntries(groupID uint) ([]log.AuditEntry, error) {
-	ret := _mock.Called(groupID)
+func (_mock *MockLogRepository) GetGroupEntries(viewerID uint, groupID uint) ([]log.AuditEntry, error) {
+	ret := _mock.Called(viewerID, groupID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroupEntries")
@@ -176,18 +182,18 @@ func (_mock *MockLogRepository) GetGroupEntries(groupID uint) ([]log.AuditEntry,
 
 	var r0 []log.AuditEntry
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(uint) ([]log.AuditEntry, error)); ok {
-		return returnFunc(groupID)
+	if returnFunc, ok := ret.Get(0).(func(uint, uint) ([]log.AuditEntry, error)); ok {
+		return returnFunc(viewerID, groupID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(uint) []log.AuditEntry); ok {
-		r0 = returnFunc(groupID)
+	if returnFunc, ok := ret.Get(0).(func(uint, uint) []log.AuditEntry); ok {
+		r0 = returnFunc(viewerID, groupID)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]log.AuditEntry)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(uint) error); ok {
-		r1 = returnFunc(groupID)
+	if returnFunc, ok := ret.Get(1).(func(uint, uint) error); ok {
+		r1 = returnFunc(viewerID, groupID)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -200,19 +206,25 @@ type MockLogRepository_GetGroupEntries_Call struct {
 }
 
 // GetGroupEntries is a helper method to define mock.On call
+//   - viewerID uint
 //   - groupID uint
-func (_e *MockLogRepository_Expecter) GetGroupEntries(groupID any) *MockLogRepository_GetGroupEntries_Call {
-	return &MockLogRepository_GetGroupEntries_Call{Call: _e.mock.On("GetGroupEntries", groupID)}
+func (_e *MockLogRepository_Expecter) GetGroupEntries(viewerID any, groupID any) *MockLogRepository_GetGroupEntries_Call {
+	return &MockLogRepository_GetGroupEntries_Call{Call: _e.mock.On("GetGroupEntries", viewerID, groupID)}
 }
 
-func (_c *MockLogRepository_GetGroupEntries_Call) Run(run func(groupID uint)) *MockLogRepository_GetGroupEntries_Call {
+func (_c *MockLogRepository_GetGroupEntries_Call) Run(run func(viewerID uint, groupID uint)) *MockLogRepository_GetGroupEntries_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 uint
 		if args[0] != nil {
 			arg0 = args[0].(uint)
 		}
+		var arg1 uint
+		if args[1] != nil {
+			arg1 = args[1].(uint)
+		}
 		run(
 			arg0,
+			arg1,
 		)
 	})
 	return _c
@@ -223,14 +235,14 @@ func (_c *MockLogRepository_GetGroupEntries_Call) Return(auditEntrys []log.Audit
 	return _c
 }
 
-func (_c *MockLogRepository_GetGroupEntries_Call) RunAndReturn(run func(groupID uint) ([]log.AuditEntry, error)) *MockLogRepository_GetGroupEntries_Call {
+func (_c *MockLogRepository_GetGroupEntries_Call) RunAndReturn(run func(viewerID uint, groupID uint) ([]log.AuditEntry, error)) *MockLogRepository_GetGroupEntries_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetGroups provides a mock function for the type MockLogRepository
-func (_mock *MockLogRepository) GetGroups(cursor int, limit int) ([]log.AuditGroup, error) {
-	ret := _mock.Called(cursor, limit)
+func (_mock *MockLogRepository) GetGroups(viewerID uint, cursor int, limit int) ([]log.AuditGroup, error) {
+	ret := _mock.Called(viewerID, cursor, limit)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroups")
@@ -238,18 +250,18 @@ func (_mock *MockLogRepository) GetGroups(cursor int, limit int) ([]log.AuditGro
 
 	var r0 []log.AuditGroup
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(int, int) ([]log.AuditGroup, error)); ok {
-		return returnFunc(cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(uint, int, int) ([]log.AuditGroup, error)); ok {
+		return returnFunc(viewerID, cursor, limit)
 	}
-	if returnFunc, ok := ret.Get(0).(func(int, int) []log.AuditGroup); ok {
-		r0 = returnFunc(cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(uint, int, int) []log.AuditGroup); ok {
+		r0 = returnFunc(viewerID, cursor, limit)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]log.AuditGroup)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(int, int) error); ok {
-		r1 = returnFunc(cursor, limit)
+	if returnFunc, ok := ret.Get(1).(func(uint, int, int) error); ok {
+		r1 = returnFunc(viewerID, cursor, limit)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -262,25 +274,31 @@ type MockLogRepository_GetGroups_Call struct {
 }
 
 // GetGroups is a helper method to define mock.On call
+//   - viewerID uint
 //   - cursor int
 //   - limit int
-func (_e *MockLogRepository_Expecter) GetGroups(cursor any, limit any) *MockLogRepository_GetGroups_Call {
-	return &MockLogRepository_GetGroups_Call{Call: _e.mock.On("GetGroups", cursor, limit)}
+func (_e *MockLogRepository_Expecter) GetGroups(viewerID any, cursor any, limit any) *MockLogRepository_GetGroups_Call {
+	return &MockLogRepository_GetGroups_Call{Call: _e.mock.On("GetGroups", viewerID, cursor, limit)}
 }
 
-func (_c *MockLogRepository_GetGroups_Call) Run(run func(cursor int, limit int)) *MockLogRepository_GetGroups_Call {
+func (_c *MockLogRepository_GetGroups_Call) Run(run func(viewerID uint, cursor int, limit int)) *MockLogRepository_GetGroups_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 int
+		var arg0 uint
 		if args[0] != nil {
-			arg0 = args[0].(int)
+			arg0 = args[0].(uint)
 		}
 		var arg1 int
 		if args[1] != nil {
 			arg1 = args[1].(int)
 		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -291,7 +309,7 @@ func (_c *MockLogRepository_GetGroups_Call) Return(auditGroups []log.AuditGroup,
 	return _c
 }
 
-func (_c *MockLogRepository_GetGroups_Call) RunAndReturn(run func(cursor int, limit int) ([]log.AuditGroup, error)) *MockLogRepository_GetGroups_Call {
+func (_c *MockLogRepository_GetGroups_Call) RunAndReturn(run func(viewerID uint, cursor int, limit int) ([]log.AuditGroup, error)) *MockLogRepository_GetGroups_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -386,8 +404,8 @@ func (_m *MockLogService) EXPECT() *MockLogService_Expecter {
 }
 
 // GetEntries provides a mock function for the type MockLogService
-func (_mock *MockLogService) GetEntries(cursor int, limit int) ([]log.EntryResponse, error) {
-	ret := _mock.Called(cursor, limit)
+func (_mock *MockLogService) GetEntries(viewerID uint, cursor int, limit int) ([]log.EntryResponse, error) {
+	ret := _mock.Called(viewerID, cursor, limit)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetEntries")
@@ -395,18 +413,18 @@ func (_mock *MockLogService) GetEntries(cursor int, limit int) ([]log.EntryRespo
 
 	var r0 []log.EntryResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(int, int) ([]log.EntryResponse, error)); ok {
-		return returnFunc(cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(uint, int, int) ([]log.EntryResponse, error)); ok {
+		return returnFunc(viewerID, cursor, limit)
 	}
-	if returnFunc, ok := ret.Get(0).(func(int, int) []log.EntryResponse); ok {
-		r0 = returnFunc(cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(uint, int, int) []log.EntryResponse); ok {
+		r0 = returnFunc(viewerID, cursor, limit)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]log.EntryResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(int, int) error); ok {
-		r1 = returnFunc(cursor, limit)
+	if returnFunc, ok := ret.Get(1).(func(uint, int, int) error); ok {
+		r1 = returnFunc(viewerID, cursor, limit)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -419,25 +437,31 @@ type MockLogService_GetEntries_Call struct {
 }
 
 // GetEntries is a helper method to define mock.On call
+//   - viewerID uint
 //   - cursor int
 //   - limit int
-func (_e *MockLogService_Expecter) GetEntries(cursor any, limit any) *MockLogService_GetEntries_Call {
-	return &MockLogService_GetEntries_Call{Call: _e.mock.On("GetEntries", cursor, limit)}
+func (_e *MockLogService_Expecter) GetEntries(viewerID any, cursor any, limit any) *MockLogService_GetEntries_Call {
+	return &MockLogService_GetEntries_Call{Call: _e.mock.On("GetEntries", viewerID, cursor, limit)}
 }
 
-func (_c *MockLogService_GetEntries_Call) Run(run func(cursor int, limit int)) *MockLogService_GetEntries_Call {
+func (_c *MockLogService_GetEntries_Call) Run(run func(viewerID uint, cursor int, limit int)) *MockLogService_GetEntries_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 int
+		var arg0 uint
 		if args[0] != nil {
-			arg0 = args[0].(int)
+			arg0 = args[0].(uint)
 		}
 		var arg1 int
 		if args[1] != nil {
 			arg1 = args[1].(int)
 		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -448,7 +472,70 @@ func (_c *MockLogService_GetEntries_Call) Return(entryResponses []log.EntryRespo
 	return _c
 }
 
-func (_c *MockLogService_GetEntries_Call) RunAndReturn(run func(cursor int, limit int) ([]log.EntryResponse, error)) *MockLogService_GetEntries_Call {
+func (_c *MockLogService_GetEntries_Call) RunAndReturn(run func(viewerID uint, cursor int, limit int) ([]log.EntryResponse, error)) *MockLogService_GetEntries_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Hide provides a mock function for the type MockLogService
+func (_mock *MockLogService) Hide(tx *gorm.DB, objectType string, objectID uint) error {
+	ret := _mock.Called(tx, objectType, objectID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Hide")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*gorm.DB, string, uint) error); ok {
+		r0 = returnFunc(tx, objectType, objectID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockLogService_Hide_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Hide'
+type MockLogService_Hide_Call struct {
+	*mock.Call
+}
+
+// Hide is a helper method to define mock.On call
+//   - tx *gorm.DB
+//   - objectType string
+//   - objectID uint
+func (_e *MockLogService_Expecter) Hide(tx any, objectType any, objectID any) *MockLogService_Hide_Call {
+	return &MockLogService_Hide_Call{Call: _e.mock.On("Hide", tx, objectType, objectID)}
+}
+
+func (_c *MockLogService_Hide_Call) Run(run func(tx *gorm.DB, objectType string, objectID uint)) *MockLogService_Hide_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *gorm.DB
+		if args[0] != nil {
+			arg0 = args[0].(*gorm.DB)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 uint
+		if args[2] != nil {
+			arg2 = args[2].(uint)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockLogService_Hide_Call) Return(err error) *MockLogService_Hide_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockLogService_Hide_Call) RunAndReturn(run func(tx *gorm.DB, objectType string, objectID uint) error) *MockLogService_Hide_Call {
 	_c.Call.Return(run)
 	return _c
 }

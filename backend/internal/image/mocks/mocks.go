@@ -1168,11 +1168,155 @@ func (_c *MockImageRepository_DeleteByIDs_Call) RunAndReturn(run func(ctx contex
 }
 
 // ExistsByHash provides a mock function for the type MockImageRepository
-func (_mock *MockImageRepository) ExistsByHash(ctx context.Context, hash string) (bool, error) {
-	ret := _mock.Called(ctx, hash)
+func (_mock *MockImageRepository) ExistsByHash(ctx context.Context, userID uint, hash string) (bool, error) {
+	ret := _mock.Called(ctx, userID, hash)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ExistsByHash")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uint, string) (bool, error)); ok {
+		return returnFunc(ctx, userID, hash)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uint, string) bool); ok {
+		r0 = returnFunc(ctx, userID, hash)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uint, string) error); ok {
+		r1 = returnFunc(ctx, userID, hash)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockImageRepository_ExistsByHash_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ExistsByHash'
+type MockImageRepository_ExistsByHash_Call struct {
+	*mock.Call
+}
+
+// ExistsByHash is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uint
+//   - hash string
+func (_e *MockImageRepository_Expecter) ExistsByHash(ctx any, userID any, hash any) *MockImageRepository_ExistsByHash_Call {
+	return &MockImageRepository_ExistsByHash_Call{Call: _e.mock.On("ExistsByHash", ctx, userID, hash)}
+}
+
+func (_c *MockImageRepository_ExistsByHash_Call) Run(run func(ctx context.Context, userID uint, hash string)) *MockImageRepository_ExistsByHash_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uint
+		if args[1] != nil {
+			arg1 = args[1].(uint)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockImageRepository_ExistsByHash_Call) Return(b bool, err error) *MockImageRepository_ExistsByHash_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockImageRepository_ExistsByHash_Call) RunAndReturn(run func(ctx context.Context, userID uint, hash string) (bool, error)) *MockImageRepository_ExistsByHash_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ExistsByName provides a mock function for the type MockImageRepository
+func (_mock *MockImageRepository) ExistsByName(ctx context.Context, userID uint, name string) (bool, error) {
+	ret := _mock.Called(ctx, userID, name)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ExistsByName")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uint, string) (bool, error)); ok {
+		return returnFunc(ctx, userID, name)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uint, string) bool); ok {
+		r0 = returnFunc(ctx, userID, name)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uint, string) error); ok {
+		r1 = returnFunc(ctx, userID, name)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockImageRepository_ExistsByName_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ExistsByName'
+type MockImageRepository_ExistsByName_Call struct {
+	*mock.Call
+}
+
+// ExistsByName is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uint
+//   - name string
+func (_e *MockImageRepository_Expecter) ExistsByName(ctx any, userID any, name any) *MockImageRepository_ExistsByName_Call {
+	return &MockImageRepository_ExistsByName_Call{Call: _e.mock.On("ExistsByName", ctx, userID, name)}
+}
+
+func (_c *MockImageRepository_ExistsByName_Call) Run(run func(ctx context.Context, userID uint, name string)) *MockImageRepository_ExistsByName_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uint
+		if args[1] != nil {
+			arg1 = args[1].(uint)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockImageRepository_ExistsByName_Call) Return(b bool, err error) *MockImageRepository_ExistsByName_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockImageRepository_ExistsByName_Call) RunAndReturn(run func(ctx context.Context, userID uint, name string) (bool, error)) *MockImageRepository_ExistsByName_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// FileInUse provides a mock function for the type MockImageRepository
+func (_mock *MockImageRepository) FileInUse(ctx context.Context, hash string) (bool, error) {
+	ret := _mock.Called(ctx, hash)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FileInUse")
 	}
 
 	var r0 bool
@@ -1193,19 +1337,19 @@ func (_mock *MockImageRepository) ExistsByHash(ctx context.Context, hash string)
 	return r0, r1
 }
 
-// MockImageRepository_ExistsByHash_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ExistsByHash'
-type MockImageRepository_ExistsByHash_Call struct {
+// MockImageRepository_FileInUse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FileInUse'
+type MockImageRepository_FileInUse_Call struct {
 	*mock.Call
 }
 
-// ExistsByHash is a helper method to define mock.On call
+// FileInUse is a helper method to define mock.On call
 //   - ctx context.Context
 //   - hash string
-func (_e *MockImageRepository_Expecter) ExistsByHash(ctx any, hash any) *MockImageRepository_ExistsByHash_Call {
-	return &MockImageRepository_ExistsByHash_Call{Call: _e.mock.On("ExistsByHash", ctx, hash)}
+func (_e *MockImageRepository_Expecter) FileInUse(ctx any, hash any) *MockImageRepository_FileInUse_Call {
+	return &MockImageRepository_FileInUse_Call{Call: _e.mock.On("FileInUse", ctx, hash)}
 }
 
-func (_c *MockImageRepository_ExistsByHash_Call) Run(run func(ctx context.Context, hash string)) *MockImageRepository_ExistsByHash_Call {
+func (_c *MockImageRepository_FileInUse_Call) Run(run func(ctx context.Context, hash string)) *MockImageRepository_FileInUse_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1223,78 +1367,12 @@ func (_c *MockImageRepository_ExistsByHash_Call) Run(run func(ctx context.Contex
 	return _c
 }
 
-func (_c *MockImageRepository_ExistsByHash_Call) Return(b bool, err error) *MockImageRepository_ExistsByHash_Call {
+func (_c *MockImageRepository_FileInUse_Call) Return(b bool, err error) *MockImageRepository_FileInUse_Call {
 	_c.Call.Return(b, err)
 	return _c
 }
 
-func (_c *MockImageRepository_ExistsByHash_Call) RunAndReturn(run func(ctx context.Context, hash string) (bool, error)) *MockImageRepository_ExistsByHash_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// ExistsByName provides a mock function for the type MockImageRepository
-func (_mock *MockImageRepository) ExistsByName(ctx context.Context, name string) (bool, error) {
-	ret := _mock.Called(ctx, name)
-
-	if len(ret) == 0 {
-		panic("no return value specified for ExistsByName")
-	}
-
-	var r0 bool
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (bool, error)); ok {
-		return returnFunc(ctx, name)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) bool); ok {
-		r0 = returnFunc(ctx, name)
-	} else {
-		r0 = ret.Get(0).(bool)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
-		r1 = returnFunc(ctx, name)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockImageRepository_ExistsByName_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ExistsByName'
-type MockImageRepository_ExistsByName_Call struct {
-	*mock.Call
-}
-
-// ExistsByName is a helper method to define mock.On call
-//   - ctx context.Context
-//   - name string
-func (_e *MockImageRepository_Expecter) ExistsByName(ctx any, name any) *MockImageRepository_ExistsByName_Call {
-	return &MockImageRepository_ExistsByName_Call{Call: _e.mock.On("ExistsByName", ctx, name)}
-}
-
-func (_c *MockImageRepository_ExistsByName_Call) Run(run func(ctx context.Context, name string)) *MockImageRepository_ExistsByName_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 string
-		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockImageRepository_ExistsByName_Call) Return(b bool, err error) *MockImageRepository_ExistsByName_Call {
-	_c.Call.Return(b, err)
-	return _c
-}
-
-func (_c *MockImageRepository_ExistsByName_Call) RunAndReturn(run func(ctx context.Context, name string) (bool, error)) *MockImageRepository_ExistsByName_Call {
+func (_c *MockImageRepository_FileInUse_Call) RunAndReturn(run func(ctx context.Context, hash string) (bool, error)) *MockImageRepository_FileInUse_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2015,6 +2093,84 @@ func (_c *MockImageRepository_UpdateFile_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// WasDeleted provides a mock function for the type MockImageRepository
+func (_mock *MockImageRepository) WasDeleted(ctx context.Context, userID uint, hash string, perceptualHash int64) (bool, error) {
+	ret := _mock.Called(ctx, userID, hash, perceptualHash)
+
+	if len(ret) == 0 {
+		panic("no return value specified for WasDeleted")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uint, string, int64) (bool, error)); ok {
+		return returnFunc(ctx, userID, hash, perceptualHash)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uint, string, int64) bool); ok {
+		r0 = returnFunc(ctx, userID, hash, perceptualHash)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uint, string, int64) error); ok {
+		r1 = returnFunc(ctx, userID, hash, perceptualHash)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockImageRepository_WasDeleted_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'WasDeleted'
+type MockImageRepository_WasDeleted_Call struct {
+	*mock.Call
+}
+
+// WasDeleted is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uint
+//   - hash string
+//   - perceptualHash int64
+func (_e *MockImageRepository_Expecter) WasDeleted(ctx any, userID any, hash any, perceptualHash any) *MockImageRepository_WasDeleted_Call {
+	return &MockImageRepository_WasDeleted_Call{Call: _e.mock.On("WasDeleted", ctx, userID, hash, perceptualHash)}
+}
+
+func (_c *MockImageRepository_WasDeleted_Call) Run(run func(ctx context.Context, userID uint, hash string, perceptualHash int64)) *MockImageRepository_WasDeleted_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uint
+		if args[1] != nil {
+			arg1 = args[1].(uint)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 int64
+		if args[3] != nil {
+			arg3 = args[3].(int64)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockImageRepository_WasDeleted_Call) Return(b bool, err error) *MockImageRepository_WasDeleted_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockImageRepository_WasDeleted_Call) RunAndReturn(run func(ctx context.Context, userID uint, hash string, perceptualHash int64) (bool, error)) *MockImageRepository_WasDeleted_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // WithTx provides a mock function for the type MockImageRepository
 func (_mock *MockImageRepository) WithTx(tx *gorm.DB) image.ImageRepository {
 	ret := _mock.Called(tx)
@@ -2357,138 +2513,6 @@ func (_c *MockImageService_DeleteByQuery_Call) Return(errs []error) *MockImageSe
 }
 
 func (_c *MockImageService_DeleteByQuery_Call) RunAndReturn(run func(ctx context.Context, userID uint, query *image.Query) []error) *MockImageService_DeleteByQuery_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// ExistsByHash provides a mock function for the type MockImageService
-func (_mock *MockImageService) ExistsByHash(ctx context.Context, hash string) (bool, error) {
-	ret := _mock.Called(ctx, hash)
-
-	if len(ret) == 0 {
-		panic("no return value specified for ExistsByHash")
-	}
-
-	var r0 bool
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (bool, error)); ok {
-		return returnFunc(ctx, hash)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) bool); ok {
-		r0 = returnFunc(ctx, hash)
-	} else {
-		r0 = ret.Get(0).(bool)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
-		r1 = returnFunc(ctx, hash)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockImageService_ExistsByHash_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ExistsByHash'
-type MockImageService_ExistsByHash_Call struct {
-	*mock.Call
-}
-
-// ExistsByHash is a helper method to define mock.On call
-//   - ctx context.Context
-//   - hash string
-func (_e *MockImageService_Expecter) ExistsByHash(ctx any, hash any) *MockImageService_ExistsByHash_Call {
-	return &MockImageService_ExistsByHash_Call{Call: _e.mock.On("ExistsByHash", ctx, hash)}
-}
-
-func (_c *MockImageService_ExistsByHash_Call) Run(run func(ctx context.Context, hash string)) *MockImageService_ExistsByHash_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 string
-		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockImageService_ExistsByHash_Call) Return(b bool, err error) *MockImageService_ExistsByHash_Call {
-	_c.Call.Return(b, err)
-	return _c
-}
-
-func (_c *MockImageService_ExistsByHash_Call) RunAndReturn(run func(ctx context.Context, hash string) (bool, error)) *MockImageService_ExistsByHash_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// ExistsByName provides a mock function for the type MockImageService
-func (_mock *MockImageService) ExistsByName(ctx context.Context, name string) (bool, error) {
-	ret := _mock.Called(ctx, name)
-
-	if len(ret) == 0 {
-		panic("no return value specified for ExistsByName")
-	}
-
-	var r0 bool
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (bool, error)); ok {
-		return returnFunc(ctx, name)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) bool); ok {
-		r0 = returnFunc(ctx, name)
-	} else {
-		r0 = ret.Get(0).(bool)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
-		r1 = returnFunc(ctx, name)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockImageService_ExistsByName_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ExistsByName'
-type MockImageService_ExistsByName_Call struct {
-	*mock.Call
-}
-
-// ExistsByName is a helper method to define mock.On call
-//   - ctx context.Context
-//   - name string
-func (_e *MockImageService_Expecter) ExistsByName(ctx any, name any) *MockImageService_ExistsByName_Call {
-	return &MockImageService_ExistsByName_Call{Call: _e.mock.On("ExistsByName", ctx, name)}
-}
-
-func (_c *MockImageService_ExistsByName_Call) Run(run func(ctx context.Context, name string)) *MockImageService_ExistsByName_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 string
-		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockImageService_ExistsByName_Call) Return(b bool, err error) *MockImageService_ExistsByName_Call {
-	_c.Call.Return(b, err)
-	return _c
-}
-
-func (_c *MockImageService_ExistsByName_Call) RunAndReturn(run func(ctx context.Context, name string) (bool, error)) *MockImageService_ExistsByName_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -3217,6 +3241,78 @@ func (_c *MockImageService_Vector_Call) Return(float32s []float32, err error) *M
 }
 
 func (_c *MockImageService_Vector_Call) RunAndReturn(run func(ctx context.Context, data []byte) ([]float32, error)) *MockImageService_Vector_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// WasDeleted provides a mock function for the type MockImageService
+func (_mock *MockImageService) WasDeleted(ctx context.Context, userID uint, data []byte) (bool, error) {
+	ret := _mock.Called(ctx, userID, data)
+
+	if len(ret) == 0 {
+		panic("no return value specified for WasDeleted")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uint, []byte) (bool, error)); ok {
+		return returnFunc(ctx, userID, data)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uint, []byte) bool); ok {
+		r0 = returnFunc(ctx, userID, data)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uint, []byte) error); ok {
+		r1 = returnFunc(ctx, userID, data)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockImageService_WasDeleted_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'WasDeleted'
+type MockImageService_WasDeleted_Call struct {
+	*mock.Call
+}
+
+// WasDeleted is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uint
+//   - data []byte
+func (_e *MockImageService_Expecter) WasDeleted(ctx any, userID any, data any) *MockImageService_WasDeleted_Call {
+	return &MockImageService_WasDeleted_Call{Call: _e.mock.On("WasDeleted", ctx, userID, data)}
+}
+
+func (_c *MockImageService_WasDeleted_Call) Run(run func(ctx context.Context, userID uint, data []byte)) *MockImageService_WasDeleted_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uint
+		if args[1] != nil {
+			arg1 = args[1].(uint)
+		}
+		var arg2 []byte
+		if args[2] != nil {
+			arg2 = args[2].([]byte)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockImageService_WasDeleted_Call) Return(b bool, err error) *MockImageService_WasDeleted_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockImageService_WasDeleted_Call) RunAndReturn(run func(ctx context.Context, userID uint, data []byte) (bool, error)) *MockImageService_WasDeleted_Call {
 	_c.Call.Return(run)
 	return _c
 }

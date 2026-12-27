@@ -20,11 +20,17 @@ type Query struct {
 	Similar []float32
 	Tags    []string
 	User    *user.User
+	// Library restricts the result to the images of this user, if set. Unlike
+	// User it is not a filter that somebody chose.
+	Library uint
+	// FoundBy restricts the result to what this user can find, if set. It comes on
+	// top of what the viewer can find.
+	FoundBy uint
 	// Filters are conditions that all have to match, see ParseFilters.
 	Filters []Filter
-	// semanticMatches holds the images that clearly show a description, set by
-	// Ranker.Resolve.
-	semanticMatches map[string][]uint
+	// matches holds the images that clearly match a term such as semantic:dog, by
+	// the term. It is set by Ranker.Resolve.
+	matches map[Term][]uint
 	// IDs restricts the result to these images. Nil means no restriction.
 	IDs    []uint
 	Cursor int
@@ -76,6 +82,11 @@ func (b *QueryBuilder) Tags(tags []string) *QueryBuilder {
 
 func (b *QueryBuilder) User(user *user.User) *QueryBuilder {
 	b.query.User = user
+	return b
+}
+
+func (b *QueryBuilder) Library(userID uint) *QueryBuilder {
+	b.query.Library = userID
 	return b
 }
 

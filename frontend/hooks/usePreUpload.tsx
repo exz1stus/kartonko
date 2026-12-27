@@ -14,6 +14,7 @@ import { mergeUploadActions } from "@/lib/image/uploadIntent";
 import { findDuplicates } from "@/lib/image/duplicates";
 import { imagePath } from "@/lib/image/imagePath";
 import { ImageDuplicate } from "@/lib/api/generated/model";
+import { useAuth } from "@/contexts/AuthContext";
 import { useTranslations } from "@/contexts/LocaleContext";
 import useDuplicateDialog from "./useDuplicateDialog";
 
@@ -22,6 +23,7 @@ const usePreUpload = () => {
     const addFiles = useUploadStore((state) => state.addFiles);
     const router = useRouter();
     const pathname = usePathname();
+    const { user } = useAuth();
     const { t } = useTranslations();
     const confirmDifferent = useDuplicateDialog();
 
@@ -78,7 +80,7 @@ const usePreUpload = () => {
         };
 
         try {
-            const { ready: newFiles, existing } = await checkForHashes(unique, updateProgressBar);
+            const { ready: newFiles, existing } = await checkForHashes(unique, updateProgressBar, user?.id);
 
             // Comparing images is slow, so several are only compared during the upload.
             const compareNow = newFiles.length === 1;

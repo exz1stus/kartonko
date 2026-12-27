@@ -16,7 +16,7 @@ func TestEnforceUploadRate(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	require.NoError(t, db.AutoMigrate(&user.User{}))
-	require.NoError(t, db.Exec("CREATE TABLE image_metadata (id integer primary key, user_id integer, created_at datetime, deleted_at datetime)").Error)
+	require.NoError(t, db.Exec("CREATE TABLE image_metadata (id integer primary key, user_id integer, created_at datetime, deleted_at datetime, synced boolean default false)").Error)
 
 	regular := user.User{Username: "regular"}
 	moderator := user.User{Username: "moderator", Privilege: user.Moderator}

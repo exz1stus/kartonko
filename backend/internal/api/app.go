@@ -9,7 +9,9 @@ import (
 	"server/internal/discover"
 	"server/internal/discover/telegram"
 	"server/internal/discover/telegram/profile"
+	"server/internal/discover/web"
 	embeddings "server/internal/embedding"
+	"server/internal/fetch"
 	"server/internal/image"
 	"server/internal/log"
 	"server/internal/processing"
@@ -48,6 +50,7 @@ type App struct {
 	TelegramProfiles  *profile.Profiles // Nil without TELEGRAM_API_ID.
 	Storage           storage.Storage
 	Processing        processing.StatusReader
+	Web               *fetch.Client
 }
 
 func NewApp(
@@ -56,10 +59,11 @@ func NewApp(
 	embClient embeddings.EmbeddingsClient,
 	providers ...discover.Provider, // The real ones if empty.
 ) *App {
+	client := fetch.New()
 	var groups *telegram.Groups
 	var profiles *profile.Profiles
 	if len(providers) == 0 {
-		providers = []discover.Provider{telegram.NewChannels()}
+		providers = []discover.Provider{telegram.NewChannels(), web.NewFeeds(client)}
 		if token := os.Getenv("BOT_TOKEN"); token != "" {
 			groups = telegram.NewGroups(db, token)
 			providers = append(providers, groups)
@@ -100,7 +104,7 @@ func NewApp(
 		processing.GormQueue{},
 	)
 
-	boardService := board.NewBoardService(boardRepo, userRepo, logService, runner, image.NewRanker(imageRepo, embeddingsService))
+	boardService := board.NewBoardService(boardRepo, userRepo, logService, runner, imageRepo, image.NewRanker(imageRepo, embeddingsService))
 
 	userService := user.NewUserService(userRepo)
 
@@ -111,7 +115,7 @@ func NewApp(
 		runner,
 	)
 
-	discoverService := discover.NewService(db, imageService, providers...)
+	discoverService := discover.NewService(db, imageService, boardService, storage, client, providers...)
 	var telegramBot *telegram.Bot
 	if groups != nil {
 		telegramBot = telegram.NewBot(groups, discoverService)
@@ -129,6 +133,7 @@ func NewApp(
 		TelegramBot:       telegramBot,
 		TelegramProfiles:  profiles,
 		Storage:           storage,
+		Web:               client,
 		Processing:        processing.GormStatusReader{DB: db},
 	}
 }

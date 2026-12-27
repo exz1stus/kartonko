@@ -1,6 +1,7 @@
 package discover
 
 import (
+	"cmp"
 	"context"
 	stderrors "errors"
 	"fmt"
@@ -12,8 +13,12 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"server/internal/access"
+	"server/internal/board"
 	"server/internal/errors"
+	"server/internal/fetch"
 	"server/internal/image"
+	"server/internal/storage"
 
 	"gorm.io/gorm"
 )
@@ -27,19 +32,26 @@ type Service struct {
 	providers map[string]Provider
 	sources   *repository
 	images    image.ImageService
+	boards    board.BoardService
+	files     storage.Storage // For images that wait for a decision.
+	web       *fetch.Client
 	uploaded  image.ImageRepository
 	reader    *reader
 	live      *live
 	keys      *keys
+	syncing   runs
 }
 
-func NewService(db *gorm.DB, images image.ImageService, providers ...Provider) *Service {
+func NewService(db *gorm.DB, images image.ImageService, boards board.BoardService, files storage.Storage, web *fetch.Client, providers ...Provider) *Service {
 	reader := newReader()
 	reader.hashes.db = db
 	service := &Service{
 		providers: make(map[string]Provider, len(providers)),
 		sources:   &repository{db},
 		images:    images,
+		boards:    boards,
+		files:     files,
+		web:       web,
 		uploaded:  image.NewImageRepository(db),
 		reader:    reader,
 		live:      newLive(reader, liveInterval, liveSpacing),
@@ -201,6 +213,11 @@ func (s *Service) Unfollow(ctx context.Context, userID, sourceID uint) error {
 }
 
 func (s *Service) unfollow(ctx context.Context, source *Source) error {
+	end, err := s.syncing.interrupt(ctx, source.ID)
+	if err != nil {
+		return err
+	}
+	defer end()
 	if err := s.sources.deleteSource(ctx, source.ID); err != nil {
 		return err
 	}
@@ -247,7 +264,7 @@ func (s *Service) withSaved(ctx context.Context, source *Source, page *Page) (*S
 	for i, item := range page.Items {
 		ids[i] = item.ID
 	}
-	saved, err := s.sources.savedImages(ctx, source.Provider, source.Ref, ids)
+	saved, err := s.sources.savedImages(ctx, source, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -369,15 +386,21 @@ func (s *Service) WriteFile(ctx context.Context, userID, sourceID uint, itemID s
 	return s.reader.write(ctx, provider, source.Ref, itemID, preview, w)
 }
 
-// Save uploads an item as it is now. If the same image is already uploaded, it
+// Save uploads an item as it is now. If the same image is already there, it
 // returns that one and existing is true. It fails with an image.DuplicateError
-// if the user has to decide.
-func (s *Service) Save(ctx context.Context, userID, sourceID uint, itemID string, req image.UploadRequest) (img *image.ImageMetadata, existing bool, err error) {
+// if the user has to decide. Usual is the visibility if the request has none and
+// the source is not secret.
+func (s *Service) Save(ctx context.Context, userID, sourceID uint, itemID string, req image.UploadRequest, usual access.Visibility) (img *image.ImageMetadata, existing bool, err error) {
 	source, provider, err := s.open(ctx, userID, sourceID)
 	if err != nil {
 		return nil, false, err
 	}
-	data, err := s.reader.downloadCurrent(ctx, provider, source.Ref, itemID)
+	req.Visibility = s.visibility(source, req.Visibility, usual)
+	item, err := s.reader.current(ctx, provider, source.Ref, itemID)
+	if err != nil {
+		return nil, false, err
+	}
+	data, err := provider.Download(ctx, item)
 	if err != nil {
 		return nil, false, err
 	}
@@ -385,13 +408,39 @@ func (s *Service) Save(ctx context.Context, userID, sourceID uint, itemID string
 	if err != nil {
 		return nil, false, err
 	}
+	record := &Record{UserID: userID, Origin: s.origin(source, item)}
+	return s.save(ctx, record, req, format, data)
+}
 
-	img, err = s.images.Upload(ctx, userID, req, format, data)
+// Link remembers that an image of the user is an item of a source, for those
+// that were uploaded in another way than Save.
+func (s *Service) Link(ctx context.Context, userID, sourceID uint, itemID string, imageID uint) error {
+	source, provider, err := s.open(ctx, userID, sourceID)
+	if err != nil {
+		return err
+	}
+	img, err := s.images.Get(ctx, imageID)
+	if err != nil {
+		return err
+	}
+	if img.UserID != userID {
+		return errors.ErrPermissionDenied
+	}
+	item, err := s.reader.current(ctx, provider, source.Ref, itemID)
+	if err != nil {
+		return err
+	}
+	return s.sources.record(ctx, &Record{UserID: userID, Origin: s.origin(source, item), Status: Saved, ImageID: &img.ID})
+}
+
+// save uploads an image and remembers where it came from.
+func (s *Service) save(ctx context.Context, record *Record, req image.UploadRequest, format image.Format, data []byte) (img *image.ImageMetadata, existing bool, err error) {
+	img, err = s.images.Upload(ctx, record.UserID, req, format, data)
 	var duplicate *image.DuplicateError
 	switch {
 	case stderrors.Is(err, errors.ErrDuplicateHash):
 		existing = true
-		img, err = s.images.GetByHash(ctx, image.HashBytes(data))
+		img, err = s.images.GetByHash(access.As(ctx, record.UserID), image.HashBytes(data))
 	case stderrors.As(err, &duplicate) && duplicate.Duplicates[0].Certain():
 		existing = true
 		img, err = duplicate.Duplicates[0].Image, nil
@@ -400,10 +449,49 @@ func (s *Service) Save(ctx context.Context, userID, sourceID uint, itemID string
 		return nil, false, err
 	}
 
-	save := &Save{Provider: source.Provider, Ref: source.Ref, ItemID: itemID, ImageID: img.ID}
-	if err := s.sources.addSave(ctx, save); err != nil {
-		// The image itself is saved. Only its mark is missing.
-		log.Printf("remember saved item %s of %s: %v", itemID, source.Ref, err)
+	record.Status, record.Reason, record.ImageID, record.Pending = Saved, "", &img.ID, nil
+	if err := s.sources.record(ctx, record); err != nil {
+		// The image itself is saved. Only its origin is missing.
+		log.Printf("remember saved item %s of a source: %v", record.ItemID, err)
 	}
 	return img, existing, nil
+}
+
+// Secret tells whether a source is not for everybody, such as a private chat.
+func (s *Service) Secret(source *Source) bool {
+	_, private := s.providers[source.Provider].(Private)
+	_, personal := s.providers[source.Provider].(Personal)
+	discreet, ok := s.providers[source.Provider].(Discreet)
+	return private || personal || ok && discreet.Secret(source.Ref)
+}
+
+// visibility is what the user chose, or else their default. Images of a secret
+// source are only shared if the user says so.
+func (s *Service) visibility(source *Source, chosen, usual access.Visibility) access.Visibility {
+	if chosen == "" && s.Secret(source) {
+		return access.Private
+	}
+	return cmp.Or(chosen, usual)
+}
+
+// origin describes an item. Only what everybody can open is public.
+func (s *Service) origin(source *Source, item *Item) Origin {
+	origin := Origin{
+		Provider: source.Provider, Ref: source.Ref, ItemID: item.ID,
+		Title: source.Title, URL: item.URL, Caption: item.Caption,
+	}
+	origin.Public = !s.Secret(source)
+	if !item.PostedAt.IsZero() {
+		origin.PostedAt = &item.PostedAt
+	}
+	return origin
+}
+
+// Origins returns where an image came from. Others than the owner only see what
+// is public.
+func (s *Service) Origins(ctx context.Context, imageID uint) ([]Record, error) {
+	if _, err := s.images.Get(ctx, imageID); err != nil {
+		return nil, err
+	}
+	return s.sources.origins(ctx, imageID)
 }

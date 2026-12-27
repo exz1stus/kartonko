@@ -6,4 +6,4 @@ export const isTyping = (target: EventTarget | null) =>
     target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable);
 
 /** The page behind a dialog gets no keys. */
-export const hasDialog = () => document.querySelector("[role=dialog], [role=alertdialog]") !== null;
+export const hasDialog = () => document.querySelector("dialog[open], [role=dialog], [role=alertdialog]") !== null;

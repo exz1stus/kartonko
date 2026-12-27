@@ -2,6 +2,7 @@ package errors
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -24,6 +25,7 @@ var (
 	ErrConflict          = errors.New("change can no longer be reverted")
 	ErrUploadRateLimited = errors.New("upload limit reached: 50 images per hour")
 	ErrUnavailable       = errors.New("the source is not available")
+	ErrInvalidVisibility = fmt.Errorf("%w: visibility has to be private, unlisted or public", ErrBadRequest)
 )
 
 type ErrorResponse struct {

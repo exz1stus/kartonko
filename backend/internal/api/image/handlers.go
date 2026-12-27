@@ -8,6 +8,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"server/internal/access"
 	"server/internal/api/auth"
 	"server/internal/api/helpers"
 	embeddings "server/internal/embedding"
@@ -60,7 +61,11 @@ func handleThumbnail(c *gin.Context, fetch func(context.Context) (io.ReadCloser,
 	helpers.HandleStream(c, func(ctx context.Context) (io.ReadCloser, any, error) {
 		body, meta, err := fetch(ctx)
 		if err == nil {
-			c.Header("Cache-Control", "public, max-age=300")
+			cache := "private, max-age=300"
+			if img, ok := meta.(*image.ImageMetadata); ok && img.Visibility == access.Public {
+				cache = "public, max-age=300"
+			}
+			c.Header("Cache-Control", cache)
 		}
 		return body, meta, err
 	}, getRawContentType)
@@ -101,7 +106,7 @@ func HandleUpload(c *gin.Context, images image.ImageService, postRequest ImagePo
 		return nil, err
 	}
 
-	return images.Upload(c, user.ID, postRequest.ToUploadRequest(), format, data)
+	return images.Upload(c, user.ID, postRequest.ToUploadRequest(user), format, data)
 }
 
 func HandleBatchUpload(c *gin.Context, images image.ImageService, metadata string, form *multipart.Form) (*ImagePostBatchResponse, error) {
@@ -143,7 +148,7 @@ func HandleBatchUpload(c *gin.Context, images image.ImageService, metadata strin
 			continue
 		}
 
-		img, err := images.Upload(c, user.ID, meta.ToUploadRequest(), format, data)
+		img, err := images.Upload(c, user.ID, meta.ToUploadRequest(user), format, data)
 		if err != nil {
 			result := ImagePostBatchResult{ClientID: meta.ClientID, Error: err.Error()}
 			var duplicate *image.DuplicateError
@@ -365,10 +370,11 @@ func (h *Handler) GetRawThumbnailByHash(c *gin.Context) {
 // @Param text query string false "Matches names, tags and image content, allowing typos and transliteration. Best match first"
 // @Param semantic query string false "Description of the image content only. Best match first"
 // @Param similar query string false "Vector of an image from POST /image/similar. Most similar first"
-// @Param filter query string false "Expression of prefix:, tag:, user:, board:, format:, resolution: and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_"
+// @Param filter query string false "Expression of prefix:, tag:, user:, board:, format:, resolution:, semantic:, source: and visibility: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_"
 // @Param tags query []string false "Comma separated or array" Example:"tags=animal,cat" or "tags=animal&tags=cat"
 // @Param username query string false "Filter by username"
 // @Param user_id query uint false "Filter by user ID"
+// @Param library query bool false "Only the images of the user who asks"
 // @Param cursor query int false "Pagination cursor"
 // @Param limit query int false "Limit results" default(20)
 // @Success 200 {array} ImageResponse
@@ -678,6 +684,7 @@ func (h *Handler) PutImageFile(c *gin.Context) {
 // @Param name formData string false "Image name, unique if given"
 // @Param tags formData []string false "Array of tags"
 // @Param not_duplicate_of formData []uint false "IDs of similar images that are known to be different"
+// @Param visibility formData string false "The default of the user if not given" Enums(private, unlisted, public)
 // @Success 201 {object} ImageResponse
 // @Failure 400 {object} errors.ErrorResponse
 // @Failure 401 {object} errors.ErrorResponse
@@ -705,7 +712,7 @@ func (h *Handler) PostImage(c *gin.Context) {
 		notDuplicateOf = append(notDuplicateOf, uint(id))
 	}
 
-	img, err := HandleUpload(c, h.imageService, ImagePostRequest{Name: name, Tags: tags, NotDuplicateOf: notDuplicateOf}, fileHeader)
+	img, err := HandleUpload(c, h.imageService, ImagePostRequest{Name: name, Tags: tags, NotDuplicateOf: notDuplicateOf, Visibility: access.Visibility(c.PostForm("visibility"))}, fileHeader)
 	var duplicate *image.DuplicateError
 	if goerrors.As(err, &duplicate) {
 		c.JSON(http.StatusConflict, DuplicateErrorResponse{Error: err.Error(), Duplicates: NewDuplicateResponses(duplicate.Duplicates)})
@@ -798,6 +805,14 @@ func (h *Handler) newQueryFromContext(c *gin.Context) (*image.Query, error) {
 		Filters(filters).
 		Cursor(cursor).
 		Limit(limit)
+
+	if c.Query("library") == "true" {
+		viewer := access.From(c)
+		if viewer.UserID == 0 {
+			return nil, errors.ErrUnauthorized
+		}
+		builder.Library(viewer.UserID)
+	}
 
 	// Support both comma-separated (CSV) and repeated query parameters
 	// OpenAPI spec specifies collectionFormat: csv for tags parameter

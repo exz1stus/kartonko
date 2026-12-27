@@ -560,6 +560,14 @@
                         }
                     },
                     {
+                        "description": "Slug of the board. Needed for unlisted boards of others",
+                        "name": "key",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
                         "description": "Pagination cursor",
                         "name": "cursor",
                         "in": "query",
@@ -609,7 +617,7 @@
                         }
                     },
                     {
-                        "description": "Expression of prefix:, tag:, user:, board:, format:, resolution: and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_",
+                        "description": "Expression of prefix:, tag:, user:, board:, format:, resolution:, semantic:, source: and visibility: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_",
                         "name": "filter",
                         "in": "query",
                         "schema": {
@@ -754,6 +762,14 @@
                             "type": "integer",
                             "format": "int64"
                         }
+                    },
+                    {
+                        "description": "Slug of the board. Needed for unlisted boards of others",
+                        "name": "key",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {
@@ -799,6 +815,14 @@
                         "schema": {
                             "type": "integer",
                             "format": "int64"
+                        }
+                    },
+                    {
+                        "description": "Slug of the board. Needed for unlisted boards of others",
+                        "name": "key",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 ],
@@ -1054,6 +1078,552 @@
                         "description": "Unauthorized",
                         "content": {
                             "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/discover/images/{id}/origins": {
+            "get": {
+                "description": "Others than the owner do not see origins that are not public, such as chats",
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Tells where an image came from",
+                "operationId": "ListImageOrigins",
+                "parameters": [
+                    {
+                        "description": "Image ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/ImageOrigin"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/discover/import/file": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Browsers cannot read files of other sites. Formats that are not stored are converted.",
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Download the image at a web address",
+                "operationId": "ReadImportFile",
+                "requestBody": {
+                    "$ref": "#/components/requestBodies/ImportLink"
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "image/jpeg": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "image/png": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "image/gif": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "image/jpeg": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            },
+                            "image/png": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            },
+                            "image/gif": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "image/jpeg": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            },
+                            "image/png": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            },
+                            "image/gif": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "image/jpeg": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            },
+                            "image/png": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            },
+                            "image/gif": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "content": {
+                            "image/jpeg": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            },
+                            "image/png": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            },
+                            "image/gif": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/discover/import/origin": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Remember that an uploaded image is from a web address",
+                "operationId": "PutImportOrigin",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ImportOrigin"
+                            }
+                        }
+                    },
+                    "description": "Image of the user and its address",
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/discover/import/page": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The address can be that of an image or of a page",
+                "tags": [
+                    "discover"
+                ],
+                "summary": "List the images at a web address",
+                "operationId": "ReadImportPage",
+                "requestBody": {
+                    "$ref": "#/components/requestBodies/ImportLink"
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ImportPage"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/discover/review": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "List synced images that look like others and wait for a decision",
+                "operationId": "ListDiscoverReviews",
+                "parameters": [
+                    {
+                        "description": "Pagination cursor",
+                        "name": "cursor",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Limit results",
+                        "name": "limit",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "default": 20
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/DiscoverReview"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/discover/review/count": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Count the synced images that wait for a decision",
+                "operationId": "CountDiscoverReviews",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DiscoverReviewCount"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/discover/review/{id}": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "keep adds it next to the others, replace gives the most similar image this file, and skip leaves it out for good. Returns the image, or nothing if it was skipped.",
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Decide about a synced image that looks like others",
+                "operationId": "DecideDiscoverReview",
+                "parameters": [
+                    {
+                        "description": "Review ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DiscoverDecision"
+                            }
+                        }
+                    },
+                    "description": "Decision",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ImageMetadata"
+                                }
+                            }
+                        }
+                    },
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/discover/review/{id}/raw": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Get the file of an image that waits for a decision",
+                "operationId": "GetRawDiscoverReview",
+                "parameters": [
+                    {
+                        "description": "Review ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Image file",
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "application/octet-stream": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 }
@@ -1383,6 +1953,87 @@
                 }
             }
         },
+        "/discover/sources/{id}/items/{item}/image": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Remember that an uploaded image is an item of a source",
+                "operationId": "LinkDiscoverItem",
+                "parameters": [
+                    {
+                        "description": "Source ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "description": "Item ID",
+                        "name": "item",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DiscoverLinkRequest"
+                            }
+                        }
+                    },
+                    "description": "Image of the user",
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/discover/sources/{id}/items/{item}/raw": {
             "get": {
                 "security": [
@@ -1650,6 +2301,212 @@
                         "description": "Service Unavailable",
                         "content": {
                             "application/octet-stream": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/discover/sources/{id}/sync": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A sync adds new images of the source to the library of the user by itself. Images that the user deleted are not added again.",
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Start, change or pause the sync of a source",
+                "operationId": "PutDiscoverSync",
+                "parameters": [
+                    {
+                        "description": "Source ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DiscoverSyncRequest"
+                            }
+                        }
+                    },
+                    "description": "Settings",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DiscoverSync"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/discover/sources/{id}/sync/log": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "List what a sync did",
+                "operationId": "GetDiscoverSyncLog",
+                "parameters": [
+                    {
+                        "description": "Source ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "description": "Pagination cursor",
+                        "name": "cursor",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Limit results",
+                        "name": "limit",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "default": 20
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DiscoverSyncLog"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/discover/sources/{id}/sync/run": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Sync a source soon instead of at its next time",
+                "operationId": "RunDiscoverSync",
+                "parameters": [
+                    {
+                        "description": "Source ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "*/*": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 }
@@ -2188,7 +3045,7 @@
                         }
                     },
                     {
-                        "description": "Expression of prefix:, tag:, user:, board:, format:, resolution: and semantic: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_",
+                        "description": "Expression of prefix:, tag:, user:, board:, format:, resolution:, semantic:, source: and visibility: filters with !, &, | and parentheses, such as (tag:cat | user:bob) !prefix:pin_",
                         "name": "filter",
                         "in": "query",
                         "schema": {
@@ -2222,6 +3079,14 @@
                         "in": "query",
                         "schema": {
                             "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Only the images of the user who asks",
+                        "name": "library",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
                         }
                     },
                     {
@@ -2308,6 +3173,15 @@
                                         "items": {
                                             "type": "integer"
                                         }
+                                    },
+                                    "visibility": {
+                                        "description": "The default of the user if not given",
+                                        "type": "string",
+                                        "enum": [
+                                            "private",
+                                            "unlisted",
+                                            "public"
+                                        ]
                                     }
                                 },
                                 "required": [
@@ -4322,6 +5196,17 @@
                 "description": "username and password",
                 "required": true
             },
+            "ImportLink": {
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ImportLink"
+                        }
+                    }
+                },
+                "description": "Address",
+                "required": true
+            },
             "PostImageDuplicates": {
                 "content": {
                     "multipart/form-data": {
@@ -4491,6 +5376,17 @@
                     },
                     "name": {
                         "type": "string"
+                    },
+                    "search": {
+                        "description": "Search can only change on smart boards.",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/BoardSearch"
+                            }
+                        ]
+                    },
+                    "visibility": {
+                        "$ref": "#/components/schemas/access.Visibility"
                     }
                 }
             },
@@ -4506,6 +5402,22 @@
                     },
                     "name": {
                         "type": "string"
+                    },
+                    "search": {
+                        "description": "Search makes a smart board, which shows what matches among all images that its\nowner.",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/BoardSearch"
+                            }
+                        ]
+                    },
+                    "visibility": {
+                        "description": "Private, unlisted or public. The default of the user if empty.",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/access.Visibility"
+                            }
+                        ]
                     }
                 }
             },
@@ -4517,7 +5429,8 @@
                     "image_count",
                     "name",
                     "slug",
-                    "user_id"
+                    "user_id",
+                    "visibility"
                 ],
                 "properties": {
                     "description": {
@@ -4532,11 +5445,68 @@
                     "name": {
                         "type": "string"
                     },
+                    "search": {
+                        "description": "Only smart boards have a search. Images cannot be added to them.",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/BoardSearch"
+                            }
+                        ]
+                    },
                     "slug": {
                         "type": "string"
                     },
                     "user_id": {
                         "type": "integer"
+                    },
+                    "visibility": {
+                        "$ref": "#/components/schemas/access.Visibility"
+                    }
+                }
+            },
+            "BoardSearch": {
+                "type": "object",
+                "properties": {
+                    "filter": {
+                        "type": "string"
+                    },
+                    "prefix": {
+                        "type": "string"
+                    },
+                    "semantic": {
+                        "type": "string"
+                    },
+                    "tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "text": {
+                        "type": "string"
+                    },
+                    "username": {
+                        "type": "string"
+                    }
+                }
+            },
+            "DiscoverDecision": {
+                "type": "object",
+                "required": [
+                    "decision"
+                ],
+                "properties": {
+                    "decision": {
+                        "enum": [
+                            "keep",
+                            "replace",
+                            "skip"
+                        ],
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/discover.Decision"
+                            }
+                        ]
                     }
                 }
             },
@@ -4614,6 +5584,17 @@
                     }
                 }
             },
+            "DiscoverLinkRequest": {
+                "type": "object",
+                "required": [
+                    "image_id"
+                ],
+                "properties": {
+                    "image_id": {
+                        "type": "integer"
+                    }
+                }
+            },
             "DiscoverPage": {
                 "type": "object",
                 "required": [
@@ -4658,6 +5639,52 @@
                     }
                 }
             },
+            "DiscoverReview": {
+                "type": "object",
+                "required": [
+                    "format",
+                    "height",
+                    "id",
+                    "origin",
+                    "similar",
+                    "width"
+                ],
+                "properties": {
+                    "format": {
+                        "type": "string"
+                    },
+                    "height": {
+                        "type": "integer"
+                    },
+                    "id": {
+                        "type": "integer"
+                    },
+                    "origin": {
+                        "$ref": "#/components/schemas/ImageOrigin"
+                    },
+                    "similar": {
+                        "description": "The images it looks like, best match first. Empty if they were deleted.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ImageDuplicate"
+                        }
+                    },
+                    "width": {
+                        "type": "integer"
+                    }
+                }
+            },
+            "DiscoverReviewCount": {
+                "type": "object",
+                "required": [
+                    "count"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    }
+                }
+            },
             "DiscoverSaveRequest": {
                 "type": "object",
                 "required": [
@@ -4676,6 +5703,19 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "visibility": {
+                        "description": "If empty, private for a private source, and otherwise the default of the user.",
+                        "enum": [
+                            "private",
+                            "unlisted",
+                            "public"
+                        ],
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/access.Visibility"
+                            }
+                        ]
                     }
                 }
             },
@@ -4699,6 +5739,7 @@
                 "type": "object",
                 "required": [
                     "id",
+                    "private",
                     "provider",
                     "ref",
                     "title"
@@ -4711,11 +5752,23 @@
                     "id": {
                         "type": "integer"
                     },
+                    "private": {
+                        "description": "Not for everybody, such as a private chat. Its images are private by default.",
+                        "type": "boolean"
+                    },
                     "provider": {
                         "type": "string"
                     },
                     "ref": {
                         "type": "string"
+                    },
+                    "sync": {
+                        "description": "Missing if the source was never synced.",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/DiscoverSync"
+                            }
+                        ]
                     },
                     "title": {
                         "type": "string"
@@ -4737,6 +5790,195 @@
                         "description": "A name or link, as the user typed it.",
                         "type": "string",
                         "example": "https://t.me/wallpapers"
+                    }
+                }
+            },
+            "DiscoverSync": {
+                "type": "object",
+                "required": [
+                    "backfill",
+                    "board_id",
+                    "enabled",
+                    "exclude",
+                    "formats",
+                    "include",
+                    "last_error",
+                    "min_side",
+                    "next_at",
+                    "tags",
+                    "visibility"
+                ],
+                "properties": {
+                    "backfill": {
+                        "description": "Older images that are left to add.",
+                        "type": "integer"
+                    },
+                    "board_id": {
+                        "type": "integer"
+                    },
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "exclude": {
+                        "type": "string"
+                    },
+                    "formats": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "include": {
+                        "type": "string"
+                    },
+                    "last_at": {
+                        "type": "string"
+                    },
+                    "last_error": {
+                        "description": "Why the last run failed. Empty if it did not.",
+                        "type": "string"
+                    },
+                    "min_side": {
+                        "type": "integer"
+                    },
+                    "next_at": {
+                        "type": "string"
+                    },
+                    "tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "visibility": {
+                        "$ref": "#/components/schemas/access.Visibility"
+                    }
+                }
+            },
+            "DiscoverSyncEntry": {
+                "type": "object",
+                "required": [
+                    "at",
+                    "id",
+                    "origin",
+                    "reason",
+                    "status"
+                ],
+                "properties": {
+                    "at": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "integer"
+                    },
+                    "image_id": {
+                        "type": "integer"
+                    },
+                    "origin": {
+                        "$ref": "#/components/schemas/ImageOrigin"
+                    },
+                    "reason": {
+                        "description": "For dismissed: deleted, skipped. For filtered: include, exclude, format,\nsize. For failed, an error message.",
+                        "type": "string"
+                    },
+                    "status": {
+                        "enum": [
+                            "saved",
+                            "review",
+                            "dismissed",
+                            "filtered",
+                            "failed"
+                        ],
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/discover.Status"
+                            }
+                        ]
+                    }
+                }
+            },
+            "DiscoverSyncLog": {
+                "type": "object",
+                "required": [
+                    "counts",
+                    "entries"
+                ],
+                "properties": {
+                    "counts": {
+                        "description": "How many images were handled so far, by status.",
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "integer"
+                        }
+                    },
+                    "entries": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/DiscoverSyncEntry"
+                        }
+                    }
+                }
+            },
+            "DiscoverSyncRequest": {
+                "type": "object",
+                "required": [
+                    "board_id",
+                    "enabled",
+                    "exclude",
+                    "formats",
+                    "include",
+                    "min_side",
+                    "tags"
+                ],
+                "properties": {
+                    "backfill": {
+                        "description": "Adds this many of the newest images that are already there. Leave it out to\ngo on from where the sync is.",
+                        "type": "integer"
+                    },
+                    "board_id": {
+                        "description": "Board for the images, 0 for none.",
+                        "type": "integer"
+                    },
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "exclude": {
+                        "description": "The caption must not have any of these.",
+                        "type": "string"
+                    },
+                    "formats": {
+                        "description": "Formats such as jpg. Empty for all.",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "include": {
+                        "description": "Words separated by commas. The caption has to have one of these.",
+                        "type": "string"
+                    },
+                    "min_side": {
+                        "description": "Shortest allowed shorter side in pixels.",
+                        "type": "integer"
+                    },
+                    "tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "visibility": {
+                        "description": "The default of the user if empty.",
+                        "enum": [
+                            "private",
+                            "unlisted",
+                            "public"
+                        ],
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/access.Visibility"
+                            }
+                        ]
                     }
                 }
             },
@@ -4997,6 +6239,7 @@
                     "tags",
                     "uploaded_at",
                     "user_id",
+                    "visibility",
                     "width"
                 ],
                 "properties": {
@@ -5030,8 +6273,49 @@
                     "user_id": {
                         "type": "integer"
                     },
+                    "visibility": {
+                        "$ref": "#/components/schemas/access.Visibility"
+                    },
                     "width": {
                         "type": "integer"
+                    }
+                }
+            },
+            "ImageOrigin": {
+                "type": "object",
+                "required": [
+                    "added_at",
+                    "caption",
+                    "provider",
+                    "public",
+                    "title",
+                    "url"
+                ],
+                "properties": {
+                    "added_at": {
+                        "type": "string"
+                    },
+                    "caption": {
+                        "type": "string"
+                    },
+                    "posted_at": {
+                        "type": "string"
+                    },
+                    "provider": {
+                        "description": "Kind of the source, or url for an image that was added by its address.",
+                        "type": "string"
+                    },
+                    "public": {
+                        "description": "Everybody who sees the image also sees this origin.",
+                        "type": "boolean"
+                    },
+                    "title": {
+                        "description": "Name of the source.",
+                        "type": "string"
+                    },
+                    "url": {
+                        "description": "Address of the post. Empty if it has none.",
+                        "type": "string"
                     }
                 }
             },
@@ -5046,6 +6330,14 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "visibility": {
+                        "description": "Visibility is private, unlisted or public.",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/access.Visibility"
+                            }
+                        ]
                     }
                 }
             },
@@ -5129,6 +6421,86 @@
                         ]
                     },
                     "updated_at": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ImportImage": {
+                "type": "object",
+                "required": [
+                    "height",
+                    "url",
+                    "width"
+                ],
+                "properties": {
+                    "height": {
+                        "type": "integer"
+                    },
+                    "url": {
+                        "type": "string"
+                    },
+                    "width": {
+                        "description": "0 if the page does not tell.",
+                        "type": "integer"
+                    }
+                }
+            },
+            "ImportLink": {
+                "type": "object",
+                "required": [
+                    "url"
+                ],
+                "properties": {
+                    "url": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ImportOrigin": {
+                "type": "object",
+                "required": [
+                    "image_id",
+                    "url"
+                ],
+                "properties": {
+                    "image_id": {
+                        "type": "integer"
+                    },
+                    "page_title": {
+                        "type": "string"
+                    },
+                    "page_url": {
+                        "description": "The page that the image was found on, if any.",
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ImportPage": {
+                "type": "object",
+                "required": [
+                    "feed",
+                    "images",
+                    "title",
+                    "url"
+                ],
+                "properties": {
+                    "feed": {
+                        "description": "Address of the RSS or Atom feed of the page. Empty if it has none.",
+                        "type": "string"
+                    },
+                    "images": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ImportImage"
+                        }
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "url": {
                         "type": "string"
                     }
                 }
@@ -5275,6 +6647,7 @@
             "UserDataResponse": {
                 "type": "object",
                 "required": [
+                    "default_visibility",
                     "id",
                     "joined_at",
                     "picture_url",
@@ -5282,6 +6655,14 @@
                     "username"
                 ],
                 "properties": {
+                    "default_visibility": {
+                        "description": "Visibility of new images and boards.",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/access.Visibility"
+                            }
+                        ]
+                    },
                     "id": {
                         "type": "integer"
                     },
@@ -5298,6 +6679,51 @@
                         "type": "string"
                     }
                 }
+            },
+            "access.Visibility": {
+                "type": "string",
+                "enum": [
+                    "private",
+                    "unlisted",
+                    "public"
+                ],
+                "x-enum-varnames": [
+                    "Private",
+                    "Unlisted",
+                    "Public"
+                ]
+            },
+            "discover.Decision": {
+                "type": "string",
+                "enum": [
+                    "keep",
+                    "replace",
+                    "skip"
+                ],
+                "x-enum-varnames": [
+                    "Keep",
+                    "Replace",
+                    "Skip"
+                ]
+            },
+            "discover.Status": {
+                "type": "string",
+                "enum": [
+                    "saved",
+                    "review",
+                    "dismissed",
+                    "filtered",
+                    "older",
+                    "failed"
+                ],
+                "x-enum-varnames": [
+                    "Saved",
+                    "Review",
+                    "Dismissed",
+                    "Filtered",
+                    "Older",
+                    "Failed"
+                ]
             },
             "profile.LoginStatus": {
                 "type": "string",
@@ -5328,6 +6754,14 @@
             "user.UserPatchRequest": {
                 "type": "object",
                 "properties": {
+                    "default_visibility": {
+                        "description": "DefaultVisibility of new images and boards: private, unlisted or public.",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/access.Visibility"
+                            }
+                        ]
+                    },
                     "picture_url": {
                         "type": "string"
                     },

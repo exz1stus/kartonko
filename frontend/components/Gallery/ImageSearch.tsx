@@ -4,7 +4,7 @@ import { useDebouncedCallback } from "use-debounce";
 import { LoaderCircle, Search, X } from "lucide-react";
 import { useTranslations } from "@/contexts/LocaleContext";
 import ProfileImage from "@/components/ProfileImage";
-import useFilterValues, { FilterValue, ListedKey } from "@/hooks/useFilterValues";
+import useFilterValues, { FilterValue, isListed, ListedKey } from "@/hooks/useFilterValues";
 import { canDropImage, prepareDroppedImage, SimilarImage } from "@/lib/image/similar";
 import { SearchQuery } from "@/lib/query";
 import {
@@ -70,7 +70,7 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
     const active = activeTerm(draft);
     const typed = active?.value ?? "";
     // Tags, users and boards are listed right away, images once a name is started.
-    const listedKey = open && active && active.key !== "semantic" && (active.key !== "prefix" || typed) ? active.key : null;
+    const listedKey = open && active && isListed(active.key) && (active.key !== "prefix" || typed) ? active.key : null;
     const { values, settled } = useFilterValues(listedKey, typed);
 
     const used = new Set(filters.map((filter) => formatFilter(filter)));

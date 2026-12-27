@@ -7,10 +7,11 @@ import { isModerator } from "@/lib/user/user";
 import {
     EditableName,
     EditableTags,
+    EditableVisibility,
     EditImageButtons,
     ImageEditorProvider,
 } from "./EditImage";
-import { getUser } from "@/lib/api/generated/server";
+import { getUser, listImageOrigins } from "@/lib/api/generated/server";
 import { getLoggedUser } from "@/lib/user/user.server";
 import { ImageMetadata, UserDataResponse } from "@/lib/api/generated/model";
 import AddToBoard from "@/components/Boards/AddToBoard";
@@ -19,6 +20,10 @@ import EmbeddingStatus from "@/components/EmbeddingStatus";
 import ProcessingStatus from "@/components/ProcessingStatus";
 import ImageActions from "@/components/ImageActions";
 import CopyHash from "@/components/CopyHash";
+import ImageOrigins from "@/components/ImageOrigins";
+import VisibilityBadge from "@/components/VisibilityBadge";
+import { skipsOptimizer } from "@/lib/visibility";
+import { tagPath } from "@/lib/image/imagePath";
 
 interface Props {
     image: ImageMetadata;
@@ -48,12 +53,15 @@ const Uploader = ({ user, time }: { user: UserDataResponse; time: string }) => (
 );
 
 const ImageContent: React.FC<Props> = async ({ image }) => {
-    const [user, imageOwner] = await Promise.all([
+    const [user, imageOwner, origins] = await Promise.all([
         getLoggedUser(),
         getUser(image.user_id).catch(() => null),
+        listImageOrigins(image.id).catch(() => []),
     ]);
     const moderator = !!user && isModerator(user);
     const canEdit = moderator || user?.id === image.user_id;
+    // Everything else about an unlisted image is only for its owner.
+    const reachable = image.visibility !== "unlisted" || user?.id === image.user_id;
     const tags = image.tags ?? [];
 
     // By hash, so the picture keeps working while the image is being renamed.
@@ -68,6 +76,7 @@ const ImageContent: React.FC<Props> = async ({ image }) => {
                     alt=""
                     aria-hidden="true"
                     fill
+                    unoptimized={skipsOptimizer(image)}
                     sizes="320px"
                     className="opacity-25 blur-3xl scale-125 object-cover pointer-events-none"
                 />
@@ -77,6 +86,7 @@ const ImageContent: React.FC<Props> = async ({ image }) => {
                     width={image.width}
                     height={image.height}
                     priority
+                    unoptimized={skipsOptimizer(image)}
                     className="relative shadow-2xl rounded-lg w-auto max-w-full h-auto max-h-[70svh] lg:max-h-full object-contain"
                 />
             </div>
@@ -92,8 +102,10 @@ const ImageContent: React.FC<Props> = async ({ image }) => {
                         {imageOwner && (
                             <Uploader user={imageOwner} time={image.uploaded_at} />
                         )}
+                        <EditableVisibility><VisibilityBadge visibility={image.visibility} /></EditableVisibility>
                         <ImageActions
-                            imageId={image.id}
+                            image={image}
+                            canSearch={reachable}
                             source={`${source}/raw`}
                             filename={image.filename || `image_${image.id}`}
                             format={image.format}
@@ -113,7 +125,7 @@ const ImageContent: React.FC<Props> = async ({ image }) => {
                                     {tags.map((tag) => (
                                         <li key={tag} className="max-w-full">
                                             <Link
-                                                href={`/?tag=${encodeURIComponent(tag)}`}
+                                                href={tagPath(tag)}
                                                 className="block bg-surface-20 hover:bg-surface-30 px-3 py-1 rounded-full text-sm truncate transition-colors"
                                             >
                                                 {tag}
@@ -129,6 +141,8 @@ const ImageContent: React.FC<Props> = async ({ image }) => {
                         </EditableTags>
                     </section>
 
+                    <ImageOrigins origins={origins} />
+
                     <section className="flex flex-col gap-2">
                         <SectionTitle>
                             <ImageMetadataLabels kind="details" />
@@ -141,7 +155,7 @@ const ImageContent: React.FC<Props> = async ({ image }) => {
                             <dt>SHA-256</dt>
                             <dd><CopyHash hash={image.hash} /></dd>
                         </dl>
-                        {!moderator && (
+                        {!moderator && reachable && (
                             <EmbeddingStatus
                                 key={image.hash}
                                 imageId={image.id}
@@ -150,9 +164,9 @@ const ImageContent: React.FC<Props> = async ({ image }) => {
                         )}
                     </section>
 
-                    {moderator && <ProcessingStatus key={image.hash} imageId={image.id} />}
+                    {moderator && reachable && <ProcessingStatus key={image.hash} imageId={image.id} />}
 
-                    {user && <AddToBoard imageId={image.id} />}
+                    {user && reachable && <AddToBoard imageId={image.id} />}
                     {canEdit && <EditImageButtons />}
                 </aside>
             </ImageEditorProvider>

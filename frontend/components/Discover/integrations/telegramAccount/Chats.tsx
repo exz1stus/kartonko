@@ -5,7 +5,7 @@ import { Check, Plus, Search } from "lucide-react";
 import { useTranslations } from "@/contexts/LocaleContext";
 import { listDiscoverTelegramChats, postDiscoverSource } from "@/lib/api/generated/client";
 import { DiscoverTelegramChat, ListDiscoverTelegramChatsProvider } from "@/lib/api/generated/model";
-import { list, rowButton } from "../../styles";
+import { list, rowButton } from "@/components/controls";
 import { originOf } from "..";
 import { ProviderFormProps } from "../types";
 

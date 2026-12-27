@@ -11,7 +11,7 @@ import {
     postDiscoverTelegramPassword,
 } from "@/lib/api/generated/client";
 import { DiscoverTelegramProfile } from "@/lib/api/generated/model";
-import { dangerButton, primaryButton, secondaryButton } from "../../styles";
+import { dangerButton, primaryButton, secondaryButton } from "@/components/controls";
 import { AccountFormProps } from "../types";
 
 /** How often to look what is needed next. The code is scanned on another device. */

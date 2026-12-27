@@ -14,13 +14,13 @@ import { sanitizeName } from "@/lib/sanitizeName";
 // and separate filters all have to match. Between tags a comma means `&`.
 // Values with spaces or operators are quoted. Everything else is plain text.
 // The backend reads the same language in backend/internal/image/filter.go.
-export const filterKeys = ["prefix", "tag", "user", "board", "format", "resolution", "semantic"] as const;
+export const filterKeys = ["prefix", "tag", "user", "board", "format", "resolution", "semantic", "source", "visibility"] as const;
 export type FilterKey = (typeof filterKeys)[number];
 
 /** Filters that have no query parameter of their own. */
-const expressionKeys: readonly FilterKey[] = ["board", "format", "resolution"];
+const expressionKeys: readonly FilterKey[] = ["board", "format", "resolution", "source", "visibility"];
 /** Filters with one value per image, where a new value replaces the old one. */
-const singleKeys: readonly FilterKey[] = ["prefix", "user", "format"];
+const singleKeys: readonly FilterKey[] = ["prefix", "user", "format", "visibility"];
 
 export interface Term {
     key: FilterKey;
@@ -70,7 +70,10 @@ function normalizeValue(key: FilterKey, raw: string): string {
             return normalizeResolution(value);
         case "semantic":
             return (quoted ? value : value.replace(/_/g, " ")).trim();
+        case "visibility":
+            return value.trim().toLowerCase();
         case "user":
+        case "source":
             return value.trim();
     }
 }
@@ -343,4 +346,10 @@ export function fromQuery(query: SearchQuery): { filters: Filter[]; draft: Draft
     if (query.filter) filters.push(...extractFilters({ value: query.filter, caret: 0 }, true).filters);
     const value = query.text ?? "";
     return { filters, draft: { value, caret: value.length } };
+}
+
+/** Writes a search the way it is typed. */
+export function describeQuery(query: SearchQuery): string {
+    const { filters, draft } = fromQuery(query);
+    return [...filters.map((filter) => formatFilter(filter)), draft.value].filter(Boolean).join(" ");
 }

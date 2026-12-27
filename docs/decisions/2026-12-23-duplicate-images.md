@@ -34,3 +34,5 @@ memes:
   goes into the features of the stored images, so the embedding service keeps
   those of the last 300 in memory. The backend sends hashes first and only the
   files that are missing after that.
+
+**Later:** Private images of others are left out since `2026-12-27-library-visibility.md`.

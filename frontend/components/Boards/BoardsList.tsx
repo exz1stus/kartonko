@@ -3,19 +3,23 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FolderPlus, Images, Search } from "lucide-react";
+import { FolderPlus, FolderSearch, Images, Search } from "lucide-react";
 import { useDebounce } from "use-debounce";
 import {
     listBoards,
     postBoard,
 } from "@/lib/api/generated/client";
-import { BoardResponse } from "@/lib/api/generated/model";
+import { AccessVisibility, BoardResponse } from "@/lib/api/generated/model";
 import { useAuth } from "@/contexts/AuthContext";
 import useInfiniteScroll from "@/hooks/useInfiniteScroll";
 import Scrollbar from "@/components/template/Scrollbar";
 import ImageDropTarget from "@/components/Gallery/ImageDropTarget";
 import { addImagesToBoard } from "@/lib/image/addImagesToBoard";
 import { toast } from "sonner";
+import { ImageSearch } from "@/components/Gallery/ImageSearch";
+import VisibilityBadge from "@/components/VisibilityBadge";
+import VisibilitySelect from "@/components/VisibilitySelect";
+import { boardSearchOf, isQueryEmpty, SearchQuery } from "@/lib/query";
 import BoardPreview from "@/components/Boards/BoardPreview";
 import { useTranslations } from "@/contexts/LocaleContext";
 
@@ -32,6 +36,9 @@ export default function BoardsList({
     const [creating, setCreating] = useState(false);
     const [mine, setMine] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [visibility, setVisibility] = useState<AccessVisibility | null>(null);
+    const [smart, setSmart] = useState(false);
+    const [smartSearch, setSmartSearch] = useState<SearchQuery>({});
     const [createError, setCreateError] = useState<string | null>(null);
     const fetchPage = useCallback(
         (
@@ -68,6 +75,8 @@ export default function BoardsList({
             const board = await postBoard({
                 name,
                 description: String(form.get("description") ?? "").trim(),
+                visibility: visibility ?? undefined,
+                search: smart ? boardSearchOf(smartSearch) : undefined,
             });
             router.push(`/board/${encodeURIComponent(board.slug)}`);
         } catch (cause) {
@@ -134,6 +143,15 @@ export default function BoardsList({
                                     className="bg-surface-10 px-3 py-2 border border-surface-30 focus:border-primary-0 rounded-lg outline-none"
                                 />
                             </label>
+                            <VisibilitySelect board value={visibility ?? user?.default_visibility ?? "public"} onChange={setVisibility} />
+                            <div className="space-y-2 text-sm">
+                                <label className="flex items-center gap-2">
+                                    <input type="checkbox" checked={smart} onChange={(event) => setSmart(event.target.checked)} />
+                                    {t("boards.smart")}
+                                </label>
+                                <p className="text-muted-foreground text-xs">{t("boards.smartHelp")}</p>
+                            </div>
+                            {smart && <ImageSearch onQueryChange={setSmartSearch} className="sm:col-span-2" />}
                             {createError && (
                                 <p
                                     role="alert"
@@ -144,7 +162,7 @@ export default function BoardsList({
                             )}
                             <div className="flex gap-2 sm:col-span-2">
                                 <button
-                                    disabled={saving}
+                                    disabled={saving || (smart && isQueryEmpty(smartSearch))}
                                     className="bg-primary-0 disabled:opacity-50 px-4 py-2 rounded-lg text-primary-foreground"
                                 >
                                     {saving ? t("boards.creating") : t("boards.create")}
@@ -190,7 +208,7 @@ export default function BoardsList({
                 <div className="space-y-6 mx-auto px-4 sm:px-8 py-6 max-w-6xl">
                     <div className="gap-4 grid">
                     {items.map((board) => (
-                        <ImageDropTarget key={board.id} onDropImages={user && (user.id === board.user_id || user.privilege === "Moderator") ? (ids) => void addDraggedImages(board, ids) : undefined} className="rounded-2xl">
+                        <ImageDropTarget key={board.id} onDropImages={user && !board.search && (user.id === board.user_id || user.privilege === "Moderator") ? (ids) => void addDraggedImages(board, ids) : undefined} className="rounded-2xl">
                             <Link
                                 href={`/board/${encodeURIComponent(board.slug)}`}
                                 className={`content-card group grid gap-4 rounded-2xl border border-surface-20 p-3 transition hover:border-primary-0/60 focus-visible:outline-2 focus-visible:outline-primary-0 ${board.image_count === 0 ? "content-card-muted" : "sm:grid-cols-[minmax(0,1fr)_minmax(320px,55%)] sm:items-center"}`}
@@ -212,10 +230,11 @@ export default function BoardsList({
                                         </p>
                                     )}
                                     <p
-                                        className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"
+                                        className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground"
                                     >
-                                        <Images size={16} /> {board.image_count}{" "}
-                                        {board.image_count === 1 ? t("common.image") : t("common.images")}
+                                        <span className="inline-flex items-center gap-2"><Images size={16} /> {board.image_count} {board.image_count === 1 ? t("common.image") : t("common.images")}</span>
+                                        {board.search && <span className="inline-flex items-center gap-1"><FolderSearch size={16} /> {t("boards.smart")}</span>}
+                                        {board.visibility !== "public" && <VisibilityBadge visibility={board.visibility} />}
                                     </p>
                                 </div>
                             </Link>

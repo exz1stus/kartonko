@@ -7,6 +7,7 @@ import { getImageByHash } from "@/lib/api/generated/client";
 import ApiError from "@/lib/api/error";
 import { ImageMetadata } from "@/lib/api/generated/model";
 import pLimit from "p-limit";
+import { fileOrigin, setFileOrigin } from "./fileOrigins";
 
 export function sanitizeNames(files: File[]): File[] {
     return files.map((file) => {
@@ -22,10 +23,13 @@ export function sanitizeNames(files: File[]): File[] {
         const cleanBaseName = sanitizeName(baseName);
         const cleanName = `${cleanBaseName}${extension}`;
         if (cleanName === file.name) return file;
-        return new File([file], cleanName, {
+        const renamed = new File([file], cleanName, {
             type: file.type,
             lastModified: file.lastModified,
         });
+        const origin = fileOrigin(file);
+        if (origin) setFileOrigin(renamed, origin);
+        return renamed;
     });
 }
 export function sanitizeFormats(files: File[]): File[] {
@@ -39,6 +43,8 @@ export function sanitizeFormats(files: File[]): File[] {
 export async function checkForHashes(
     files: File[],
     onProgress: (completed: number) => void,
+    /** Images that others share by link do not count, because the user should not learn of them. */
+    userId?: number,
 ): Promise<{ ready: File[]; existing: ImageMetadata[] }> {
     let completed = 0;
 
@@ -47,7 +53,8 @@ export async function checkForHashes(
             try {
                 const hash = await hashFile(file);
                 try {
-                    return { file, hash, existing: await getImageByHash(hash) };
+                    const image = await getImageByHash(hash);
+                    return { file, hash, existing: image.visibility === "public" || image.user_id === userId ? image : null };
                 } catch (error) {
                     if (error instanceof ApiError && error.status === 404) return { file, hash, existing: null };
                     throw error;

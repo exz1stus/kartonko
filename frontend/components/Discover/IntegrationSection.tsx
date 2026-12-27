@@ -3,7 +3,7 @@
 import { ChevronRight } from "lucide-react";
 import { useTranslations } from "@/contexts/LocaleContext";
 import { Account, Integration, Provider } from "./integrations/types";
-import { list, primaryButton, rowButton, secondaryButton } from "./styles";
+import { list, primaryButton, rowButton, secondaryButton } from "@/components/controls";
 
 interface Props {
     integration: Integration;

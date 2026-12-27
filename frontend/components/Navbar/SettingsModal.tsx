@@ -7,6 +7,10 @@ import { extractPalette } from "@/lib/image/extractPalette";
 import { contrastColor, derivePalette, derivedTokens, isHexColor, paletteAliases, paletteCssVariables, themeFromImage, type ImageTheme, type PaletteToken } from "@/lib/theme/imageTheme";
 import { OPEN_APPEARANCE_SETTINGS_EVENT } from "@/lib/settingsEvents";
 import { useTranslations } from "@/contexts/LocaleContext";
+import { useAuth } from "@/contexts/AuthContext";
+import VisibilitySelect from "@/components/VisibilitySelect";
+import { patchUser } from "@/lib/api/generated/client";
+import type { AccessVisibility } from "@/lib/api/generated/model";
 import { useTheme } from "next-themes";
 import { Check, Image as ImageIcon, Settings, X } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -170,6 +174,17 @@ async function clearBackgroundImage() {
 export default function SettingsModal() {
     const { theme, resolvedTheme, setTheme } = useTheme();
     const { language, setLanguage, t } = useTranslations();
+    const { user, updateUser } = useAuth();
+    const [visibilityError, setVisibilityError] = useState<string | null>(null);
+    const saveVisibility = async (visibility: AccessVisibility) => {
+        if (!user) return;
+        setVisibilityError(null);
+        try {
+            updateUser(await patchUser(user.id, { default_visibility: visibility }));
+        } catch (error) {
+            setVisibilityError(error instanceof Error ? error.message : String(error));
+        }
+    };
     const [shown, setShown] = useState(false);
     const [activeTab, setActiveTab] = useState<"general" | "appearance">(
         "general",
@@ -807,6 +822,12 @@ export default function SettingsModal() {
                                             {t("settings.language.help")}
                                         </span>
                                     </label>
+                                )}
+                                {activeTab === "general" && user && (
+                                    <div>
+                                        <VisibilitySelect value={user.default_visibility} onChange={(visibility) => void saveVisibility(visibility)} label={t("settings.visibility")} />
+                                        {visibilityError && <p role="alert" className="mt-1 text-red-500 text-sm">{visibilityError}</p>}
+                                    </div>
                                 )}
                             </div>
                         </section>

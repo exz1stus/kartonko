@@ -17,12 +17,14 @@ type Handler interface {
 	RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterGroup)
 }
 
-func (api *Api) InitRoutes(authMiddleware gin.HandlerFunc) {
+func (api *Api) InitRoutes(identify, authMiddleware gin.HandlerFunc) {
 	api.router = gin.Default()
 	r := api.router
 
 	r.Use(cors.New(cors.Config{
 		AllowOrigins: []string{env.GetEnvString("FRONTEND_ORIGIN"), env.GetEnvString("API_ORIGIN"), extensionOrigin},
+		// The frontend passes requests on from its own address, whatever that is.
+		AllowOriginWithContextFunc: isSameOrigin,
 		// Only makes the scheme valid above, other extensions stay forbidden.
 		AllowBrowserExtensions: true,
 		AllowMethods:           []string{"GET", "POST", "OPTIONS"},
@@ -33,6 +35,7 @@ func (api *Api) InitRoutes(authMiddleware gin.HandlerFunc) {
 	}))
 
 	r.Use(HeadBypassMiddleware)
+	r.Use(identify)
 
 	protected := r.Group("/", authMiddleware)
 

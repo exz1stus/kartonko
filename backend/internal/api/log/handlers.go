@@ -31,8 +31,8 @@ func (h *Handler) RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterG
 }
 
 type groupedLogService interface {
-	GetGroups(cursor, limit int) ([]logpkg.GroupResponse, error)
-	GetGroupEntries(groupID uint) ([]logpkg.EntryResponse, error)
+	GetGroups(viewerID uint, cursor, limit int) ([]logpkg.GroupResponse, error)
+	GetGroupEntries(viewerID, groupID uint) ([]logpkg.EntryResponse, error)
 }
 
 // GetAuditLogGroups godoc
@@ -57,7 +57,7 @@ func (h *Handler) GetAuditLogGroups(c *gin.Context) {
 		if err != nil {
 			return err
 		}
-		groups, err := service.GetGroups(cursor, limit)
+		groups, err := service.GetGroups(actor.ID, cursor, limit)
 		if err != nil {
 			return err
 		}
@@ -87,7 +87,7 @@ func (h *Handler) GetAuditLogGroupEntries(c *gin.Context) {
 		if err != nil || id == 0 {
 			return errors.ErrBadRequest
 		}
-		entries, err := service.GetGroupEntries(uint(id))
+		entries, err := service.GetGroupEntries(actor.ID, uint(id))
 		if err != nil {
 			return err
 		}
@@ -141,7 +141,7 @@ func (h *Handler) GetAuditLogEntries(c *gin.Context) {
 			return errors.ErrPermissionDenied
 		}
 		helpers.HandleList(c, func(cursor, limit int) ([]logpkg.EntryResponse, error) {
-			entries, err := h.logService.GetEntries(cursor, limit)
+			entries, err := h.logService.GetEntries(actor.ID, cursor, limit)
 			if err != nil {
 				return nil, err
 			}

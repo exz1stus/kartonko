@@ -18,6 +18,8 @@ import {
 } from "@/lib/api/generated/client";
 import { Button } from "@/components/ui/button";
 import { useDialog } from "@/contexts/AlertDialogContext";
+import VisibilitySelect from "@/components/VisibilitySelect";
+import { AccessVisibility } from "@/lib/api/generated/model/accessVisibility";
 import TagSelector from "@/components/Tags/TagSelector";
 import { imagePath } from "@/lib/image/imagePath";
 import { sanitizeName } from "@/lib/sanitizeName";
@@ -28,6 +30,8 @@ interface ImageEditor {
     editing: boolean;
     pending: boolean;
     filename: string;
+    visibility: AccessVisibility;
+    setVisibility: (visibility: AccessVisibility) => void;
     tags: string[];
     newTags: string[];
     setFilename: (filename: string) => void;
@@ -60,6 +64,7 @@ export const ImageEditorProvider = ({
     const confirm = useDialog();
     const [editing, setEditing] = useState(false);
     const [filename, setFilename] = useState(image.filename);
+    const [visibility, setVisibility] = useState(image.visibility);
     const [tags, setTags] = useState(image.tags ?? []);
     const [newTags, setNewTags] = useState<string[]>([]);
     const [requesting, setRequesting] = useState(false);
@@ -68,6 +73,7 @@ export const ImageEditorProvider = ({
 
     const start = () => {
         setFilename(image.filename);
+        setVisibility(image.visibility);
         setTags(image.tags ?? []);
         setNewTags([]);
         setEditing(true);
@@ -86,7 +92,7 @@ export const ImageEditorProvider = ({
             if (nextFilename && nextFilename !== image.filename) {
                 try {
                     const existing = await getImageByName(nextFilename);
-                    if (existing.id !== image.id) {
+                    if (existing.id !== image.id && existing.user_id === image.user_id) {
                         throw new Error(
                             t("image.nameExists", { name: nextFilename }),
                         );
@@ -117,7 +123,7 @@ export const ImageEditorProvider = ({
 
             const updated = await patchImage(
                 image.id,
-                { filename: nextFilename, tags: tags.concat(newTags) },
+                { filename: nextFilename, tags: tags.concat(newTags), visibility },
                 { credentials: "include" },
             );
             // The inputs stay until the new data is there, so the old name
@@ -178,6 +184,8 @@ export const ImageEditorProvider = ({
                 editing,
                 pending,
                 filename,
+                visibility,
+                setVisibility,
                 tags,
                 newTags,
                 setFilename,
@@ -218,6 +226,12 @@ export const EditableName = ({ children }: { children: ReactNode }) => {
             }}
         />
     );
+};
+
+/** Shows who can see the image (children), or the choice while editing. */
+export const EditableVisibility = ({ children }: { children: ReactNode }) => {
+    const { editing, pending, visibility, setVisibility } = useImageEditor();
+    return editing ? <VisibilitySelect value={visibility} onChange={setVisibility} disabled={pending} /> : children;
 };
 
 /** Shows the tags (children), or their input while editing. */

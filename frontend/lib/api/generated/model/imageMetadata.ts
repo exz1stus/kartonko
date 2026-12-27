@@ -5,6 +5,7 @@
  * kartonko web server
  * OpenAPI spec version: 1.0
  */
+import type { AccessVisibility } from './accessVisibility';
 
 export interface ImageMetadata {
   embedding_status: string;
@@ -16,5 +17,6 @@ export interface ImageMetadata {
   tags: string[];
   uploaded_at: string;
   user_id: number;
+  visibility: AccessVisibility;
   width: number;
 }

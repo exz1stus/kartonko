@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"time"
 
+	"server/internal/access"
 	imageapi "server/internal/api/image"
 	"server/internal/discover"
 	"server/internal/discover/telegram/profile"
@@ -35,10 +36,14 @@ type SourceResponse struct {
 	Title    string `json:"title"`
 	// The source that shows the same images and is used instead, if any.
 	DuplicateOf uint `json:"duplicate_of,omitempty" validate:"optional"`
+	// Not for everybody, such as a private chat. Its images are private by default.
+	Private bool `json:"private"`
+	// Missing if the source was never synced.
+	Sync *SyncResponse `json:"sync,omitempty" validate:"optional"`
 } // @name DiscoverSource
 
-func newSourceResponse(source *discover.Source) SourceResponse {
-	return SourceResponse{ID: source.ID, Provider: source.Provider, Ref: source.Ref, Title: source.Title, DuplicateOf: source.DuplicateOf}
+func (h *Handler) newSourceResponse(source *discover.Source) SourceResponse {
+	return SourceResponse{Private: h.service.Secret(source), ID: source.ID, Provider: source.Provider, Ref: source.Ref, Title: source.Title, DuplicateOf: source.DuplicateOf}
 }
 
 type TelegramLinkResponse struct {
@@ -145,6 +150,8 @@ type SaveRequest struct {
 	Tags []string `json:"tags"`
 	// Similar images that the user says are different.
 	NotDuplicateOf []uint `json:"not_duplicate_of,omitempty" validate:"optional"`
+	// If empty, private for a private source, and otherwise the default of the user.
+	Visibility access.Visibility `json:"visibility,omitempty" validate:"optional" enums:"private,unlisted,public"`
 } // @name DiscoverSaveRequest
 
 type SaveResponse struct {

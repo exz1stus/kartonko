@@ -4,20 +4,28 @@ import (
 	"context"
 	stderrors "errors"
 	"fmt"
+	"server/internal/access"
 	"server/internal/errors"
 	"server/internal/ranking"
 	"server/internal/tag"
+	"slices"
 	"strings"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
+// ImageRepository only returns images that the viewer in the context may see, see
+// package access. Images are listed if they are public or belong to the viewer.
 type ImageRepository interface {
 	WithTx(tx *gorm.DB) ImageRepository
 
 	Create(ctx context.Context, image *ImageMetadata) error
 
 	Get(ctx context.Context, id uint) (*ImageMetadata, error)
+	// GetByName and GetByHash prefer the image of the viewer, because several
+	// users can have the same one. A hash cannot be guessed, so GetByHash is the
+	// link to an unlisted image.
 	GetByName(ctx context.Context, name string) (*ImageMetadata, error)
 	GetByHash(ctx context.Context, hash string) (*ImageMetadata, error)
 
@@ -30,18 +38,24 @@ type ImageRepository interface {
 
 	Search(ctx context.Context, query *Query) ([]ImageMetadata, error)
 	// FilterIDs returns those of ids that match the filters of query, in no
-	// particular order. Cursor and limit are ignored.
+	// particular order. Nil stands for all images. Cursor and limit are ignored.
 	FilterIDs(ctx context.Context, query *Query, ids []uint) ([]uint, error)
 	// MatchCandidates returns images whose name or tags resemble any of the
 	// words. It is a coarse filter for ranking.Rank.
 	MatchCandidates(ctx context.Context, words []string) ([]ranking.Candidate, error)
 	Count(ctx context.Context, query *Query) (int64, error)
 
-	ExistsByHash(ctx context.Context, hash string) (bool, error)
-	ExistsByName(ctx context.Context, name string) (bool, error)
+	// ExistsByHash and ExistsByName look among the images of one user.
+	ExistsByHash(ctx context.Context, userID uint, hash string) (bool, error)
+	ExistsByName(ctx context.Context, userID uint, name string) (bool, error)
+	// FileInUse tells whether an image of anybody has this file.
+	FileInUse(ctx context.Context, hash string) (bool, error)
+	// WasDeleted tells whether a user has deleted this image or one that looks
+	// the same, and has no copy of it.
+	WasDeleted(ctx context.Context, userID uint, hash string, perceptualHash int64) (bool, error)
 
-	// Fingerprints returns all images, newest first, with only the ID, the
-	// perceptual hash and the embedding status.
+	// Fingerprints returns the images of the viewer, newest first, with only the
+	// ID, the perceptual hash and the embedding status.
 	Fingerprints(ctx context.Context) ([]ImageMetadata, error)
 	SetPerceptualHash(ctx context.Context, id uint, hash int64) error
 
@@ -61,14 +75,26 @@ func (r *imageRepository) WithTx(tx *gorm.DB) ImageRepository {
 	return NewImageRepository(tx)
 }
 
+func (r *imageRepository) listed(ctx context.Context) *gorm.DB {
+	condition, args := access.Listed(ctx, "image_metadata")
+	return r.db.WithContext(ctx).Where(condition, args...)
+}
+
+// ownFirst needs Take, because First would replace the order.
+func ownFirst(ctx context.Context, db *gorm.DB) *gorm.DB {
+	return db.Order(clause.OrderBy{Expression: clause.Expr{
+		SQL: "CASE WHEN image_metadata.user_id = ? THEN 0 ELSE 1 END, image_metadata.id", Vars: []any{access.From(ctx).UserID},
+	}})
+}
+
 func (r *imageRepository) Create(ctx context.Context, image *ImageMetadata) error {
 	return r.db.WithContext(ctx).Create(image).Error
 }
 
 func (r *imageRepository) Update(ctx context.Context, image *ImageMetadata) error {
-	// The name is all that can change. It is selected, because Updates skips
+	// These are all that can change. They are selected, because Updates skips
 	// empty fields otherwise, and a name can be removed.
-	err := r.db.WithContext(ctx).Select("filename").Updates(image).Error
+	err := r.db.WithContext(ctx).Select("filename", "visibility").Updates(image).Error
 	if stderrors.Is(err, gorm.ErrDuplicatedKey) {
 		return errors.ErrDuplicateName
 	}
@@ -83,7 +109,7 @@ func (r *imageRepository) UpdateFile(ctx context.Context, image *ImageMetadata) 
 
 func (r *imageRepository) Get(ctx context.Context, id uint) (*ImageMetadata, error) {
 	var image ImageMetadata
-	err := r.db.WithContext(ctx).Preload("Tags").Where("id = ?", id).First(&image).Error
+	err := r.listed(ctx).Preload("Tags").Where("id = ?", id).First(&image).Error
 	return &image, err
 }
 
@@ -92,19 +118,20 @@ func (r *imageRepository) GetByName(ctx context.Context, name string) (*ImageMet
 		return nil, gorm.ErrRecordNotFound // Many images can have no name.
 	}
 	var image ImageMetadata
-	err := r.db.WithContext(ctx).Preload("Tags").Where("filename = ?", name).First(&image).Error
+	err := ownFirst(ctx, r.listed(ctx).Preload("Tags").Where("filename = ?", name)).Take(&image).Error
 	return &image, err
 }
 
 func (r *imageRepository) GetByHash(ctx context.Context, hash string) (*ImageMetadata, error) {
 	var image ImageMetadata
-	err := r.db.WithContext(ctx).Preload("Tags").Where("hash = ?", hash).First(&image).Error
+	condition, args := access.Linked(ctx, "image_metadata")
+	err := ownFirst(ctx, r.db.WithContext(ctx).Preload("Tags").Where(condition, args...).Where("hash = ?", hash)).Take(&image).Error
 	return &image, err
 }
 
 func (r *imageRepository) Search(ctx context.Context, query *Query) ([]ImageMetadata, error) {
 	var images []ImageMetadata
-	db := r.db.WithContext(ctx).Model(&ImageMetadata{}).Order("image_metadata.id desc")
+	db := r.listed(ctx).Model(&ImageMetadata{}).Order("image_metadata.id desc")
 
 	db = applyFilters(db, query)
 
@@ -129,7 +156,7 @@ func (r *imageRepository) FilterIDs(ctx context.Context, query *Query, ids []uin
 	filters.Limit = 0
 
 	matching := make([]uint, 0, len(ids))
-	err := applyFilters(r.db.WithContext(ctx).Model(&ImageMetadata{}), &filters).
+	err := applyFilters(r.listed(ctx).Model(&ImageMetadata{}), &filters).
 		Pluck("image_metadata.id", &matching).Error
 	return matching, err
 }
@@ -155,6 +182,9 @@ func (r *imageRepository) MatchCandidates(ctx context.Context, words []string) (
 		args = append(args, word, word)
 	}
 
+	listed, listedArgs := access.Listed(ctx, "image_metadata")
+	args = append(listedArgs, args...)
+
 	var rows []struct {
 		ID       uint
 		Filename string
@@ -171,7 +201,7 @@ func (r *imageRepository) MatchCandidates(ctx context.Context, words []string) (
 				WHERE image_tags.image_metadata_id = image_metadata.id AND tags.deleted_at IS NULL
 			), '') AS tags
 			FROM image_metadata
-			WHERE image_metadata.deleted_at IS NULL AND image_metadata.id IN (`+strings.Join(conditions, " UNION ")+`)
+			WHERE image_metadata.deleted_at IS NULL AND `+listed+` AND image_metadata.id IN (`+strings.Join(conditions, " UNION ")+`)
 			) AS candidates
 			ORDER BY word_similarity(?, filename || ' ' || tags) DESC, id DESC
 			LIMIT ?`, append(args, text, maxMatchCandidates)...).Scan(&rows).Error
@@ -204,7 +234,7 @@ func (r *imageRepository) DeleteByIDs(ctx context.Context, ids []uint) error {
 }
 
 func (r *imageRepository) Count(ctx context.Context, query *Query) (int64, error) {
-	db := r.db.WithContext(ctx).Model(&ImageMetadata{})
+	db := r.listed(ctx).Model(&ImageMetadata{})
 	if query != nil {
 		db = applyFilters(db, query)
 	}
@@ -214,21 +244,39 @@ func (r *imageRepository) Count(ctx context.Context, query *Query) (int64, error
 	return count, err
 }
 
-func (r *imageRepository) ExistsByHash(ctx context.Context, hash string) (bool, error) {
+func (r *imageRepository) ExistsByHash(ctx context.Context, userID uint, hash string) (bool, error) {
+	return r.exists(ctx, "user_id = ? AND hash = ?", userID, hash)
+}
+
+func (r *imageRepository) ExistsByName(ctx context.Context, userID uint, name string) (bool, error) {
+	return r.exists(ctx, "user_id = ? AND filename = ?", userID, name)
+}
+
+func (r *imageRepository) FileInUse(ctx context.Context, hash string) (bool, error) {
+	return r.exists(ctx, "hash = ?", hash)
+}
+
+func (r *imageRepository) exists(ctx context.Context, condition string, args ...any) (bool, error) {
 	var count int64
-	err := r.db.WithContext(ctx).Model(&ImageMetadata{}).Where("hash = ?", hash).Count(&count).Error
+	err := r.db.WithContext(ctx).Model(&ImageMetadata{}).Where(condition, args...).Count(&count).Error
 	return count > 0, err
 }
 
-func (r *imageRepository) ExistsByName(ctx context.Context, name string) (bool, error) {
-	var count int64
-	err := r.db.WithContext(ctx).Model(&ImageMetadata{}).Where("filename = ?", name).Count(&count).Error
-	return count > 0, err
+func (r *imageRepository) WasDeleted(ctx context.Context, userID uint, hash string, perceptualHash int64) (bool, error) {
+	if exists, err := r.ExistsByHash(ctx, userID, hash); err != nil || exists {
+		return false, err
+	}
+	var deleted []ImageMetadata
+	err := r.db.WithContext(ctx).Unscoped().Select("hash", "perceptual_hash").
+		Where("user_id = ? AND deleted_at IS NOT NULL", userID).Find(&deleted).Error
+	return slices.ContainsFunc(deleted, func(image ImageMetadata) bool {
+		return image.Hash == hash || image.PerceptualHash != nil && hashDistance(perceptualHash, *image.PerceptualHash) <= sameHashDistance
+	}), err
 }
 
 func (r *imageRepository) Fingerprints(ctx context.Context) ([]ImageMetadata, error) {
 	var images []ImageMetadata
-	err := r.db.WithContext(ctx).Select("id", "perceptual_hash", "embedding_status").Order("id desc").Find(&images).Error
+	err := r.listed(ctx).Select("id", "perceptual_hash", "embedding_status").Order("id desc").Find(&images).Error
 	return images, err
 }
 
@@ -318,6 +366,13 @@ func applyFilters(db *gorm.DB, query *Query) *gorm.DB {
 
 	if query.User != nil {
 		db = db.Where("image_metadata.user_id = ?", query.User.ID)
+	}
+
+	if query.Library != 0 {
+		db = db.Where("image_metadata.user_id = ?", query.Library)
+	}
+	if query.FoundBy != 0 {
+		db = db.Where("(image_metadata.visibility = ? OR image_metadata.user_id = ?)", access.Public, query.FoundBy)
 	}
 
 	db = WhereFilters(db, query)

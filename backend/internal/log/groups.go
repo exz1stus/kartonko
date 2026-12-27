@@ -42,7 +42,7 @@ func newGroupResponse(group *AuditGroup) (GroupResponse, error) {
 }
 
 func belongsToGroup(group *AuditGroup, entry *AuditEntry) bool {
-	if group.UserID != entry.UserID || group.LastAt.IsZero() {
+	if group.UserID != entry.UserID || group.Hidden != entry.Hidden || group.LastAt.IsZero() {
 		return false
 	}
 	previous, current := group.LastAt.UTC(), entry.CreatedAt.UTC()
@@ -117,7 +117,7 @@ func createGroupedEntry(tx *gorm.DB, entry *AuditEntry) error {
 		entry.CreatedAt = time.Now()
 	}
 	var group AuditGroup
-	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Order("last_entry_id DESC").First(&group).Error
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("hidden = ?", entry.Hidden).Order("last_entry_id DESC").First(&group).Error
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
@@ -125,7 +125,7 @@ func createGroupedEntry(tx *gorm.DB, entry *AuditEntry) error {
 		if err := tx.Create(entry).Error; err != nil {
 			return err
 		}
-		group = AuditGroup{ID: entry.ID, UserID: entry.UserID}
+		group = AuditGroup{ID: entry.ID, UserID: entry.UserID, Hidden: entry.Hidden}
 		if err := addSummary(&group, entry); err != nil {
 			return err
 		}
@@ -177,7 +177,7 @@ func BackfillGroups(db *gorm.DB) error {
 				if err := flush(); err != nil {
 					return fmt.Errorf("backfill audit group: %w", err)
 				}
-				group = AuditGroup{ID: entry.ID, UserID: entry.UserID}
+				group = AuditGroup{ID: entry.ID, UserID: entry.UserID, Hidden: entry.Hidden}
 				firstID = entry.ID
 			}
 			lastID = entry.ID

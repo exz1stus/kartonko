@@ -5,8 +5,13 @@
  * kartonko web server
  * OpenAPI spec version: 1.0
  */
+import type { AccessVisibility } from './accessVisibility';
+import type { BoardSearch } from './boardSearch';
 
 export interface BoardPatchRequest {
   description?: string;
   name?: string;
+  /** Search can only change on smart boards. */
+  search?: BoardSearch;
+  visibility?: AccessVisibility;
 }

@@ -1,4 +1,5 @@
 import ApiError from "@/lib/api/error";
+import type { BoardSearch } from "@/lib/api/generated/model";
 
 export interface SearchQuery {
     /** Filename prefix. */
@@ -19,6 +20,10 @@ export interface SearchQuery {
 export function isQueryEmpty(query: SearchQuery) {
     return !query.prefix && !query.text && !query.semantic && !query.similar && !query.filter && !query.tags?.length && !query.username;
 }
+
+/** The part of a search that a smart board can keep. */
+export const boardSearchOf = ({ prefix, text, semantic, tags, username, filter }: SearchQuery): BoardSearch =>
+    ({ prefix, text, semantic, tags, username, filter });
 
 /** Searching for a user that does not exist finds nothing instead of failing. */
 export async function emptyForUnknownUser<T>(query: SearchQuery, results: Promise<T[]>): Promise<T[]> {

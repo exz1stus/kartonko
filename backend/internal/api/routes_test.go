@@ -14,7 +14,8 @@ func TestOnlyOwnExtensionIsAllowed(t *testing.T) {
 	t.Setenv("API_ORIGIN", "https://api.kartonko.lol")
 
 	api := &Api{}
-	api.InitRoutes(func(c *gin.Context) {})
+	pass := func(c *gin.Context) {}
+	api.InitRoutes(pass, pass)
 	api.router.POST("/test", func(c *gin.Context) { c.Status(http.StatusOK) })
 
 	for origin, status := range map[string]int{

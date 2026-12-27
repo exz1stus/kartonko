@@ -15,12 +15,13 @@ func TestSearchPrefixOrdersByVisibleImageCount(t *testing.T) {
 	}
 	for _, statement := range []string{
 		"CREATE TABLE tags (id integer primary key, name text, user_id integer, deleted_at datetime)",
-		"CREATE TABLE image_metadata (id integer primary key, deleted_at datetime)",
+		"CREATE TABLE image_metadata (id integer primary key, user_id integer, visibility text default 'public', deleted_at datetime)",
 		"CREATE TABLE image_tags (tag_id integer, image_metadata_id integer)",
 		"INSERT INTO tags (id, name, user_id) VALUES (1, 'a-two', 1), (2, 'b-one', 1), (3, 'c-zero', 1), (4, 'd-zero', 1)",
 		"INSERT INTO image_metadata (id) VALUES (10), (11), (12)",
 		"INSERT INTO image_metadata (id, deleted_at) VALUES (13, CURRENT_TIMESTAMP)",
-		"INSERT INTO image_tags (tag_id, image_metadata_id) VALUES (1, 10), (1, 11), (2, 12), (3, 13)",
+		"INSERT INTO image_metadata (id, user_id, visibility) VALUES (14, 2, 'private')",
+		"INSERT INTO image_tags (tag_id, image_metadata_id) VALUES (1, 10), (1, 11), (2, 12), (3, 13), (3, 14)",
 	} {
 		if err := db.Exec(statement).Error; err != nil {
 			t.Fatal(err)

@@ -7,7 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AlertDialogProvider } from "@/contexts/AlertDialogContext";
 import SideBar from "@/components/SideBar/SideBar";
 import Footer from "@/components/Footer";
-import GalleryBoardTray from "@/components/Gallery/GalleryBoardTray";
+import ImageTray from "@/components/Gallery/ImageTray";
 import UploadQueuePersistence from "@/components/UploadImage/UploadQueuePersistence";
 import BackgroundCaptcha from "@/components/UploadImage/BackgroundCaptcha";
 import SelectionMarquee from "@/components/Gallery/SelectionMarquee";
@@ -26,7 +26,7 @@ const ClientShell = ({ children }: { children: React.ReactNode }) => {
                             </ResizableGrid>
                             <Footer />
                             <Toaster />
-                            <GalleryBoardTray />
+                            <ImageTray />
                             <SelectionMarquee />
                             <UploadQueuePersistence />
                             <BackgroundCaptcha />

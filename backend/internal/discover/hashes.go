@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"server/internal/access"
 	"server/internal/image"
 
 	"golang.org/x/sync/singleflight"
@@ -198,8 +199,8 @@ func (r *reader) hash(ctx context.Context, provider Provider, ref, itemID string
 	return entry.Hash, entry.Valid, nil
 }
 
-// Uploaded returns the IDs of uploaded images that items look the same as, by
-// item ID. It may be wrong, and misses items whose file cannot be read now.
+// Uploaded returns the IDs of images that the user can find and that items look
+// the same as, by item ID. It may be wrong, and misses items whose file cannot be read now.
 func (s *Service) Uploaded(ctx context.Context, userID, sourceID uint, itemIDs []string) (map[string]uint, error) {
 	source, provider, err := s.open(ctx, userID, sourceID)
 	if err != nil {
@@ -233,5 +234,5 @@ func (s *Service) Uploaded(ctx context.Context, userID, sourceID uint, itemIDs [
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return image.Lookalikes(ctx, s.uploaded, hashes)
+	return image.Lookalikes(access.As(ctx, userID), s.uploaded, hashes)
 }

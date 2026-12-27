@@ -1,14 +1,17 @@
 "use client";
 
 import { useState, DragEvent } from "react";
-import { GALLERY_IMAGES_MIME, readDraggedImageIds, readDraggedSourceBoardId, readDraggedSourceScope } from "@/lib/image/galleryDrag";
+import { draggedKind } from "@/lib/image/dragSource";
+import { readDroppedLink } from "@/lib/image/droppedLink";
+import { readLinkedFile, rememberLink } from "@/lib/image/linkedFile";
+import { readDraggedImageIds, readDraggedSourceBoardId, readDraggedSourceScope } from "@/lib/image/galleryDrag";
 import { readDroppedFiles } from "@/lib/image/folderFiles";
 import { useTranslations } from "@/contexts/LocaleContext";
 import { toast } from "sonner";
 
 interface DragDropZoneProps {
     children: React.ReactNode;
-    /** `fast` if Shift was held: upload at once, without the upload page. */
+    /** Also gets images and links of other websites. `fast` if Shift was held: upload at once, without the upload page. */
     onFilesDropped: (files: File[], fast: boolean) => void;
     onImagesDropped?: (imageIds: number[], sourceBoardId?: number, sourceScope?: string) => void;
     className?: string;
@@ -21,9 +24,19 @@ const DragDropZone = ({ children, onFilesDropped, onImagesDropped, className = "
     const { t } = useTranslations();
 
     const accepts = (event: DragEvent<HTMLDivElement>) =>
-        event.dataTransfer.types.includes(GALLERY_IMAGES_MIME)
-            ? onImagesDropped !== undefined
-            : event.dataTransfer.types.includes("Files");
+        draggedKind(event.dataTransfer) === "images" ? onImagesDropped !== undefined : draggedKind(event.dataTransfer) === "files";
+
+    const getLinked = async (link: NonNullable<ReturnType<typeof readDroppedLink>>) => {
+        const toastId = toast.loading(t("upload.linkReading"));
+        try {
+            const file = await readLinkedFile(link);
+            if (file) toast.dismiss(toastId);
+            else toast.error(t("upload.linkEmpty"), { id: toastId });
+            return file;
+        } catch (error) {
+            toast.error(t("upload.linkFailed", { error: error instanceof Error ? error.message : String(error) }), { id: toastId });
+        }
+    };
 
     const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
         if (!accepts(e)) return;
@@ -31,7 +44,7 @@ const DragDropZone = ({ children, onFilesDropped, onImagesDropped, className = "
         e.stopPropagation();
         e.dataTransfer.dropEffect = "copy";
         setDragOver(true);
-        setFast(e.shiftKey && !e.dataTransfer.types.includes(GALLERY_IMAGES_MIME));
+        setFast(e.shiftKey && draggedKind(e.dataTransfer) === "files");
     };
 
     const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
@@ -48,15 +61,23 @@ const DragDropZone = ({ children, onFilesDropped, onImagesDropped, className = "
         e.stopPropagation();
         setDragOver(false);
 
+        const { shiftKey } = e;
         const imageIds = readDraggedImageIds(e.dataTransfer);
+        // Read now, because the browser clears it afterwards.
+        const link = readDroppedLink(e.dataTransfer, window.location.origin);
         if (imageIds.length > 0 && onImagesDropped) {
             onImagesDropped(imageIds, readDraggedSourceBoardId(e.dataTransfer), readDraggedSourceScope(e.dataTransfer));
         } else if (e.dataTransfer.files.length > 0) {
-            const { shiftKey } = e;
-            readDroppedFiles(e.dataTransfer).then((files) => onFilesDropped(files, shiftKey), (error) => {
+            readDroppedFiles(e.dataTransfer).then((files) => {
+                // Some browsers add the file to a dragged image of a website.
+                if (link && files.length === 1) rememberLink(files[0], link);
+                onFilesDropped(files, shiftKey);
+            }, (error) => {
                 console.error(error);
                 toast.error(t("upload.folderFailed"));
             });
+        } else if (link) {
+            void getLinked(link).then((file) => { if (file) onFilesDropped([file], shiftKey); });
         }
     };
 

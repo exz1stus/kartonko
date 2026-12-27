@@ -2,11 +2,10 @@
 import Image from "next/image";
 import PerspectiveCard from "./PerspectiveCard";
 import React, { isValidElement, memo, useRef } from "react";
-import { useRouter } from "next/navigation";
 import { ImageMetadata } from "@/lib/api/generated/model";
 import { getGallerySelectionState, setActiveGalleryScope, useGallerySelection } from "@/hooks/useGallerySelection";
 import { GALLERY_IMAGES_MIME, GALLERY_SOURCE_BOARD_MIME, GALLERY_SOURCE_SCOPE_MIME } from "@/lib/image/galleryDrag";
-import { imagePath } from "@/lib/image/imagePath";
+import { skipsOptimizer } from "@/lib/visibility";
 import { Check } from "lucide-react";
 import { useTranslations } from "@/contexts/LocaleContext";
 import { getPointerSelectionBounds, getPointerSelectionIds, getSpatialSelectionBounds, getSpatialSelectionIds, trackGalleryMarquee } from "@/lib/image/rangeSelection";
@@ -16,33 +15,28 @@ interface Props {
     className?: string;
     style?: React.CSSProperties;
     action?: React.ReactNode;
-    onClick?: (image: ImageMetadata) => void;
-    actionClickThrough?: boolean;
+    onClick: (image: ImageMetadata) => void;
     dragSourceBoardId?: number;
-    selectionScope?: string;
+    selectionScope: string;
     /** File of an image that is not uploaded. It cannot be dragged to boards. */
     externalSrc?: string;
 }
 
-const ImageCard: React.FC<Props> = ({ image, getSelectionOrder, className, style, action, onClick, actionClickThrough = false, dragSourceBoardId, selectionScope = "home", externalSrc }) => {
+const ImageCard: React.FC<Props> = ({ image, getSelectionOrder, className, style, action, onClick, dragSourceBoardId, selectionScope, externalSrc }) => {
     const { filename, hash, width, height } = image;
     const { t } = useTranslations();
     const label = filename || t("image.unnamed");
     const selfRef = useRef<HTMLDivElement>(null);
     const dragPreviewRef = useRef<HTMLElement | null>(null);
-    const router = useRouter();
     const selected = useGallerySelection(selectionScope, (state) => state.selectedIds.includes(image.id));
     const selectionMode = useGallerySelection(selectionScope, (state) => state.selectionMode);
-    const openImage = () => {
-        router.push(imagePath(image));
-    };
     const toggleSelection = useGallerySelection(selectionScope, (state) => state.toggle);
     const selectClick = useGallerySelection(selectionScope, (state) => state.selectClick);
     const beginSpatialSelection = useGallerySelection(selectionScope, (state) => state.beginSpatialSelection);
     const extendSpatialSelection = useGallerySelection(selectionScope, (state) => state.extendSpatialSelection);
     const endSelection = useGallerySelection(selectionScope, (state) => state.endSelection);
     const setDragging = useGallerySelection(selectionScope, (state) => state.setDragging);
-    const activateImage = () => onClick ? onClick(image) : openImage();
+    const activateImage = () => onClick(image);
 
     const selectSpatially = (event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }, finish = false) => {
         setActiveGalleryScope(selectionScope);
@@ -95,7 +89,7 @@ const ImageCard: React.FC<Props> = ({ image, getSelectionOrder, className, style
             <Image
                 src={externalSrc ?? `/apilocal/image/hash/${encodeURIComponent(hash)}/thumb`}
                 // The image optimizer has no cookies to load external files with.
-                unoptimized={externalSrc !== undefined}
+                unoptimized={externalSrc !== undefined || skipsOptimizer(image)}
                 alt={label}
                 className={`w-full h-auto ${filename ? "rounded-t-xl" : "rounded-xl"}`}
                 width={width}
@@ -198,7 +192,7 @@ const ImageCard: React.FC<Props> = ({ image, getSelectionOrder, className, style
             >
                 {selected ? <Check size={16} /> : <span className="size-3 rounded-full border border-current" />}
             </button>}
-            {action && <div className="absolute right-2 top-2 z-20" onClick={actionClickThrough ? undefined : (event) => event.stopPropagation()} onKeyDown={actionClickThrough ? undefined : (event) => event.stopPropagation()}>{action}</div>}
+            {action && <div className="absolute right-2 top-2 z-20" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>{action}</div>}
         </div>
     );
 };

@@ -18,9 +18,9 @@ func TestListFiltersAndCountsImages(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, statement := range []string{
-		"CREATE TABLE boards (id integer primary key, name text, description text, user_id integer, deleted_at datetime)",
+		"CREATE TABLE boards (id integer primary key, name text, description text, user_id integer, deleted_at datetime, visibility text default 'public', slug text, search text)",
 		"CREATE TABLE board_items (id integer primary key, board_id integer, image_id integer, created_at datetime)",
-		"CREATE TABLE image_metadata (id integer primary key, filename text, deleted_at datetime)",
+		"CREATE TABLE image_metadata (id integer primary key, filename text, user_id integer, deleted_at datetime, visibility text default 'public')",
 		"CREATE TABLE tags (id integer primary key, name text, deleted_at datetime)",
 		"CREATE TABLE image_tags (image_metadata_id integer, tag_id integer)",
 		"INSERT INTO boards (id, name, user_id) VALUES (1, 'Art', 5), (2, 'Articles', 6), (3, 'Nature', 5), (4, 'Zebra', 6)",
@@ -64,7 +64,7 @@ func TestListFiltersAndCountsImages(t *testing.T) {
 		t.Fatalf("unexpected empty-board page: %+v, %v", emptyPage, err)
 	}
 
-	board, err := repo.Get(context.Background(), 1)
+	board, err := repo.Get(context.Background(), 1, "")
 	if err != nil || board.ImageCount != 2 {
 		t.Fatalf("unexpected board detail: %+v, %v", board, err)
 	}
@@ -123,8 +123,10 @@ func newItemsDB(t *testing.T) *gorm.DB {
 	}
 	for _, statement := range []string{
 		"CREATE TABLE users (id integer primary key, username text, deleted_at datetime)",
+		"CREATE TABLE boards (id integer primary key, name text, user_id integer, deleted_at datetime, visibility text default 'public', slug text, search text)",
+		"INSERT INTO boards (id, name, user_id) VALUES (1, 'Pins', 1), (2, 'More', 1)",
 		"CREATE TABLE board_items (id integer primary key, board_id integer, image_id integer, created_at datetime)",
-		"CREATE TABLE image_metadata (id integer primary key, filename text, user_id integer, deleted_at datetime)",
+		"CREATE TABLE image_metadata (id integer primary key, filename text, user_id integer, deleted_at datetime, visibility text default 'public')",
 		"CREATE TABLE tags (id integer primary key, name text, deleted_at datetime)",
 		"CREATE TABLE image_tags (image_metadata_id integer, tag_id integer)",
 		"INSERT INTO image_metadata (id, filename, user_id) VALUES (10, 'pin_a.png', 1), (11, 'pinxb.png', 1), (12, 'pin_c.png', 2), (13, 'pin_d.png', 1)",
@@ -178,11 +180,11 @@ func (r fixedRanker) Resolve(_ context.Context, query *image.Query) (*image.Quer
 func (r fixedRanker) Rank(context.Context, *image.Query) ([]uint, error) { return r, nil }
 
 func TestListImagesByTextKeepsRankWithinBoard(t *testing.T) {
-	service := NewBoardService(NewBoardRepository(newItemsDB(t)), nil, nil, nil, fixedRanker{13, 11, 10, 99, 12})
+	service := NewBoardService(NewBoardRepository(newItemsDB(t)), nil, nil, nil, nil, fixedRanker{13, 11, 10, 99, 12})
 	list := func(query image.Query) []uint {
 		t.Helper()
 		query.Text = "old man"
-		items, err := service.ListImages(context.Background(), 1, &query, "")
+		items, err := service.ListImages(context.Background(), 1, "", &query, "")
 		if err != nil {
 			t.Fatal(err)
 		}

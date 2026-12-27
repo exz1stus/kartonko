@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"server/internal/access"
 	apperrors "server/internal/errors"
 	"server/internal/processing"
 
@@ -15,7 +16,7 @@ import (
 )
 
 type LogService interface {
-	GetEntries(cursor int, limit int) ([]EntryResponse, error)
+	GetEntries(viewerID uint, cursor int, limit int) ([]EntryResponse, error)
 	Revert(entryID, actorID uint) (EntryResponse, error)
 	Log(
 		tx *gorm.DB,
@@ -25,6 +26,9 @@ type LogService interface {
 		objectID uint,
 		data any,
 	) error
+	// Hide keeps what was logged about an object from others, because it is no
+	// longer public.
+	Hide(tx *gorm.DB, objectType string, objectID uint) error
 }
 
 type logService struct {
@@ -74,14 +78,54 @@ func (s *logService) Log(
 		AffectedObjID: objectID,
 		Data:          jsonData,
 	}
+	if entry.Hidden, err = isHidden(tx, &entry); err != nil {
+		return err
+	}
 
 	repo := s.logs.WithTx(tx)
 
 	return repo.Create(&entry)
 }
 
-func (s *logService) GetEntries(cursor int, limit int) ([]EntryResponse, error) {
-	entries, err := s.logs.GetEntries(cursor, limit)
+// isHidden tells whether an entry is about an image or board that is not public.
+func isHidden(tx *gorm.DB, entry *AuditEntry) (bool, error) {
+	private := func(table string, id uint) (bool, error) {
+		var count int64
+		err := tx.Table(table).Where("id = ? AND visibility <> ?", id, access.Public).Count(&count).Error
+		return count > 0, err
+	}
+	switch entry.ObjectType {
+	case "image":
+		return private("image_metadata", entry.AffectedObjID)
+	case "board":
+		if hidden, err := private("boards", entry.AffectedObjID); err != nil || hidden {
+			return hidden, err
+		}
+		var data struct {
+			ImageID uint `json:"image_id"`
+		}
+		if json.Unmarshal(entry.Data, &data) != nil || data.ImageID == 0 {
+			return false, nil
+		}
+		return private("image_metadata", data.ImageID)
+	default:
+		return false, nil
+	}
+}
+
+func (s *logService) Hide(tx *gorm.DB, objectType string, objectID uint) error {
+	db := tx.Model(&AuditEntry{})
+	if objectType == "image" {
+		// Entries of boards have the name of the image too.
+		db = db.Where("(object_type = 'image' AND affected_obj_id = ?) OR (object_type = 'board' AND data->>'image_id' = ?)", objectID, fmt.Sprint(objectID))
+	} else {
+		db = db.Where("object_type = ? AND affected_obj_id = ?", objectType, objectID)
+	}
+	return db.UpdateColumn("hidden", true).Error
+}
+
+func (s *logService) GetEntries(viewerID uint, cursor int, limit int) ([]EntryResponse, error) {
+	entries, err := s.logs.GetEntries(viewerID, cursor, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -93,8 +137,8 @@ func (s *logService) GetEntries(cursor int, limit int) ([]EntryResponse, error) 
 	return resp, nil
 }
 
-func (s *logService) GetGroups(cursor int, limit int) ([]GroupResponse, error) {
-	groups, err := s.logs.GetGroups(cursor, limit)
+func (s *logService) GetGroups(viewerID uint, cursor int, limit int) ([]GroupResponse, error) {
+	groups, err := s.logs.GetGroups(viewerID, cursor, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -109,8 +153,8 @@ func (s *logService) GetGroups(cursor int, limit int) ([]GroupResponse, error) {
 	return responses, nil
 }
 
-func (s *logService) GetGroupEntries(groupID uint) ([]EntryResponse, error) {
-	entries, err := s.logs.GetGroupEntries(groupID)
+func (s *logService) GetGroupEntries(viewerID, groupID uint) ([]EntryResponse, error) {
+	entries, err := s.logs.GetGroupEntries(viewerID, groupID)
 	if err != nil {
 		return nil, err
 	}
@@ -133,6 +177,9 @@ func (s *logService) Revert(entryID, actorID uint) (EntryResponse, error) {
 		var entry AuditEntry
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&entry, entryID).Error; err != nil {
 			return err
+		}
+		if entry.Hidden && entry.UserID != actorID {
+			return gorm.ErrRecordNotFound
 		}
 		if entry.RevertedAt != nil {
 			return apperrors.ErrConflict
@@ -180,7 +227,7 @@ func (s *logService) Revert(entryID, actorID uint) (EntryResponse, error) {
 		if err != nil {
 			return err
 		}
-		if err := s.logs.WithTx(tx).Create(&AuditEntry{UserID: actorID, Action: "revert", ObjectType: entry.ObjectType, AffectedObjID: entry.AffectedObjID, Data: datatypes.JSON(payload)}); err != nil {
+		if err := s.logs.WithTx(tx).Create(&AuditEntry{UserID: actorID, Action: "revert", ObjectType: entry.ObjectType, AffectedObjID: entry.AffectedObjID, Data: datatypes.JSON(payload), Hidden: entry.Hidden}); err != nil {
 			return err
 		}
 		result = NewEntryResponse(&entry)

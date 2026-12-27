@@ -5,8 +5,17 @@
  * kartonko web server
  * OpenAPI spec version: 1.0
  */
+import type { AccessVisibility } from './accessVisibility';
+import type { BoardSearch } from './boardSearch';
 
 export interface BoardPostRequest {
   description: string;
   name: string;
+  /**
+     * Search makes a smart board, which shows what matches among all images that its
+     * owner.
+     */
+  search?: BoardSearch;
+  /** Private, unlisted or public. The default of the user if empty. */
+  visibility?: AccessVisibility;
 }

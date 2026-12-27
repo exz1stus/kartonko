@@ -24,15 +24,16 @@ export default async function BoardPage({
     }
 
     const user = await getLoggedUser();
-    const canEdit =
-        !!user && (user.id === board.user_id || user.privilege === "Moderator");
+    // Smart boards choose their images on their own.
+    const canAdd =
+        !!user && !board.search && (user.id === board.user_id || user.privilege === "Moderator");
     const [initialItems, initialImageIds, initialPickerImages] =
         await Promise.all([
-            listBoardImages(board.id, { limit: 24 }, { cache: "no-store" }),
-            canEdit
-                ? listBoardImageIDs(board.id, { cache: "no-store" })
+            listBoardImages(board.id, { key: board.slug, limit: 24 }, { cache: "no-store" }),
+            canAdd
+                ? listBoardImageIDs(board.id, undefined, { cache: "no-store" })
                 : Promise.resolve([]),
-            canEdit
+            canAdd
                 ? getImagesByQuery({ limit: 30 }, { cache: "no-store" })
                 : Promise.resolve([]),
         ]);

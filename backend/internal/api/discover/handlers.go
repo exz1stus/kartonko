@@ -2,19 +2,17 @@ package discover
 
 import (
 	"encoding/json"
-	goerrors "errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
 	"server/internal/api/helpers"
-	imageapi "server/internal/api/image"
 	"server/internal/discover"
 	"server/internal/discover/telegram"
 	"server/internal/discover/telegram/profile"
 	"server/internal/errors"
-	"server/internal/image"
+	"server/internal/fetch"
 	"server/internal/user"
 
 	"github.com/gin-gonic/gin"
@@ -30,13 +28,15 @@ type Handler struct {
 	service  *discover.Service
 	bot      *telegram.Bot     // Nil if there is none.
 	profiles *profile.Profiles // Nil if they are not set up.
+	web      *fetch.Client
 }
 
-func NewDiscoverHandler(service *discover.Service, bot *telegram.Bot, profiles *profile.Profiles) *Handler {
-	return &Handler{service: service, bot: bot, profiles: profiles}
+func NewDiscoverHandler(service *discover.Service, bot *telegram.Bot, profiles *profile.Profiles, web *fetch.Client) *Handler {
+	return &Handler{service: service, bot: bot, profiles: profiles, web: web}
 }
 
 func (h *Handler) RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterGroup) {
+	h.registerLibraryRoutes(public, protected)
 	public.POST("/telegram/updates", h.PostTelegramUpdate)
 	protected.POST("/telegram/link", h.PostTelegramLink)
 	protected.GET("/telegram/profile", h.GetTelegramProfile)
@@ -188,9 +188,14 @@ func (h *Handler) ListSources(c *gin.Context) {
 		if err != nil {
 			return err
 		}
+		syncs, err := h.service.Syncs(c, user.ID)
+		if err != nil {
+			return err
+		}
 		response := make([]SourceResponse, len(sources))
 		for i := range sources {
-			response[i] = newSourceResponse(&sources[i])
+			response[i] = h.newSourceResponse(&sources[i])
+			response[i].Sync = newSyncResponse(syncs[sources[i].ID])
 		}
 		helpers.RespondJSON(c, http.StatusOK, response)
 		return nil
@@ -221,7 +226,7 @@ func (h *Handler) PostSource(c *gin.Context) {
 		if err != nil {
 			return err
 		}
-		helpers.RespondJSON(c, http.StatusCreated, newSourceResponse(source))
+		helpers.RespondJSON(c, http.StatusCreated, h.newSourceResponse(source))
 		return nil
 	})
 }
@@ -504,46 +509,4 @@ func (w *imageWriter) Write(data []byte) (int, error) {
 	n, err := w.c.Writer.Write(data)
 	w.c.Writer.Flush()
 	return n, err
-}
-
-// SaveItem godoc
-// @Summary Upload an image of a source
-// @Description Works like an upload, including the duplicate check and the upload limit.
-// @Tags discover
-// @Security BearerAuth
-// @Accept json
-// @Produce json
-// @Param id path uint64 true "Source ID"
-// @Param item path string true "Item ID"
-// @Param metadata body SaveRequest true "Metadata"
-// @Success 200 {object} SaveResponse
-// @Failure 400 {object} errors.ErrorResponse
-// @Failure 401 {object} errors.ErrorResponse
-// @Failure 404 {object} errors.ErrorResponse
-// @Failure 409 {object} imageapi.DuplicateErrorResponse
-// @Failure 429 {object} errors.ErrorResponse
-// @Failure 503 {object} errors.ErrorResponse
-// @Router /discover/sources/{id}/items/{item}/save [post]
-// @ID SaveDiscoverItem
-func (h *Handler) SaveItem(c *gin.Context) {
-	withSource(c, func(userID, sourceID uint) error {
-		var request SaveRequest
-		if err := helpers.GetJSON(c, &request); err != nil {
-			return err
-		}
-		img, existing, err := h.service.Save(c, userID, sourceID, c.Param("item"), image.UploadRequest{
-			Tags:           request.Tags,
-			NotDuplicateOf: request.NotDuplicateOf,
-		})
-		var duplicate *image.DuplicateError
-		if goerrors.As(err, &duplicate) {
-			c.JSON(http.StatusConflict, imageapi.DuplicateErrorResponse{Error: err.Error(), Duplicates: imageapi.NewDuplicateResponses(duplicate.Duplicates)})
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		helpers.RespondJSON(c, http.StatusOK, SaveResponse{Image: imageapi.NewImageResponse(img), Existing: existing})
-		return nil
-	})
 }

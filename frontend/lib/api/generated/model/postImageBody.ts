@@ -5,6 +5,7 @@
  * kartonko web server
  * OpenAPI spec version: 1.0
  */
+import type { PostImageBodyVisibility } from './postImageBodyVisibility';
 
 export type PostImageBody = {
   /** Image file */
@@ -15,4 +16,6 @@ export type PostImageBody = {
   tags?: string[];
   /** IDs of similar images that are known to be different */
   not_duplicate_of?: number[];
+  /** The default of the user if not given */
+  visibility?: PostImageBodyVisibility;
 };

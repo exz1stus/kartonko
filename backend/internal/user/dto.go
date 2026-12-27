@@ -1,10 +1,15 @@
 package user
 
-import "time"
+import (
+	"server/internal/access"
+	"time"
+)
 
 type UserPatchRequest struct {
 	Username   *string `json:"username,omitempty"`
 	PictureURL *string `json:"picture_url,omitempty"`
+	// DefaultVisibility of new images and boards: private, unlisted or public.
+	DefaultVisibility *access.Visibility `json:"default_visibility,omitempty"`
 }
 
 func NewUserData(u *User) UserResponce {

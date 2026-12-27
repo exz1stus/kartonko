@@ -5,8 +5,11 @@
  * kartonko web server
  * OpenAPI spec version: 1.0
  */
+import type { AccessVisibility } from './accessVisibility';
 
 export interface UserDataResponse {
+  /** Visibility of new images and boards. */
+  default_visibility: AccessVisibility;
   id: number;
   joined_at: string;
   picture_url: string;

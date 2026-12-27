@@ -102,7 +102,7 @@ function BoardLink({ name, slug }: { name: string; slug?: string }) {
 }
 
 function TagLink({ name }: { name: string }) {
-    return <Link href={`/?tag=${encodeURIComponent(name)}`} className="font-semibold hover:underline">{name}</Link>;
+    return <Link href={`/tags?tag=${encodeURIComponent(name)}`} className="font-semibold hover:underline">{name}</Link>;
 }
 
 function Subject({ entry }: { entry: Entry }) {

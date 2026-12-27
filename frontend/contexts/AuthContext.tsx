@@ -15,6 +15,8 @@ import { forgetAll } from "@/lib/gallery/memory";
 
 interface AuthContextType {
     user: UserDataResponse | null;
+    /** Shows changes that were saved elsewhere. */
+    updateUser: (user: UserDataResponse) => void;
     login: (redirectPath?: string) => void;
     logout: () => void;
     loading: boolean;
@@ -97,5 +99,5 @@ const useProvideAuth = () => {
         router.refresh();
     };
 
-    return { user, loading, login, logout };
+    return { user, updateUser: setUser, loading, login, logout };
 };

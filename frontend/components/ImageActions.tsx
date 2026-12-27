@@ -9,9 +9,13 @@ import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/contexts/LocaleContext";
 import { similarImagesPath } from "@/lib/image/similar";
 import { copyText } from "@/lib/copyText";
+import { imagePath } from "@/lib/image/imagePath";
+import type { ImageMetadata } from "@/lib/api/generated/model";
 
 interface Props {
-    imageId: number;
+    image: ImageMetadata;
+    /** Whether similar images can be looked up. */
+    canSearch: boolean;
     source: string;
     filename: string;
     format: string;
@@ -20,7 +24,7 @@ interface Props {
     canReplace: boolean;
 }
 
-export default function ImageActions({ imageId, source, filename, format, tags, canUpload, canReplace }: Props) {
+export default function ImageActions({ image, canSearch, source, filename, format, tags, canUpload, canReplace }: Props) {
     const { t } = useTranslations();
     const [editing, setEditing] = useState(false);
     const downloadName = filename.toLowerCase().endsWith(`.${format}`)
@@ -28,7 +32,7 @@ export default function ImageActions({ imageId, source, filename, format, tags, 
         : `${filename}.${format}`;
 
     const copyLink = async () => {
-        if (await copyText(window.location.href)) toast.success(t("image.linkCopied"));
+        if (await copyText(new URL(imagePath(image), window.location.href).href)) toast.success(t("image.linkCopied"), { description: image.visibility === "private" ? t("visibility.private.help") : undefined });
         else toast.error(t("image.copyFailed"));
     };
 
@@ -59,11 +63,11 @@ export default function ImageActions({ imageId, source, filename, format, tags, 
                     <ExternalLink />
                 </a>
             </Button>
-            <Button asChild variant="outline" className="w-full">
-                <Link href={similarImagesPath(imageId)}>
+            {canSearch && <Button asChild variant="outline" className="w-full">
+                <Link href={similarImagesPath(image.id)}>
                     <Images /> {t("search.similar")}
                 </Link>
-            </Button>
+            </Button>}
             {/* Edits are saved as PNG, which would drop a GIF's animation. */}
             {canUpload && format !== "gif" && (
                 <Button
@@ -76,7 +80,7 @@ export default function ImageActions({ imageId, source, filename, format, tags, 
             )}
             {editing && (
                 <PhotopeaEditor
-                    imageId={imageId}
+                    imageId={image.id}
                     source={source}
                     filename={filename}
                     tags={tags}

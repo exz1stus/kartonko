@@ -10,6 +10,7 @@ import useInfiniteScroll from "@/hooks/useInfiniteScroll";
 import Scrollbar from "@/components/template/Scrollbar";
 import { useTranslations } from "@/contexts/LocaleContext";
 
+/** Boards that images can be added to. Smart boards choose theirs on their own. */
 export default function BoardSearchList({ renderBoard, emptyMessage = "No editable boards found.", tiles = false }: {
     renderBoard: (board: BoardResponse) => ReactNode;
     emptyMessage?: string;
@@ -31,7 +32,7 @@ export default function BoardSearchList({ renderBoard, emptyMessage = "No editab
         </label>
         <div className="min-h-0 flex-1"><Scrollbar className="min-h-0">
             <div className={tiles ? "space-y-1 lg:grid lg:grid-cols-3 lg:gap-2 lg:space-y-0 xl:grid-cols-5" : "space-y-1"}>
-                {items.map((board) => <div key={board.id}>{renderBoard(board)}</div>)}
+                {items.filter((board) => !board.search).map((board) => <div key={board.id}>{renderBoard(board)}</div>)}
                 {!reachedEnd && !error && <div ref={sentinelRef} className={tiles ? "h-1 lg:col-span-full" : "h-1"} />}
             </div>
             {error && <p role="alert">{error} <button onClick={retry} className="underline">{t("common.retry")}</button></p>}

@@ -10,7 +10,7 @@ FRONTEND:
 - ~~Upload image progress bar~~
 - Pallete searching
 - Virtual DOM for masonry
-- Url uploading
+- ~~Url uploading~~
 - Perspective image card over inteface
 - Image page
 - Dynamic favicon and title
@@ -26,7 +26,7 @@ FRONTEND:
 - Themes
 - Bg image
 - Image sound
-- Image surfing page, add image sources
+- ~~Image surfing page, add image sources~~
 - Image UPDATE method
 - Image editing page
 - ~~Photopea edit image integration~~

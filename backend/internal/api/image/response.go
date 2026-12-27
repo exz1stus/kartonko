@@ -37,5 +37,6 @@ func NewImageResponse(img *image.ImageMetadata) ImageResponse {
 		UserID:          img.UserID,
 		Uploaded:        img.CreatedAt.Format(time.RFC3339),
 		EmbeddingStatus: img.EmbeddingStatus,
+		Visibility:      img.Visibility,
 	}
 }

@@ -5,8 +5,11 @@
  * kartonko web server
  * OpenAPI spec version: 1.0
  */
+import type { AccessVisibility } from './accessVisibility';
 
 export interface ImagePatchRequest {
   filename?: string;
   tags?: string[];
+  /** Visibility is private, unlisted or public. */
+  visibility?: AccessVisibility;
 }

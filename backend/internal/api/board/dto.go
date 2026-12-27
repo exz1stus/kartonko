@@ -1,6 +1,7 @@
 package board
 
 import (
+	"server/internal/access"
 	"server/internal/api/image"
 	"server/internal/board"
 	"time"
@@ -13,6 +14,10 @@ type BoardResponse struct {
 	Description string `json:"description"`
 	UserID      uint   `json:"user_id"`
 	ImageCount  int64  `json:"image_count"`
+
+	Visibility access.Visibility `json:"visibility"`
+	// Only smart boards have a search. Images cannot be added to them.
+	Search *board.Search `json:"search,omitempty" validate:"optional"`
 } // @name BoardResponse
 
 type BoardItemResponse struct {
@@ -41,5 +46,7 @@ func NewBoardResponse(board *board.Board) BoardResponse {
 		Description: board.Description,
 		UserID:      board.UserID,
 		ImageCount:  board.ImageCount,
+		Visibility:  board.Visibility,
+		Search:      board.Search,
 	}
 }
