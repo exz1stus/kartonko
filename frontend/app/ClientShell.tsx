@@ -9,6 +9,7 @@ import SideBar from "@/components/SideBar/SideBar";
 import Footer from "@/components/Footer";
 import GalleryBoardTray from "@/components/Gallery/GalleryBoardTray";
 import UploadQueuePersistence from "@/components/UploadImage/UploadQueuePersistence";
+import BackgroundCaptcha from "@/components/UploadImage/BackgroundCaptcha";
 import SelectionMarquee from "@/components/Gallery/SelectionMarquee";
 import { ThemeProvider } from "next-themes";
 
@@ -28,6 +29,7 @@ const ClientShell = ({ children }: { children: React.ReactNode }) => {
                             <GalleryBoardTray />
                             <SelectionMarquee />
                             <UploadQueuePersistence />
+                            <BackgroundCaptcha />
                         </AlertDialogProvider>
                     </SideBarProvider>
                 </HoverProvider>

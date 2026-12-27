@@ -1,6 +1,7 @@
 "use client";
 import { clientMutator } from "../api/clientMutator";
 import ApiError from "../api/error";
+import { rememberUploadSession } from "./uploadSession";
 import { ImageMetadata, ImagePostBatchResponse } from "../api/generated/model";
 
 interface ImageUploadRequest {
@@ -79,6 +80,7 @@ export async function createUploadSession(captchaToken: string): Promise<string>
         method: "POST",
         body: formData,
     });
+    rememberUploadSession(response.token);
     return response.token;
 }
 

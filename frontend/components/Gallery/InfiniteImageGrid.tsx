@@ -4,6 +4,7 @@ import { ReactNode, Ref } from "react";
 import { ImageMetadata } from "@/lib/api/generated/model";
 import GalleryImageGrid from "./GalleryImageGrid";
 import DragDropZone from "@/components/UploadImage/DragDropZone";
+import useFastUpload from "@/hooks/useFastUpload";
 import usePreUpload from "@/hooks/usePreUpload";
 import { UploadIntent } from "@/lib/image/uploadIntent";
 import { useTranslations } from "@/contexts/LocaleContext";
@@ -47,9 +48,10 @@ export default function InfiniteImageGrid({
 }: Props) {
     const { t } = useTranslations();
     const queueFiles = usePreUpload();
+    const uploadNow = useFastUpload();
     return (
         <DragDropZone
-            onFilesDropped={(files) => void queueFiles(files, dropIntent)}
+            onFilesDropped={(files, fast) => void (fast ? uploadNow : queueFiles)(files, dropIntent)}
             onImagesDropped={onImagesDropped}
             className="min-h-full"
             label={

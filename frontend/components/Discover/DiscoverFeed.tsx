@@ -12,6 +12,7 @@ import useDiscoverFeed from "@/hooks/useDiscoverFeed";
 import useGalleryPlace, { Anchor, GALLERY_TOP_PX } from "@/hooks/useGalleryPlace";
 import { getGallerySelectionState, useGallerySelection } from "@/hooks/useGallerySelection";
 import usePreUpload from "@/hooks/usePreUpload";
+import useSaveDiscoverItems from "@/hooks/useSaveDiscoverItems";
 import useUploadedItems from "@/hooks/useUploadedItems";
 import { getGetDiscoverItemThumbnailUrl, getGetRawDiscoverItemUrl } from "@/lib/api/generated/client";
 import { DiscoverItem, DiscoverSource, ImageMetadata } from "@/lib/api/generated/model";
@@ -53,6 +54,8 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
     const { feeds, items: all, hasOlder, loaded, delayed, loadingOlder, error, paused, loadOlder, refreshItems, setSaved } =
         useDiscoverFeed(sources.map((source) => source.id), saved?.feeds);
     const queueUpload = usePreUpload();
+    const saveNow = useSaveDiscoverItems(thumbnailUrl, setSaved);
+    const savingNow = useRef(new Set<number>());
     const scrollRef = useRef<HTMLDivElement>(null);
     // Newer items wait while the user is scrolled down, so that nothing moves.
     const [heldAfter, setHeldAfter] = useState<string | null>(saved?.heldAfter ?? null);
@@ -152,13 +155,37 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
         }
     };
 
-    /** Adds the image under the pointer, or the whole selection if it is part of it. */
-    const onContextMenu = (event: MouseEvent) => {
+    /** The image under the pointer, or the whole selection if it is part of it. */
+    const entriesAt = (event: MouseEvent) => {
         const card = (event.target as HTMLElement).closest<HTMLElement>("[data-gallery-image-id]");
         const entry = card && byNumber.get(Number(card.dataset.galleryImageId));
-        if (!entry) return;
+        return !entry ? [] : selected.includes(entry) ? selected : [entry];
+    };
+
+    const onContextMenu = (event: MouseEvent) => {
+        const entries = entriesAt(event);
+        if (entries.length === 0) return;
         event.preventDefault();
-        void addToUpload(selected.includes(entry) ? selected : [entry]);
+        // With Shift and the mouse, onMouseDown has saved them. Shift+F10 is the menu key.
+        if (!event.shiftKey || event.button !== 2) void addToUpload(entries);
+    };
+
+    /** Shift+right-click uploads at once. Not in onContextMenu, which Firefox leaves out with Shift. */
+    const onMouseDown = async (event: MouseEvent) => {
+        if (event.button !== 2 || !event.shiftKey) return;
+        const entries = entriesAt(event).filter((entry) => !savingNow.current.has(numberOf(entry)));
+        if (entries.length === 0) return;
+        const numbers = entries.map(numberOf);
+        numbers.forEach((number) => savingNow.current.add(number));
+        const show = (done: number) => t("discover.saving", { done, total: entries.length });
+        const toastId = toast.loading(show(0));
+        const { failed } = await saveNow(entries, { onProgress: (done) => { toast.loading(show(done), { id: toastId }); } });
+        toast.dismiss(toastId);
+        numbers.forEach((number) => savingNow.current.delete(number));
+        // What was saved is done. The rest stays selected, to try again.
+        const { selectedIds, selectMany } = getGallerySelectionState(DISCOVER_SCOPE);
+        const done = new Set(numbers.filter((number) => !failed.some((entry) => numberOf(entry) === number)));
+        if (selectedIds.some((id) => done.has(id))) selectMany(selectedIds.filter((id) => !done.has(id)));
     };
 
     const newCount = all.length - items.length;
@@ -182,7 +209,7 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
                 </button>
             )}
             <Scrollbar ref={scrollRef} className="min-h-0 overflow-x-hidden overscroll-contain">
-                <div onContextMenu={onContextMenu} onLoadCapture={onImageLoad}><GalleryImageGrid
+                <div onContextMenu={onContextMenu} onMouseDown={(event) => void onMouseDown(event)} onLoadCapture={onImageLoad}><GalleryImageGrid
                     gridRef={gridRef}
                     images={images}
                     selectionScope={DISCOVER_SCOPE}

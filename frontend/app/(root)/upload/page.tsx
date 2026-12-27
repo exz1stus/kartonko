@@ -12,6 +12,7 @@ import useUploadStore, {
 import { ArrowLeft, ArrowRight, FolderUp, UploadIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import useFastUpload from "@/hooks/useFastUpload";
 import usePreUpload from "@/hooks/usePreUpload";
 import useDuplicateDialog from "@/hooks/useDuplicateDialog";
 import { imagePath } from "@/lib/image/imagePath";
@@ -21,6 +22,7 @@ import { useShallow } from "zustand/react/shallow";
 import ImageCarousel from "@/components/UploadImage/ImageCarousel";
 import { cn } from "@/lib/utils";
 import { ImageDuplicate } from "@/lib/api/generated/model";
+import { takeBatch } from "@/lib/image/uploadBatches";
 import { ImageBatchUploadRequest, createUploadSession, uploadImageBatch } from "@/lib/image/upload";
 import ProgressBarToast from "@/components/ProgressBarToast";
 import { Progress } from "@/components/ui/progress";
@@ -83,6 +85,7 @@ const UploadPage = () => {
     };
 
     const handleDroppedFiles = usePreUpload();
+    const uploadNow = useFastUpload();
     const confirmDifferent = useDuplicateDialog();
 
     const removeCurrentImage = useCallback(() => {
@@ -284,19 +287,12 @@ const UploadPage = () => {
                         lastLabel = label;
                     }
                 };
-                const maxChunkBytes = 32 * 1024 * 1024;
-                const maxChunkFiles = 12;
                 let quotaReached = false;
                 let similar: { item: UploadItem; duplicates: ImageDuplicate[] }[] = [];
                 for (let start = 0; start < pending.length && !quotaReached;) {
-                    const chunk: UploadItem[] = [];
-                    let chunkBytes = 0;
-                    while (start < pending.length && chunk.length < maxChunkFiles &&
-                        (chunk.length === 0 || chunkBytes + pending[start].file.size <= maxChunkBytes)) {
-                        const item = pending[start++];
-                        chunk.push(item);
-                        chunkBytes += item.file.size;
-                    }
+                    const chunk = takeBatch(pending, start);
+                    const chunkBytes = chunk.reduce((sum, item) => sum + item.file.size, 0);
+                    start += chunk.length;
                     const request: ImageBatchUploadRequest = {
                         data: chunk.map((item) => ({
                             client_id: item.id,
@@ -584,7 +580,7 @@ const UploadPage = () => {
                 <Loading />
             ) : (
                 <DragDropZone
-                    onFilesDropped={(files) => handleDroppedFiles(files)}
+                    onFilesDropped={(files, fast) => void (fast ? uploadNow : handleDroppedFiles)(files)}
                 >
                     {content}
                 </DragDropZone>

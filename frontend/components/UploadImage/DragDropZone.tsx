@@ -8,7 +8,8 @@ import { toast } from "sonner";
 
 interface DragDropZoneProps {
     children: React.ReactNode;
-    onFilesDropped: (files: File[]) => void;
+    /** `fast` if Shift was held: upload at once, without the upload page. */
+    onFilesDropped: (files: File[], fast: boolean) => void;
     onImagesDropped?: (imageIds: number[], sourceBoardId?: number, sourceScope?: string) => void;
     className?: string;
     label?: string;
@@ -16,6 +17,7 @@ interface DragDropZoneProps {
 
 const DragDropZone = ({ children, onFilesDropped, onImagesDropped, className = "h-full", label = "Drop images" }: DragDropZoneProps) => {
     const [dragOver, setDragOver] = useState(false);
+    const [fast, setFast] = useState(false);
     const { t } = useTranslations();
 
     const accepts = (event: DragEvent<HTMLDivElement>) =>
@@ -29,6 +31,7 @@ const DragDropZone = ({ children, onFilesDropped, onImagesDropped, className = "
         e.stopPropagation();
         e.dataTransfer.dropEffect = "copy";
         setDragOver(true);
+        setFast(e.shiftKey && !e.dataTransfer.types.includes(GALLERY_IMAGES_MIME));
     };
 
     const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
@@ -49,7 +52,8 @@ const DragDropZone = ({ children, onFilesDropped, onImagesDropped, className = "
         if (imageIds.length > 0 && onImagesDropped) {
             onImagesDropped(imageIds, readDraggedSourceBoardId(e.dataTransfer), readDraggedSourceScope(e.dataTransfer));
         } else if (e.dataTransfer.files.length > 0) {
-            readDroppedFiles(e.dataTransfer).then(onFilesDropped, (error) => {
+            const { shiftKey } = e;
+            readDroppedFiles(e.dataTransfer).then((files) => onFilesDropped(files, shiftKey), (error) => {
                 console.error(error);
                 toast.error(t("upload.folderFailed"));
             });
@@ -69,7 +73,7 @@ const DragDropZone = ({ children, onFilesDropped, onImagesDropped, className = "
 
             {dragOver && (
                 <div className="absolute inset-0 flex justify-center items-center pointer-events-none">
-                    <span className="font-semibold text-lg">{label}</span>
+                    <span className="font-semibold text-lg">{fast ? t("upload.dropFast") : label}</span>
                 </div>
             )}
         </div>

@@ -6,11 +6,10 @@ import { toast } from "sonner";
 import BoardSearchList from "@/components/Boards/BoardSearchList";
 import TagSelector from "@/components/Tags/TagSelector";
 import { useTranslations } from "@/contexts/LocaleContext";
-import useDuplicateDialog from "@/hooks/useDuplicateDialog";
 import { useGallerySelection } from "@/hooks/useGallerySelection";
-import ApiError from "@/lib/api/error";
-import { postTagsBatch, saveDiscoverItem } from "@/lib/api/generated/client";
-import { BoardResponse, ImageDuplicate, ImageDuplicateError } from "@/lib/api/generated/model";
+import useSaveDiscoverItems from "@/hooks/useSaveDiscoverItems";
+import { postTagsBatch } from "@/lib/api/generated/client";
+import { BoardResponse } from "@/lib/api/generated/model";
 import { FeedItem } from "@/lib/discover/feed";
 import { DISCOVER_SCOPE, selectionId } from "@/lib/discover/selection";
 import { addImagesToBoard } from "@/lib/image/addImagesToBoard";
@@ -27,7 +26,7 @@ export default function DiscoverTray({ items, getSrc, onSaved }: Props) {
     const { t } = useTranslations();
     const clear = useGallerySelection(DISCOVER_SCOPE, (state) => state.clear);
     const selectMany = useGallerySelection(DISCOVER_SCOPE, (state) => state.selectMany);
-    const confirmDifferent = useDuplicateDialog();
+    const save = useSaveDiscoverItems(getSrc, onSaved);
     const [tags, setTags] = useState<string[]>([]);
     const [newTags, setNewTags] = useState<string[]>([]);
     const [board, setBoard] = useState<BoardResponse | null>(null);
@@ -37,47 +36,14 @@ export default function DiscoverTray({ items, getSrc, onSaved }: Props) {
     const saveAll = async () => {
         if (saving) return;
         setProgress(0);
-        const imageIds: number[] = [];
-        const similar: { entry: FeedItem; duplicates: ImageDuplicate[] }[] = [];
-        const failed: FeedItem[] = [];
-        let existing = 0;
-        let lastError = "";
-
-        const save = async (entry: FeedItem, notDuplicateOf?: number[]) => {
-            try {
-                const result = await saveDiscoverItem(entry.sourceId, entry.item.id, { tags: [...tags, ...newTags], not_duplicate_of: notDuplicateOf });
-                imageIds.push(result.image.id);
-                if (result.existing) existing++;
-                onSaved(entry, result.image.id);
-            } catch (error) {
-                const duplicates = error instanceof ApiError && error.status === 409 ? (error.data as ImageDuplicateError).duplicates : undefined;
-                if (duplicates?.length && !notDuplicateOf) {
-                    similar.push({ entry, duplicates });
-                    return;
-                }
-                failed.push(entry);
-                lastError = error instanceof Error ? error.message : String(error);
-            }
-        };
-
         try {
             if (newTags.length > 0) await postTagsBatch({ names: newTags });
-            for (const [index, entry] of items.entries()) {
-                await save(entry);
-                setProgress(index + 1);
-            }
-            // Questions come last, so that nothing waits for an answer.
-            for (const { entry, duplicates } of similar) {
-                if (await confirmDifferent(getSrc(entry), duplicates)) await save(entry, duplicates.map(({ image }) => image.id));
-            }
+            const { imageIds, failed } = await save(items, { tags: [...tags, ...newTags], onProgress: setProgress });
             if (board && imageIds.length > 0) {
                 const result = await addImagesToBoard(board.id, imageIds);
                 if (result.failed) toast.error(t("boards.addFailed", { count: result.failed, name: board.name }));
                 else toast.success(t("boards.added", { count: result.added.length, name: board.name }));
             }
-            if (imageIds.length > existing) toast.success(t("discover.saved", { count: imageIds.length - existing }));
-            if (existing > 0) toast.message(t("discover.existing", { count: existing }));
-            if (failed.length > 0) toast.error(t("discover.failed", { count: failed.length, error: lastError }));
             if (failed.length > 0) selectMany(failed.map(({ sourceId, item }) => selectionId(sourceId, item.id)));
             else clear();
             // The new tags exist now.
