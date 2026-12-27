@@ -16,6 +16,10 @@ little. Background work says so with `access.System`.
 - A sync adds images that nobody looked at. They are private if the board is, or if
   the source is a private chat or a feed whose address may have a password, unless
   the user chose a visibility (`Service.syncVisibility`).
+- Galleries leave out private and unlisted images of the user too, or they would
+  look shared (`withoutHidden` in `frontend/lib/query.ts`). "Show hidden" on the own
+  profile and a search with `visibility:` show them. Boards and the list to add
+  images from still have them, because they can be put on a board.
 - Moderators do not see private things of others.
 - An unlisted image only opens by its hash (`/image/hash/<hash>`), because IDs can
   be counted. By ID and name it does not exist for others. Unlisted boards have a

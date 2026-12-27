@@ -26,9 +26,9 @@ test("a field, a dialog and a drag come before the page", () => {
     assert.deepEqual(show({}), []);
 });
 
-test("the picker adds to the board like Discover adds to the upload", () => {
-    assert.deepEqual(show({ area: "picker", over: "image" }).slice(0, 2), ["left show", "right toBoard"]);
-    assert.equal(show({ area: "gallery", over: "image" })[0], "left show");
+test("a right click opens the page of an image, except in Discover", () => {
+    for (const area of ["gallery", "picker"] as const) assert.deepEqual(show({ area, over: "image" }).slice(0, 2), ["left show", "right openPage"]);
+    assert.deepEqual(show({ area: "discover", over: "image" }).slice(0, 2), ["left show", "right addToUpload"]);
 });
 
 test("every hint has a text in every language", () => {

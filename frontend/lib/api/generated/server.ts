@@ -791,10 +791,6 @@ username?: string;
  */
 user_id?: number;
 /**
- * Only the images of the user who asks
- */
-library?: boolean;
-/**
  * Pagination cursor
  */
 cursor?: number;

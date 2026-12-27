@@ -20,9 +20,6 @@ type Query struct {
 	Similar []float32
 	Tags    []string
 	User    *user.User
-	// Library restricts the result to the images of this user, if set. Unlike
-	// User it is not a filter that somebody chose.
-	Library uint
 	// FoundBy restricts the result to what this user can find, if set. It comes on
 	// top of what the viewer can find.
 	FoundBy uint
@@ -82,11 +79,6 @@ func (b *QueryBuilder) Tags(tags []string) *QueryBuilder {
 
 func (b *QueryBuilder) User(user *user.User) *QueryBuilder {
 	b.query.User = user
-	return b
-}
-
-func (b *QueryBuilder) Library(userID uint) *QueryBuilder {
-	b.query.Library = userID
 	return b
 }
 

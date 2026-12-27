@@ -20,7 +20,7 @@ async function countImages(user: UserDataResponse): Promise<number | undefined> 
     return count ?? (uploaders.length < UPLOADER_LIMIT ? 0 : undefined);
 }
 
-const UserPage = async ({ params }: { params: Promise<{ username: string }> }) => {
+const UserPage = async ({ params, searchParams }: { params: Promise<{ username: string }>; searchParams: Promise<{ hidden?: string }> }) => {
     const { username } = await params;
 
     let user;
@@ -36,6 +36,7 @@ const UserPage = async ({ params }: { params: Promise<{ username: string }> }) =
         countImages(user).catch(() => undefined),
         listBoards({ user_id: user.id, limit: BOARD_LIMIT }).catch(() => []),
     ]);
+    const hidden = loggedUser?.id === user.id ? (await searchParams).hidden === "1" : undefined;
     const canEdit = loggedUser !== null && (isModerator(loggedUser) || loggedUser.id === user.id);
 
     return (
@@ -53,7 +54,8 @@ const UserPage = async ({ params }: { params: Promise<{ username: string }> }) =
                         />
                         <section className="border border-surface-20 rounded-xl min-w-0">
                             <GalleryServer
-                                key={user.id}
+                                key={`${user.id}:${hidden}`}
+                                hidden={hidden}
                                 initialFetchSize={50}
                                 initialQuery={{ user_id: user.id }}
                                 embedded

@@ -1,6 +1,7 @@
 "use client";
 
-import { ReactNode, Ref, useState } from "react";
+import { MouseEvent, ReactNode, Ref, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ImageMetadata } from "@/lib/api/generated/model";
 import GalleryImageGrid from "./GalleryImageGrid";
 import ImagePreview from "./ImagePreview";
@@ -8,6 +9,7 @@ import DragDropZone from "@/components/UploadImage/DragDropZone";
 import useFastUpload from "@/hooks/useFastUpload";
 import usePreUpload from "@/hooks/usePreUpload";
 import { UploadIntent } from "@/lib/image/uploadIntent";
+import { imagePath } from "@/lib/image/imagePath";
 import { useTranslations } from "@/contexts/LocaleContext";
 
 interface Props {
@@ -28,7 +30,7 @@ interface Props {
     gridRef?: Ref<HTMLDivElement>;
 }
 
-/** Uploaded images. A click shows one large, and dropped files are uploaded. */
+/** Uploaded images. A click shows one large, a right-click opens its page, and dropped files are uploaded. */
 export default function InfiniteImageGrid({
     images,
     loading,
@@ -50,6 +52,16 @@ export default function InfiniteImageGrid({
     const uploadNow = useFastUpload();
     const [preview, setPreview] = useState<ImageMetadata | null>(null);
     const close = () => setPreview(null);
+    const router = useRouter();
+    const openPage = (event: MouseEvent) => {
+        // The menu of the browser is still there with Shift, the menu key or a long press.
+        if (event.button !== 2 || event.shiftKey) return;
+        const card = (event.target as HTMLElement).closest<HTMLElement>("[data-gallery-image-id]");
+        const image = card && images.find(({ id }) => id === Number(card.dataset.galleryImageId));
+        if (!image) return;
+        event.preventDefault();
+        router.push(imagePath(image));
+    };
     return (
         <DragDropZone
             onFilesDropped={(files, fast) => void (fast ? uploadNow : queueFiles)(files, dropIntent)}
@@ -61,14 +73,16 @@ export default function InfiniteImageGrid({
                     : t("gallery.dropFiles")
             }
         >
-            <GalleryImageGrid
-                gridRef={gridRef}
-                images={images}
-                renderAction={renderAction}
-                onImageClick={setPreview}
-                dragSourceBoardId={dragSourceBoardId}
-                selectionScope={selectionScope}
-            />
+            <div onContextMenu={openPage}>
+                <GalleryImageGrid
+                    gridRef={gridRef}
+                    images={images}
+                    renderAction={renderAction}
+                    onImageClick={setPreview}
+                    dragSourceBoardId={dragSourceBoardId}
+                    selectionScope={selectionScope}
+                />
+            </div>
             {/* One row that is always there, so that nothing moves when its text changes. */}
             <div role={error ? "alert" : "status"} className="flex justify-center items-center px-4 h-16 text-muted-foreground text-center">
                 {error ? <p className="text-red-500 truncate">{error} <button type="button" onClick={retry} className="underline">{t("common.retry")}</button></p>

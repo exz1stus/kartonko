@@ -21,6 +21,10 @@ export function isQueryEmpty(query: SearchQuery) {
     return !query.prefix && !query.text && !query.semantic && !query.similar && !query.filter && !query.tags?.length && !query.username;
 }
 
+/** Leaves out what only the user can find, unless they search for it. */
+export const withoutHidden = <T extends SearchQuery>(query: T): T =>
+    /\bvisibility:/.test(query.filter ?? "") ? query : { ...query, filter: query.filter ? `(${query.filter}) visibility:public` : "visibility:public" };
+
 /** The part of a search that a smart board can keep. */
 export const boardSearchOf = ({ prefix, text, semantic, tags, username, filter }: SearchQuery): BoardSearch =>
     ({ prefix, text, semantic, tags, username, filter });

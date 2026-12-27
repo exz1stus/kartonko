@@ -1,7 +1,7 @@
 "use client";
 import React, { useCallback, useEffect, useState } from "react";
 import { SearchQuery } from "./ImageSearch";
-import { emptyForUnknownUser, isQueryEmpty } from "@/lib/query";
+import { emptyForUnknownUser, isQueryEmpty, withoutHidden } from "@/lib/query";
 import { SimilarImage } from "@/lib/image/similar";
 import Scrollbar from "@/components/template/Scrollbar";
 import InfiniteImageGrid from "@/components/Gallery/InfiniteImageGrid";
@@ -11,7 +11,8 @@ import useRememberedSearch from "@/hooks/useRememberedSearch";
 import useRemovals from "@/hooks/useRemovals";
 import { getImagesByQuery } from "@/lib/api/generated/client";
 import GalleryToolbar from "@/components/Gallery/GalleryToolbar";
-import LibrarySwitch from "@/components/Gallery/LibrarySwitch";
+import HiddenSwitch from "@/components/Gallery/HiddenSwitch";
+import HiddenMark from "@/components/Gallery/HiddenMark";
 import { useTranslations } from "@/contexts/LocaleContext";
 import { imagesDeletedEvent } from "@/lib/image/deletedImages";
 
@@ -20,8 +21,8 @@ interface Props {
     initReachedEnd: boolean;
     initialQuery: SearchQuery;
     initialSimilar?: SimilarImage | "failed";
-    /** Whether to show only images of the user. Leave it out to offer no choice. */
-    library?: boolean;
+    /** Whether to show private and unlisted images of the user too. Leave it out to offer no choice. */
+    hidden?: boolean;
     /** Shows only images with this tag, whatever the user searches for. */
     tag?: string;
     /** Scroll with the page around it instead of on its own. */
@@ -33,11 +34,11 @@ const Gallery: React.FC<Props> = ({
     initReachedEnd,
     initialQuery,
     initialSimilar,
-    library,
+    hidden,
     tag,
     embedded = false,
 }) => {
-    const page = `gallery:${library ? "library:" : ""}${tag ? `tag:${tag}:` : ""}${JSON.stringify(initialQuery)}`;
+    const page = `gallery:${hidden ? "hidden:" : ""}${tag ? `tag:${tag}:` : ""}${JSON.stringify(initialQuery)}`;
     const { search, saveSearch } = useRememberedSearch(page);
     // A link to a search shows that search, whatever it was changed to before.
     const restored = isQueryEmpty(initialQuery) ? search : undefined;
@@ -51,14 +52,13 @@ const Gallery: React.FC<Props> = ({
             requestSize: number,
         ): Promise<ImageMetadata[]> => {
             return await emptyForUnknownUser(searchQuery, getImagesByQuery({
-                ...searchQuery,
+                ...(hidden ? searchQuery : withoutHidden(searchQuery)),
                 tags: tag ? [...new Set([tag, ...(searchQuery.tags ?? [])])] : searchQuery.tags,
-                library: library || undefined,
                 cursor: cursor,
                 limit: requestSize,
             }));
         },
-        [library, tag],
+        [hidden, tag],
     );
 
     const { items, loading, reachedEnd, error, retry, removeItems, sentinelRef, gridRef } = useInfiniteScroll<
@@ -86,7 +86,7 @@ const Gallery: React.FC<Props> = ({
     useRemovals("home", { tags, onUntagged: forget });
 
     const grid = (
-        <InfiniteImageGrid gridRef={gridRef} selectionScope="home" images={items} loading={loading} reachedEnd={reachedEnd} error={error} retry={retry} sentinelRef={sentinelRef} dropIntent={{ tags }} emptyMessage={library && isQueryEmpty(searchQuery) ? t("library.empty") : t("gallery.noResults")} />
+        <InfiniteImageGrid gridRef={gridRef} selectionScope="home" images={items} loading={loading} reachedEnd={reachedEnd} error={error} retry={retry} sentinelRef={sentinelRef} dropIntent={{ tags }} renderAction={(image) => image.visibility !== "public" && <HiddenMark visibility={image.visibility} />} emptyMessage={t("gallery.noResults")} />
     );
 
     return (
@@ -102,7 +102,7 @@ const Gallery: React.FC<Props> = ({
                     saveSearch(query, similar);
                 }}
             >
-                {library !== undefined && <LibrarySwitch library={library} />}
+                {hidden !== undefined && <HiddenSwitch hidden={hidden} />}
             </GalleryToolbar>
             {embedded ? grid : (
                 <Scrollbar className="flex-1 min-h-0 overflow-x-hidden overscroll-contain">

@@ -66,11 +66,11 @@ export function hintsFor(context: KeyContext): KeyHint[] {
     ];
     return [
         ...(image ? [hint("show", "left")] : []),
-        ...(image && area === "picker" ? [hint("toBoard", "right")] : []),
+        ...(image && (area === "gallery" || area === "picker") ? [hint("openPage", "right")] : []),
         ...(uploads ? [hint("addToUpload", "right"), hint("uploadNow", "shift", "right")] : []),
         ...(selected ? [hint("clear", "Esc")] : []),
         ...(selected && context.canDelete ? [hint(area === "queue" ? "remove" : "delete", "Del")] : []),
-        ...(image && area === "gallery" ? [hint("toBoard", "drag")] : []),
+        ...(image && (area === "gallery" || area === "picker") ? [hint("toBoard", "drag")] : []),
         ...(!image && grid ? [hint("area", "drag")] : []),
         ...(image ? [hint("range", "shift", "left"), hint("pick", "command", "left")] : []),
         hint("selectAll", "command", "A"),

@@ -1,13 +1,13 @@
 "use client";
 
-import { MouseEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Check, EyeOff, Plus, X } from "lucide-react";
 import { bar, chip, iconButton, primaryButton } from "@/components/controls";
 import GalleryToolbar from "@/components/Gallery/GalleryToolbar";
 import InfiniteImageGrid from "@/components/Gallery/InfiniteImageGrid";
 import Scrollbar from "@/components/template/Scrollbar";
 import { useTranslations } from "@/contexts/LocaleContext";
-import { getGallerySelectionState, useGallerySelection } from "@/hooks/useGallerySelection";
+import { useGallerySelection } from "@/hooks/useGallerySelection";
 import useInfiniteScroll from "@/hooks/useInfiniteScroll";
 import useRemovals from "@/hooks/useRemovals";
 import { getImagesByQuery } from "@/lib/api/generated/client";
@@ -57,16 +57,6 @@ export default function BoardImagePicker({ boardId, boardName, boardImageIds, in
     }, [boardId, boardName, setTargetBoard]);
     const images = hideAdded ? results.items.filter((image) => !boardImageIds.has(image.id)) : results.items;
 
-    /** Adds the image under the pointer, or the whole selection if it is part of it. */
-    const onContextMenu = (event: MouseEvent) => {
-        const card = (event.target as HTMLElement).closest<HTMLElement>("[data-gallery-image-id]");
-        if (!card) return;
-        event.preventDefault();
-        const id = Number(card.dataset.galleryImageId);
-        const { selectedIds } = getGallerySelectionState(scope);
-        void onAdd(selectedIds.includes(id) ? selectedIds : [id]);
-    };
-
     return (
         <section aria-label={t("boardPicker.findImages")} className="flex flex-col h-full min-h-0">
             <div className={bar}>
@@ -77,7 +67,7 @@ export default function BoardImagePicker({ boardId, boardName, boardImageIds, in
             <GalleryToolbar scope={scope} images={images} onQueryChange={setQuery} />
             <p className="px-4 py-2 border-surface-20 border-b text-muted-foreground text-sm pointer-coarse:hidden">{t("boardPicker.hint")}</p>
             <Scrollbar className="flex-1 min-h-0 overflow-x-hidden lg:overscroll-contain">
-                <div onContextMenu={onContextMenu} className="min-h-full">
+                <div className="min-h-full">
                     <InfiniteImageGrid
                         selectionScope={scope}
                         images={images}

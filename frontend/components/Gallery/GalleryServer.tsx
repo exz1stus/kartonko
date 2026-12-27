@@ -3,6 +3,7 @@ import { ImageMetadata } from "@/lib/api/generated/model";
 import Gallery from "./Gallery";
 import { SearchQuery } from "./ImageSearch";
 import { getImagesByQuery, getSimilarImage } from "@/lib/api/generated/server";
+import { withoutHidden } from "@/lib/query";
 import { SimilarImage, uploadedImagePreview } from "@/lib/image/similar";
 
 interface Props {
@@ -10,8 +11,8 @@ interface Props {
     initialQuery?: SearchQuery;
     /** ID of an image to start a search by image with. */
     similarTo?: number;
-    /** Whether to show only images of the user. Leave it out to offer no choice. */
-    library?: boolean;
+    /** Whether to show private and unlisted images of the user too. Leave it out to offer no choice. */
+    hidden?: boolean;
     /** Shows only images with this tag, whatever the user searches for. */
     tag?: string;
     /** Scroll with the page around it instead of on its own. */
@@ -24,7 +25,7 @@ const GalleryServer = async ({
     initialFetchSize = 50,
     initialQuery = INITIAL_QUERY,
     similarTo,
-    library,
+    hidden,
     tag,
     embedded,
 }: Props) => {
@@ -34,9 +35,8 @@ const GalleryServer = async ({
     ) => {
         const response = await getImagesByQuery(
             {
-                ...initialQuery,
+                ...(hidden ? initialQuery : withoutHidden(initialQuery)),
                 tags: tag ? [tag] : initialQuery.tags,
-                library: library || undefined,
                 limit: intialFetchSize,
             },
             { cache: "no-store" },
@@ -78,7 +78,7 @@ const GalleryServer = async ({
             initReachedEnd={initReachedEnd}
             initialQuery={initialQuery}
             initialSimilar={similar}
-            library={library}
+            hidden={hidden}
             tag={tag}
             embedded={embedded}
         />

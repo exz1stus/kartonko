@@ -141,11 +141,10 @@ func TestLibrary(t *testing.T) {
 	require.Equal(t, theirs.ID, duplicate.Duplicates[0].Image.ID)
 	other := ctx.add("other", 30, access.Public, 3)
 
-	_, library := ctx.QueryImagesWithResponse("library=true", 2)
+	_, library := ctx.QueryImagesWithResponse("user_id=2", 2)
 	require.Equal(t, []uint{mine.ID}, ids(library))
 	_, everyone := ctx.QueryImagesWithResponse("", 2)
 	require.Equal(t, []uint{other.ID, theirs.ID, mine.ID}, ids(everyone))
-	ctx.AssertStatus(ctx.QueryImages("library=true", 0), http.StatusUnauthorized)
 
 	// Everybody opens their own one by name.
 	byName := func(userID uint64) uint {
@@ -375,7 +374,7 @@ func (s *syncTest) log() discoverapi.SyncLogResponse {
 // their images.
 func (s *syncTest) library() []int {
 	s.T.Helper()
-	_, images := s.QueryImagesWithResponse("library=true&limit=100", 2)
+	_, images := s.QueryImagesWithResponse("user_id=2&limit=100", 2)
 	items := []int{}
 	for _, img := range slices.Backward(images) {
 		items = append(items, int(img.Width)-20)
@@ -406,7 +405,7 @@ func TestSecretSources(t *testing.T) {
 	require.Equal(t, access.Public, set(`{"enabled":true,"tags":[],"visibility":"public"}`))
 	require.Equal(t, access.Private, set(`{"enabled":true,"tags":[],"backfill":2}`))
 	require.NoError(t, ctx.App.DiscoverService.RunSync(t.Context(), source.ID))
-	_, own := ctx.QueryImagesWithResponse("library=true&limit=100", 2)
+	_, own := ctx.QueryImagesWithResponse("user_id=2&limit=100", 2)
 	require.Len(t, own, 4)
 	ctx.AssertImageCount(1) // Others only see the one that was shared.
 }
@@ -445,7 +444,7 @@ func TestSync(t *testing.T) {
 	s.run()
 	require.Equal(t, []int{6, 7, 8, 9, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17}, s.library())
 
-	_, images := s.QueryImagesWithResponse("library=true&limit=1", 2)
+	_, images := s.QueryImagesWithResponse("user_id=2&limit=1", 2)
 	require.Equal(t, []string{"auto"}, images[0].Tags)
 	require.Equal(t, access.Private, images[0].Visibility)
 	s.AssertImageCount(0) // Nobody else sees them.
@@ -457,7 +456,7 @@ func TestSync(t *testing.T) {
 	require.Equal(t, "https://example.com/17", origins[0].URL)
 	require.Equal(t, "Timeline", origins[0].Title)
 	require.True(t, origins[0].Public)
-	_, found := s.QueryImagesWithResponse("library=true&limit=100&filter=source:timeline", 2)
+	_, found := s.QueryImagesWithResponse("user_id=2&limit=100&filter=source:timeline", 2)
 	require.Len(t, found, 14)
 
 	// Paused, and only from now on afterwards.
@@ -493,7 +492,7 @@ func TestSyncDoesNotAddDeletedImages(t *testing.T) {
 	defer cleanup()
 	s.set(`{"enabled":true,"tags":[],"backfill":10}`)
 	s.run()
-	_, images := s.QueryImagesWithResponse("library=true", 2)
+	_, images := s.QueryImagesWithResponse("user_id=2", 2)
 	require.Len(t, images, 2)
 	require.NoError(t, s.ImageService.Delete(access.As(t.Context(), 2), 2, images[0].ID))
 	s.run()

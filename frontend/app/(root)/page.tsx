@@ -1,11 +1,8 @@
 import GalleryServer from "@/components/Gallery/GalleryServer";
-import { getLoggedUser } from "@/lib/user/user.server";
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ tag?: string; similar?: string; view?: string }> }) {
-    const { tag, similar, view } = await searchParams;
+export default async function Home({ searchParams }: { searchParams: Promise<{ tag?: string; similar?: string }> }) {
+    const { tag, similar } = await searchParams;
     const similarTo = /^[1-9]\d{0,14}$/.test(similar ?? "") ? Number(similar) : undefined;
-    const user = await getLoggedUser();
-    const library = user !== null && !tag && !similarTo && view === "library";
     return (
         <>
             <meta
@@ -13,7 +10,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                 content="Те, кому не нравятся слова ХУЙ и ПИЗДА, могут идти нахуй. Остальные пруцца!"
             />
             {/* The key resets the searchbar when only the address changes. */}
-            <GalleryServer key={`${library}:${tag ?? ""}:${similarTo ?? ""}`} library={user ? library : undefined} initialFetchSize={40} initialQuery={tag ? { tags: [tag] } : {}} similarTo={similarTo} />
+            <GalleryServer key={`${tag ?? ""}:${similarTo ?? ""}`} initialFetchSize={40} initialQuery={tag ? { tags: [tag] } : {}} similarTo={similarTo} />
         </>
     );
 }

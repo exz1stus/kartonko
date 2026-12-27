@@ -374,7 +374,6 @@ func (h *Handler) GetRawThumbnailByHash(c *gin.Context) {
 // @Param tags query []string false "Comma separated or array" Example:"tags=animal,cat" or "tags=animal&tags=cat"
 // @Param username query string false "Filter by username"
 // @Param user_id query uint false "Filter by user ID"
-// @Param library query bool false "Only the images of the user who asks"
 // @Param cursor query int false "Pagination cursor"
 // @Param limit query int false "Limit results" default(20)
 // @Success 200 {array} ImageResponse
@@ -805,14 +804,6 @@ func (h *Handler) newQueryFromContext(c *gin.Context) (*image.Query, error) {
 		Filters(filters).
 		Cursor(cursor).
 		Limit(limit)
-
-	if c.Query("library") == "true" {
-		viewer := access.From(c)
-		if viewer.UserID == 0 {
-			return nil, errors.ErrUnauthorized
-		}
-		builder.Library(viewer.UserID)
-	}
 
 	// Support both comma-separated (CSV) and repeated query parameters
 	// OpenAPI spec specifies collectionFormat: csv for tags parameter

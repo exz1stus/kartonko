@@ -368,9 +368,6 @@ func applyFilters(db *gorm.DB, query *Query) *gorm.DB {
 		db = db.Where("image_metadata.user_id = ?", query.User.ID)
 	}
 
-	if query.Library != 0 {
-		db = db.Where("image_metadata.user_id = ?", query.Library)
-	}
 	if query.FoundBy != 0 {
 		db = db.Where("(image_metadata.visibility = ? OR image_metadata.user_id = ?)", access.Public, query.FoundBy)
 	}

@@ -3082,14 +3082,6 @@
                         }
                     },
                     {
-                        "description": "Only the images of the user who asks",
-                        "name": "library",
-                        "in": "query",
-                        "schema": {
-                            "type": "boolean"
-                        }
-                    },
-                    {
                         "description": "Pagination cursor",
                         "name": "cursor",
                         "in": "query",

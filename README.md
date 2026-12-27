@@ -66,8 +66,9 @@ The reasons are in `docs/decisions/2026-12-23-duplicate-images.md`.
 
 # Library
 
-Kartonko is for sharing, so new images and boards are public. The gallery shows
-the images of everyone, with a switch to your own ones.
+Kartonko is for sharing, so new images and boards are public. Galleries leave out
+your own private and unlisted images. "Show hidden" on your profile adds them, and
+so does a search with `visibility:`.
 
 | Visibility | Who sees an image or board |
 |---|---|

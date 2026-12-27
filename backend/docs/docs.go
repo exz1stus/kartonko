@@ -2500,12 +2500,6 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "boolean",
-                        "description": "Only the images of the user who asks",
-                        "name": "library",
-                        "in": "query"
-                    },
-                    {
                         "type": "integer",
                         "description": "Pagination cursor",
                         "name": "cursor",
