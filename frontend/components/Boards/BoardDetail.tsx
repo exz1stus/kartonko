@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Images, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, FolderSearch, Images, Link2, Pencil, Plus, Trash2 } from "lucide-react";
 import {
     BoardItemResponse,
     BoardResponse,
@@ -22,7 +22,11 @@ import useInfiniteScroll from "@/hooks/useInfiniteScroll";
 import useRememberedSearch from "@/hooks/useRememberedSearch";
 import InfiniteImageGrid from "@/components/Gallery/InfiniteImageGrid";
 import { ImageSearch, SearchQuery } from "@/components/Gallery/ImageSearch";
-import { emptyForUnknownUser, isQueryEmpty } from "@/lib/query";
+import { boardSearchOf, emptyForUnknownUser, isQueryEmpty } from "@/lib/query";
+import { describeQuery } from "@/lib/searchLanguage";
+import { copyText } from "@/lib/copyText";
+import VisibilityBadge from "@/components/VisibilityBadge";
+import VisibilitySelect from "@/components/VisibilitySelect";
 import Scrollbar from "@/components/template/Scrollbar";
 import BoardImagePicker from "./BoardImagePicker";
 import { toast } from "sonner";
@@ -57,6 +61,8 @@ export default function BoardDetail({
     const [editing, setEditing] = useState(false);
     const ctrlHeld = useHeldKeys((held) => held.command);
     const [adding, setAdding] = useState(false);
+    const [visibility, setVisibility] = useState(initialBoard.visibility);
+    const [smartSearch, setSmartSearch] = useState<SearchQuery>(initialBoard.search ?? emptySearch);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [addedItems, setAddedItems] = useState<BoardItemResponse[]>([]);
@@ -77,13 +83,15 @@ export default function BoardDetail({
     }, []);
     const canEdit =
         !!user && (user.id === board.user_id || user.privilege === "Moderator");
+    // Smart boards choose their images on their own.
+    const canAdd = canEdit && !board.search;
     const showDeleteActions = canEdit && (editing || ctrlHeld);
     const fetchPage = useCallback(
         (query: string, cursor: number, limit: number) => {
             const parsed = JSON.parse(query) as SearchQuery;
-            return emptyForUnknownUser(parsed, listBoardImages(initialBoard.id, { ...parsed, cursor, limit }));
+            return emptyForUnknownUser(parsed, listBoardImages(initialBoard.id, { ...parsed, key: initialBoard.slug, cursor, limit }));
         },
-        [initialBoard.id],
+        [initialBoard.id, initialBoard.slug],
     );
     const images = useInfiniteScroll({
         query: search,
@@ -154,10 +162,15 @@ export default function BoardDetail({
             const updated = await patchBoard(board.id, {
                 name,
                 description: String(data.get("description") ?? "").trim(),
+                visibility,
+                search: board.search && boardSearchOf(smartSearch),
             });
             setBoard(updated);
             setEditing(false);
-            if (updated.slug !== board.slug) {
+            // Another search shows other images, which only a new page loads.
+            if (board.search && JSON.stringify(updated.search) !== JSON.stringify(board.search)) {
+                window.location.assign(`/board/${encodeURIComponent(updated.slug)}`);
+            } else if (updated.slug !== board.slug) {
                 router.replace(`/board/${encodeURIComponent(updated.slug)}`);
             } else {
                 router.refresh();
@@ -229,6 +242,11 @@ export default function BoardDetail({
         }
     }
 
+    const copyLink = async () => {
+        if (await copyText(new URL(`/board/${encodeURIComponent(board.slug)}`, window.location.href).href)) toast.success(t("image.linkCopied"));
+        else toast.error(t("image.copyFailed"));
+    };
+
     const recordAdded = (item: BoardItemResponse) => {
         setBoard((current) => ({ ...current, image_count: current.image_count + 1 }));
         setAddedItems((current) => [item, ...current]);
@@ -275,7 +293,7 @@ export default function BoardDetail({
     };
 
     const picker =
-        canEdit && adding ? (
+        canAdd && adding ? (
             <BoardImagePicker
                 boardId={board.id}
                 initialImageIds={membershipList}
@@ -305,13 +323,19 @@ export default function BoardDetail({
                             {board.description}
                         </p>
                     )}
-                    <p className="flex items-center gap-2 mt-3 text-muted-foreground text-sm">
-                        <Images size={16} /> {board.image_count}{" "}
-                        {board.image_count === 1 ? "image" : "images"}
+                    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 text-muted-foreground text-sm">
+                        <span className="inline-flex items-center gap-2"><Images size={16} /> {board.image_count} {board.image_count === 1 ? t("common.image") : t("common.images")}</span>
+                        <VisibilityBadge visibility={board.visibility} />
+                        {board.search && <span className="inline-flex items-center gap-1.5 min-w-0" title={t("boards.smartHelp")}><FolderSearch size={16} className="shrink-0" /> <span className="truncate">{describeQuery(board.search)}</span></span>}
                     </p>
                 </div>
-                {canEdit && (
-                    <div className="flex gap-2">
+                <div className="flex gap-2">
+                    {board.visibility !== "private" && (
+                        <button onClick={() => void copyLink()} className="inline-flex items-center gap-2 hover:bg-surface-20 px-3 py-2 border border-surface-30 rounded-lg">
+                            <Link2 size={16} /> {t("image.copyLink")}
+                        </button>
+                    )}
+                    {canEdit && (<>
                         <button
                             onClick={() => setEditing(!editing)}
                             aria-pressed={editing}
@@ -328,8 +352,8 @@ export default function BoardDetail({
                                 <Trash2 size={16} /> Delete
                             </button>
                         )}
-                    </div>
-                )}
+                    </>)}
+                </div>
             </header>
             {editing && canEdit && (
                 <form
@@ -356,9 +380,16 @@ export default function BoardDetail({
                             className="bg-surface-10 px-3 py-2 border border-surface-30 rounded-lg"
                         />
                     </label>
+                    <VisibilitySelect board value={visibility} onChange={setVisibility} />
+                    {board.search && (
+                        <div className="space-y-1">
+                            <p>{t("boards.smartSearch")}</p>
+                            <ImageSearch initialQuery={smartSearch} onQueryChange={setSmartSearch} />
+                        </div>
+                    )}
                     <div className="flex gap-2">
                         <button
-                            disabled={busy}
+                            disabled={busy || (!!board.search && isQueryEmpty(smartSearch))}
                             className="bg-primary-0 disabled:opacity-50 px-4 py-2 rounded-lg text-primary-foreground"
                         >
                             Save changes
@@ -373,7 +404,7 @@ export default function BoardDetail({
                     </div>
                 </form>
             )}
-            {canEdit && (
+            {canAdd && (
                 <div className="space-y-3">
                     <button
                         onClick={() => setAdding(!adding)}
@@ -407,8 +438,8 @@ export default function BoardDetail({
     const gallery = (
         <InfiniteImageGrid
             edgeToEdge
-            onImagesDropped={canEdit ? handleBoardGalleryImageDrop : undefined}
-            dropIntent={{ tags: (JSON.parse(search) as SearchQuery).tags, actions: canEdit ? [{ kind: "add_to_board", boardId: board.id, boardName: board.name }] : [] }}
+            onImagesDropped={canAdd ? handleBoardGalleryImageDrop : undefined}
+            dropIntent={{ tags: (JSON.parse(search) as SearchQuery).tags, actions: canAdd ? [{ kind: "add_to_board", boardId: board.id, boardName: board.name }] : [] }}
             images={displayedItems.map((item) => item.image_metadata)}
             dragSourceBoardId={board.id}
             selectionScope={`board:${board.id}:gallery`}
@@ -424,7 +455,7 @@ export default function BoardDetail({
                     : t("gallery.noResults")
             }
             renderAction={
-                showDeleteActions
+                showDeleteActions && !board.search
                     ? (image) => (
                           <button
                               disabled={busy}

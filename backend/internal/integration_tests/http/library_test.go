@@ -574,6 +574,22 @@ func TestImport(t *testing.T) {
 	ctx.AssertStatus(ctx.discover(http.MethodPost, "/import", fmt.Sprintf(`{"url":"%s/page","tags":[]}`, server.URL), 2), http.StatusBadRequest)
 }
 
+func TestLinkItem(t *testing.T) {
+	s, cleanup := newSyncTest(t, &timeline{oldest: 1, newest: 2})
+	defer cleanup()
+	mine := s.add("mine", 50, access.Private, 2)
+	theirs := s.add("theirs", 60, access.Public, 3)
+	link := func(item string, imageID uint) int {
+		return s.discover(http.MethodPut, fmt.Sprintf("/sources/%d/items/%s/image", s.source, item), fmt.Sprintf(`{"image_id":%d}`, imageID), 2).Code
+	}
+	require.Equal(t, http.StatusNoContent, link("1", mine.ID))
+	require.Equal(t, http.StatusForbidden, link("2", theirs.ID))
+	require.Equal(t, http.StatusNotFound, link("9", mine.ID))
+	origins := into[[]discoverapi.OriginResponse](s.TestContext, s.discover(http.MethodGet, fmt.Sprintf("/images/%d/origins", mine.ID), "", 2), http.StatusOK)
+	require.Len(t, origins, 1)
+	require.Equal(t, "https://example.com/1", origins[0].URL)
+}
+
 func TestMigrateSaves(t *testing.T) {
 	ctx, cleanup := setupContext(t)
 	defer cleanup()

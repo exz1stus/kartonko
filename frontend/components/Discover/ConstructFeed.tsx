@@ -9,6 +9,7 @@ import FeedSources from "./FeedSources";
 import { integrations } from "./integrations";
 import { Account, Integration, Provider } from "./integrations/types";
 import IntegrationSection from "./IntegrationSection";
+import SyncSettings from "./SyncSettings";
 import { iconButton } from "./styles";
 
 interface Props {
@@ -35,12 +36,17 @@ export default function ConstructFeed({ feed, sources, onRenamed, onAdded, reloa
     const dialogRef = useRef<HTMLDialogElement>(null);
     const [name, setName] = useState(feed.name);
     const [page, setPage] = useState<Page | null>(null);
+    const [syncingId, setSyncingId] = useState<number | null>(null);
+    const syncing = sources.find(({ id }) => id === syncingId);
     const [accounts, setAccounts] = useState<Partial<Record<Integration["id"], Account>>>({});
     // Shown here, because the dialog covers toasts.
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => dialogRef.current?.showModal(), []);
-    const back = useCallback(() => setPage(null), []);
+    const back = useCallback(() => {
+        setPage(null);
+        setSyncingId(null);
+    }, []);
     const open = (next: Page) => {
         setError(null);
         setPage(next);
@@ -86,16 +92,17 @@ export default function ConstructFeed({ feed, sources, onRenamed, onAdded, reloa
             className="open:flex flex-col bg-surface-0 backdrop:bg-black/70 m-auto border border-surface-20 rounded-2xl w-[min(34rem,95vw)] h-[min(46rem,88dvh)] max-h-none overflow-hidden text-foreground"
         >
             <header className="flex items-center gap-2 px-4 border-surface-20 border-b h-14 shrink-0">
-                {page && <button type="button" aria-label={t("discover.back")} title={t("discover.back")} onClick={back} className={`-ml-1 ${iconButton}`}><ArrowLeft size={18} /></button>}
+                {(page || syncing) && <button type="button" aria-label={t("discover.back")} title={t("discover.back")} onClick={back} className={`-ml-1 ${iconButton}`}><ArrowLeft size={18} /></button>}
                 <h2 className="min-w-0 font-medium truncate">
-                    {!page ? t("discover.construct") : page.provider ? t(`discover.${page.provider.kind}`) : t(`discover.${page.integration.id}`)}
+                    {syncing ? syncing.title : !page ? t("discover.construct") : page.provider ? t(`discover.${page.provider.kind}`) : t(`discover.${page.integration.id}`)}
                     {page?.provider && <span className="ml-2 font-normal text-muted-foreground text-sm">{t(`discover.${page.integration.id}`)}</span>}
                 </h2>
                 <button type="button" aria-label={t("discover.close")} title={t("discover.close")} onClick={() => dialogRef.current?.close()} className={`-mr-1 ml-auto ${iconButton}`}><X size={18} /></button>
             </header>
             <div className="flex-1 p-4 min-h-0 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
                 {error && <p role="alert" className="mb-4 text-red-500 text-sm">{error}</p>}
-                {page?.provider ? <page.provider.Form kind={page.provider.kind} sources={sources} onAdded={onAdded} reload={reload} onDone={back} />
+                {syncing ? <SyncSettings key={syncing.id} source={syncing} reload={reload} />
+                    : page?.provider ? <page.provider.Form kind={page.provider.kind} sources={sources} onAdded={onAdded} reload={reload} onDone={back} />
                     : AccountForm ? <AccountForm reload={reload} />
                     : (
                         <div className="space-y-6">
@@ -115,7 +122,7 @@ export default function ConstructFeed({ feed, sources, onRenamed, onAdded, reloa
                             </form>
                             <section className="space-y-2">
                                 <h3 className="font-medium text-sm">{t("discover.inFeed")}</h3>
-                                <FeedSources sources={sources} onRemove={remove} />
+                                <FeedSources sources={sources} onRemove={remove} onSync={(source) => { setError(null); setSyncingId(source.id); }} />
                             </section>
                             <section className="space-y-2">
                                 <h3 className="font-medium text-sm">{t("discover.addToFeed")}</h3>

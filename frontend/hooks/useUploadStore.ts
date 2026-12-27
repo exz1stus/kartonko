@@ -1,6 +1,7 @@
 "use client";
 import { create } from "zustand";
-import { ImageMetadata } from "@/lib/api/generated/model";
+import { AccessVisibility, ImageMetadata } from "@/lib/api/generated/model";
+import { FileOrigin, fileOrigin } from "@/lib/image/fileOrigins";
 import { UploadAction, UploadIntent, mergeUploadActions } from "@/lib/image/uploadIntent";
 
 export interface UploadItem {
@@ -13,8 +14,11 @@ export interface UploadItem {
     completedActions: string[];
     uploadedImageId?: number;
     error?: string;
+    visibility?: AccessVisibility | null;
     /** Similar images that the user says are different. */
     notDuplicateOf?: number[];
+    /** The post that the file is from. */
+    origin?: FileOrigin;
     /** The uploaded image that this one is a copy of. */
     duplicateOf?: ImageMetadata;
 }
@@ -22,6 +26,9 @@ export interface UploadItem {
 interface UploadStore {
     items: UploadItem[];
     commonActions: UploadAction[];
+    /** Of every image in the queue. Null is the default of the user. */
+    visibility: AccessVisibility | null;
+    setVisibility: (visibility: AccessVisibility) => void;
     hydrated: boolean;
     setHydrated: (hydrated: boolean) => void;
     setCommonActions: (actions: UploadAction[]) => void;
@@ -54,6 +61,8 @@ const isSameFile = (first: File, second: File) =>
 const useUploadStore = create<UploadStore>((set, get) => ({
     items: [],
     commonActions: [],
+    visibility: null,
+    setVisibility: (visibility) => set((state) => ({ visibility, items: state.items.map((item) => ({ ...item, visibility })) })),
     hydrated: false,
     setHydrated: (hydrated) => set({ hydrated }),
     setCommonActions: (actions) => set((state) => ({
@@ -96,6 +105,8 @@ const useUploadStore = create<UploadStore>((set, get) => ({
                     actions: commonActions,
                     completedActions: [],
                     notDuplicateOf: notDuplicateOf?.get(file),
+                    origin: fileOrigin(file),
+                    visibility: state.visibility,
                 });
             });
             return { items: items.map((item) => ({ ...item, actions: commonActions })), commonActions };

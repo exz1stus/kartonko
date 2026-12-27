@@ -70,6 +70,10 @@ func newSyncResponse(sync *discover.Sync) *SyncResponse {
 	}
 }
 
+type LinkItemRequest struct {
+	ImageID uint `json:"image_id"`
+} // @name DiscoverLinkRequest
+
 type OriginResponse struct {
 	// Kind of the source, or url for an image that was added by its address.
 	Provider string `json:"provider"`
@@ -160,6 +164,7 @@ type ImportRequest struct {
 
 func (h *Handler) registerLibraryRoutes(public *gin.RouterGroup, protected *gin.RouterGroup) {
 	public.GET("/images/:id/origins", h.ListOrigins)
+	protected.PUT("/sources/:id/items/:item/image", h.LinkItem)
 	protected.PUT("/sources/:id/sync", h.PutSync)
 	protected.POST("/sources/:id/sync/run", h.RunSync)
 	protected.GET("/sources/:id/sync/log", h.GetSyncLog)
@@ -206,6 +211,34 @@ func (h *Handler) SaveItem(c *gin.Context) {
 			Visibility:     cmp.Or(request.Visibility, user.DefaultVisibility),
 		})
 		return respondSaved(c, img, existing, err)
+	})
+}
+
+// LinkItem godoc
+// @Summary Remember that an uploaded image is an item of a source
+// @Tags discover
+// @Security BearerAuth
+// @Accept json
+// @Param id path uint64 true "Source ID"
+// @Param item path string true "Item ID"
+// @Param image body LinkItemRequest true "Image of the user"
+// @Success 204
+// @Failure 401 {object} errors.ErrorResponse
+// @Failure 403 {object} errors.ErrorResponse
+// @Failure 404 {object} errors.ErrorResponse
+// @Router /discover/sources/{id}/items/{item}/image [put]
+// @ID LinkDiscoverItem
+func (h *Handler) LinkItem(c *gin.Context) {
+	withSource(c, func(userID, sourceID uint) error {
+		var request LinkItemRequest
+		if err := helpers.GetJSON(c, &request, "ImageID"); err != nil {
+			return err
+		}
+		if err := h.service.Link(c, userID, sourceID, c.Param("item"), request.ImageID); err != nil {
+			return err
+		}
+		c.Status(http.StatusNoContent)
+		return nil
 	})
 }
 

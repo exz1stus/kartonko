@@ -19,6 +19,7 @@ import { DiscoverItem, DiscoverSource, ImageMetadata } from "@/lib/api/generated
 import { Feed, FeedItem } from "@/lib/discover/feed";
 import { DISCOVER_SCOPE, selectionId } from "@/lib/discover/selection";
 import { markShift } from "@/lib/discover/shiftHint";
+import { setFileOrigin } from "@/lib/image/fileOrigins";
 import { recall, remember } from "@/lib/gallery/memory";
 import DiscoverPreview from "./DiscoverPreview";
 import DiscoverTray from "./DiscoverTray";
@@ -38,10 +39,16 @@ interface Place {
 const numberOf = ({ sourceId, item }: FeedItem) => selectionId(sourceId, item.id);
 /**
  * What an upload is called, which others see. Refs of personal chats have IDs of
- * the account, and their titles can be names of people.
+ * the account, and their titles can be names of people. A feed with a query may be
+ * a private one.
  */
 const fileName = ({ provider, ref, title }: DiscoverSource) =>
-    provider === "telegram_channel" ? ref : provider === "telegram_group" ? title : "telegram";
+    provider === "telegram_channel" ? ref
+        : provider === "telegram_group" ? title
+        : provider === "rss" ? /[?@]/.test(ref) ? "web" : title
+        : "telegram";
+/** Items of feeds have a long hash as ID. */
+const itemName = ({ item }: FeedItem) => item.id.length < 32 ? item.id : item.id.slice(0, 12);
 
 const thumbnailUrl = ({ sourceId, item }: FeedItem) => `/api${getGetDiscoverItemThumbnailUrl(sourceId, item.id)}?v=${item.version}`;
 const rawUrl = ({ sourceId, item }: FeedItem) => `/api${getGetRawDiscoverItemUrl(sourceId, item.id)}?v=${item.version}`;
@@ -82,6 +89,7 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
         user_id: 0,
         uploaded_at: entry.item.posted_at,
         embedding_status: "",
+        visibility: "public",
     });
     const images = useMemo(() => items.map((entry) => {
         const image = cards.get(entry.item) ?? toImage(entry);
@@ -144,11 +152,13 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
                 if (!response.ok) throw new Error(t("discover.failed", { count: 1, error: response.statusText || response.status }));
                 const blob = await response.blob();
                 const extension = blob.type.replace("image/", "").replace("jpeg", "jpg");
-                return new File([blob], `${fileName(sourceOf(entry))}_${entry.item.id}.${extension}`, {
+                const file = new File([blob], `${fileName(sourceOf(entry))}_${itemName(entry)}.${extension}`, {
                     type: blob.type,
                     // The upload queue recognises files that it already has by this.
                     lastModified: new Date(entry.item.posted_at).getTime(),
                 });
+                setFileOrigin(file, { sourceId: entry.sourceId, itemId: entry.item.id });
+                return file;
             }));
             await queueUpload(files, { background: true });
         } catch (cause) {

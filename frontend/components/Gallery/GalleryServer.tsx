@@ -10,6 +10,8 @@ interface Props {
     initialQuery?: SearchQuery;
     /** ID of an image to start a search by image with. */
     similarTo?: number;
+    /** Whether to show only images of the user. Leave it out to offer no choice. */
+    library?: boolean;
     /** Scroll with the page around it instead of on its own. */
     embedded?: boolean;
 }
@@ -20,6 +22,7 @@ const GalleryServer = async ({
     initialFetchSize = 50,
     initialQuery = INITIAL_QUERY,
     similarTo,
+    library,
     embedded,
 }: Props) => {
     const fetchImages = async (
@@ -29,6 +32,7 @@ const GalleryServer = async ({
         const response = await getImagesByQuery(
             {
                 ...initialQuery,
+                library: library || undefined,
                 limit: intialFetchSize,
             },
             { cache: "no-store" },
@@ -70,6 +74,7 @@ const GalleryServer = async ({
             initReachedEnd={initReachedEnd}
             initialQuery={initialQuery}
             initialSimilar={similar}
+            library={library}
             embedded={embedded}
         />
     );

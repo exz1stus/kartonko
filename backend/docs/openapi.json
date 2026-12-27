@@ -1866,6 +1866,87 @@
                 }
             }
         },
+        "/discover/sources/{id}/items/{item}/image": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "discover"
+                ],
+                "summary": "Remember that an uploaded image is an item of a source",
+                "operationId": "LinkDiscoverItem",
+                "parameters": [
+                    {
+                        "description": "Source ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "description": "Item ID",
+                        "name": "item",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DiscoverLinkRequest"
+                            }
+                        }
+                    },
+                    "description": "Image of the user",
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/discover/sources/{id}/items/{item}/raw": {
             "get": {
                 "security": [
@@ -5401,6 +5482,17 @@
                     },
                     "width": {
                         "description": "Only the proportions are exact.",
+                        "type": "integer"
+                    }
+                }
+            },
+            "DiscoverLinkRequest": {
+                "type": "object",
+                "required": [
+                    "image_id"
+                ],
+                "properties": {
+                    "image_id": {
                         "type": "integer"
                     }
                 }

@@ -409,6 +409,27 @@ func (s *Service) Save(ctx context.Context, userID, sourceID uint, itemID string
 	return s.save(ctx, record, req, format, data)
 }
 
+// Link remembers that an image of the user is an item of a source, for those
+// that were uploaded in another way than Save.
+func (s *Service) Link(ctx context.Context, userID, sourceID uint, itemID string, imageID uint) error {
+	source, provider, err := s.open(ctx, userID, sourceID)
+	if err != nil {
+		return err
+	}
+	img, err := s.images.Get(ctx, imageID)
+	if err != nil {
+		return err
+	}
+	if img.UserID != userID {
+		return errors.ErrPermissionDenied
+	}
+	item, err := s.reader.current(ctx, provider, source.Ref, itemID)
+	if err != nil {
+		return err
+	}
+	return s.sources.record(ctx, &Record{UserID: userID, Origin: s.origin(source, item), Status: Saved, ImageID: &img.ID})
+}
+
 // save uploads an image and remembers where it came from.
 func (s *Service) save(ctx context.Context, record *Record, req image.UploadRequest, format image.Format, data []byte) (img *image.ImageMetadata, existing bool, err error) {
 	img, err = s.images.Upload(ctx, record.UserID, req, format, data)

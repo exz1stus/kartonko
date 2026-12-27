@@ -3,7 +3,7 @@ import { LucideIcon } from "lucide-react";
 import { DiscoverSource } from "@/lib/api/generated/model";
 
 /** Kinds of sources, as in the backend. The messages `discover.<kind>` and `discover.<kind>.about` describe them. */
-export type ProviderKind = "telegram_channel" | "telegram_group" | "telegram_dm" | "telegram_my_group" | "telegram_my_channel";
+export type ProviderKind = "telegram_channel" | "telegram_group" | "telegram_dm" | "telegram_my_group" | "telegram_my_channel" | "rss";
 
 export interface ProviderFormProps {
     kind: ProviderKind;
@@ -41,7 +41,7 @@ export interface AccountFormProps {
 /** A service, or one way to reach it. Each has its own folder and section in the menu. */
 export interface Integration {
     /** The messages `discover.<id>` and `discover.<id>.about` describe it. */
-    id: "telegram" | "telegram_account";
+    id: "telegram" | "telegram_account" | "web";
     icon: LucideIcon;
     providers: Provider[];
     /** For an integration that only works after signing in. */

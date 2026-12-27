@@ -25,6 +25,7 @@ export * from './discoverDecisionDecision';
 export * from './discoverFeed';
 export * from './discoverFeedRequest';
 export * from './discoverItem';
+export * from './discoverLinkRequest';
 export * from './discoverPage';
 export * from './discoverPageEvent';
 export * from './discoverReview';

@@ -7,6 +7,7 @@ import { ImageMetadata } from "@/lib/api/generated/model";
 import { getGallerySelectionState, setActiveGalleryScope, useGallerySelection } from "@/hooks/useGallerySelection";
 import { GALLERY_IMAGES_MIME, GALLERY_SOURCE_BOARD_MIME, GALLERY_SOURCE_SCOPE_MIME } from "@/lib/image/galleryDrag";
 import { imagePath } from "@/lib/image/imagePath";
+import { skipsOptimizer } from "@/lib/visibility";
 import { Check } from "lucide-react";
 import { useTranslations } from "@/contexts/LocaleContext";
 import { getPointerSelectionBounds, getPointerSelectionIds, getSpatialSelectionBounds, getSpatialSelectionIds, trackGalleryMarquee } from "@/lib/image/rangeSelection";
@@ -95,7 +96,7 @@ const ImageCard: React.FC<Props> = ({ image, getSelectionOrder, className, style
             <Image
                 src={externalSrc ?? `/apilocal/image/hash/${encodeURIComponent(hash)}/thumb`}
                 // The image optimizer has no cookies to load external files with.
-                unoptimized={externalSrc !== undefined}
+                unoptimized={externalSrc !== undefined || skipsOptimizer(image)}
                 alt={label}
                 className={`w-full h-auto ${filename ? "rounded-t-xl" : "rounded-xl"}`}
                 width={width}

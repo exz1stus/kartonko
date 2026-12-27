@@ -233,6 +233,13 @@ definitions:
     - version
     - width
     type: object
+  DiscoverLinkRequest:
+    properties:
+      image_id:
+        type: integer
+    required:
+    - image_id
+    type: object
   DiscoverPage:
     properties:
       before:
@@ -2107,6 +2114,49 @@ paths:
       security:
       - BearerAuth: []
       summary: List images of a source as they are now
+      tags:
+      - discover
+  /discover/sources/{id}/items/{item}/image:
+    put:
+      consumes:
+      - application/json
+      operationId: LinkDiscoverItem
+      parameters:
+      - description: Source ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Item ID
+        in: path
+        name: item
+        required: true
+        type: string
+      - description: Image of the user
+        in: body
+        name: image
+        required: true
+        schema:
+          $ref: '#/definitions/DiscoverLinkRequest'
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remember that an uploaded image is an item of a source
       tags:
       - discover
   /discover/sources/{id}/items/{item}/raw:

@@ -150,6 +150,10 @@ export interface DiscoverItem {
   width: number;
 }
 
+export interface DiscoverLinkRequest {
+  image_id: number;
+}
+
 export interface DiscoverPage {
   /** Cursor for older posts, empty at the end. */
   before: string;
@@ -1813,6 +1817,39 @@ export const listDiscoverItems = async (id: number,
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export const getLinkDiscoverItemUrl = (id: number,
+    item: string,) => {
+
+
+
+
+  return `/discover/sources/${id}/items/${item}/image`
+}
+
+/**
+ * @summary Remember that an uploaded image is an item of a source
+ */
+export const linkDiscoverItem = async (id: number,
+    item: string,
+    discoverLinkRequest: DiscoverLinkRequest, options?: Parameters<typeof serverMutator>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return serverMutator<void>(getLinkDiscoverItemUrl(id,item),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(discoverLinkRequest)
   }
 );}
 

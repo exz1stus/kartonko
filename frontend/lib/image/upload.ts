@@ -2,7 +2,7 @@
 import { clientMutator } from "../api/clientMutator";
 import ApiError from "../api/error";
 import { rememberUploadSession } from "./uploadSession";
-import { ImageMetadata, ImagePostBatchResponse } from "../api/generated/model";
+import { AccessVisibility, ImageMetadata, ImagePostBatchResponse } from "../api/generated/model";
 
 interface ImageUploadRequest {
     client_id?: string;
@@ -11,6 +11,8 @@ interface ImageUploadRequest {
     newTags?: string[];
     /** Similar images that the user says are different. */
     not_duplicate_of?: number[];
+    /** The default of the user if not given. */
+    visibility?: AccessVisibility;
 }
 
 interface ImageBatchUploadRequest {

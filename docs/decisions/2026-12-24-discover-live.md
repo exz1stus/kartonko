@@ -38,3 +38,5 @@ Telegram. The backend only tells which kinds are set up (`GET /discover/feed`).
 
 What a source covers belongs in its `ref`. Discord, for example, can use the
 server for all channels and server/channel for one, without another table.
+
+**Later:** `discover_items` replaced the saved items: `2026-12-27-sync.md`.

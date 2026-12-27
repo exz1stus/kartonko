@@ -64,6 +64,37 @@ images that are different as `not_duplicate_of`. `POST /image/duplicates` only
 checks. The worker adds the perceptual hashes of older images when it starts.
 The reasons are in `docs/decisions/2026-12-23-duplicate-images.md`.
 
+# Library
+
+Everyone has a library of their own images. The gallery opens on it, with a
+switch to the images of everyone.
+
+| Visibility | Who sees an image or board |
+|---|---|
+| `private` | Only the owner. The default for new ones, which can be changed in the settings |
+| `unlisted` | Everyone with the link, which cannot be guessed. Not in the gallery or in searches |
+| `public` | Everyone |
+
+Names and files only have to be unique in one library. Everything from before
+visibility stays public. The Telegram bot only finds public images.
+
+**Origins.** An image remembers every post and page it was found at, with the
+text and date. Origins from private chats and feeds are only shown to the owner.
+
+**Sync.** A source in Discover can add its new images on its own ("Sync" in
+"Construct feed"), with tags, a board, a visibility and filters. It can also add
+up to 1000 older images. Deleted images do not come back, from any source.
+Images that look like one in the library wait in the inbox (`/inbox`).
+
+**From the web.** Discover follows RSS and Atom feeds. The upload page takes the
+address of an image or a page.
+
+**Smart boards** show what matches a search in the library of their owner. Others
+only see the images on them that are shared.
+
+The reasons are in `docs/decisions/2026-12-27-library-visibility.md`,
+`2026-12-27-sync.md`, `2026-12-27-web-sources.md` and `2026-12-27-smart-boards.md`.
+
 # Search
 
 The searchbar takes plain text and `key:value` filters, for example
@@ -77,6 +108,8 @@ The searchbar takes plain text and `key:value` filters, for example
 | `tag:cat` | Images with the tag. Repeat it to require several tags |
 | `user:alice` | Images uploaded by the user |
 | `board:my-cats` | Images on the board, by its name or address |
+| `source:telegram`, `source:"my channel"` | Images from this kind of source (`telegram`, `rss`, `url`), or with this text in the title or address of an origin |
+| `visibility:private` | Images that are `private`, `unlisted` or `public` |
 | `format:png` | Images of this format: `jpg`, `png` or `gif` |
 | `resolution:hd` | Images whose shorter side is at least that long: `hd`, `fhd`, `2k` or `qhd` (1440p), `4k`, `8k`, `1080p`. `2mp` counts megapixels |
 | `resolution:1920x1080` | Images of exactly this size. `1920x` and `x1080` check one side |

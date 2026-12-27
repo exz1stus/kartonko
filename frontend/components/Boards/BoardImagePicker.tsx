@@ -5,7 +5,7 @@ import { Check, EyeOff, Plus } from "lucide-react";
 import { getImagesByQuery, listBoardImageIDs, postBoardImage } from "@/lib/api/generated/client";
 import { BoardItemResponse, ImageMetadata } from "@/lib/api/generated/model";
 import { ImageSearch, SearchQuery } from "@/components/Gallery/ImageSearch";
-import { emptyForUnknownUser } from "@/lib/query";
+import { emptyForUnknownUser, isQueryEmpty } from "@/lib/query";
 import InfiniteImageGrid from "@/components/Gallery/InfiniteImageGrid";
 import useInfiniteScroll from "@/hooks/useInfiniteScroll";
 import Scrollbar from "@/components/template/Scrollbar";
@@ -34,7 +34,7 @@ export default function BoardImagePicker({ boardId, boardName, initialImageIds, 
     const [addedIds, setAddedIds] = useState<Set<number>>(new Set(initialImageIds ?? []));
     const fetchPage = useCallback((search: string, cursor: number, limit: number) => {
         const parsed = JSON.parse(search) as SearchQuery;
-        return emptyForUnknownUser(parsed, getImagesByQuery({ ...parsed, cursor, limit }));
+        return emptyForUnknownUser(parsed, getImagesByQuery({ ...parsed, library: isQueryEmpty(parsed) || undefined, cursor, limit }));
     }, []);
     const results = useInfiniteScroll({
         query,

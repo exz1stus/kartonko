@@ -4,6 +4,7 @@ import { useDebounce } from "use-debounce";
 import { getImagesByQuery, getTags, listBoards, listUploaders } from "@/lib/api/generated/client";
 import { suggestResolutions } from "@/lib/resolution";
 import type { FilterKey } from "@/lib/searchLanguage";
+import { visibilities } from "@/lib/visibility";
 
 const LIMIT = 8;
 
@@ -19,9 +20,10 @@ export interface FilterValue {
     imageHash?: string;
 }
 
-/** Filters with a known set of values. semantic: takes any text. */
-export type ListedKey = Exclude<FilterKey, "semantic">;
-type LoadedKey = Exclude<ListedKey, "format" | "resolution">;
+/** Filters with a known set of values. semantic: and source: take any text. */
+export type ListedKey = Exclude<FilterKey, "semantic" | "source">;
+type LoadedKey = Exclude<ListedKey, "format" | "resolution" | "visibility">;
+export const isListed = (key: FilterKey): key is ListedKey => key !== "semantic" && key !== "source";
 
 const formats: FilterValue[] = [
     { value: "jpg", label: "JPG" },
@@ -60,7 +62,7 @@ const loaders: Record<LoadedKey, (prefix: string) => Promise<FilterValue[]>> = {
  * values load, the previous ones that still match stay visible.
  */
 export default function useFilterValues(key: ListedKey | null, typed: string) {
-    const loadedKey = key === "format" || key === "resolution" ? null : key;
+    const loadedKey = key === "format" || key === "resolution" || key === "visibility" ? null : key;
     const [request] = useDebounce(loadedKey && `${loadedKey}:${typed}`, 120);
     const [loaded, setLoaded] = useState<{ request: string; key: ListedKey; values: FilterValue[] } | null>(null);
 
@@ -76,6 +78,7 @@ export default function useFilterValues(key: ListedKey | null, typed: string) {
     }, [request]);
 
     if (key === "format") return { values: formats.filter(({ value }) => value.startsWith(typed)), settled: true };
+    if (key === "visibility") return { values: visibilities.filter((value) => value.startsWith(typed)).map((value): FilterValue => ({ value })), settled: true };
     // Not settled: a size can be valid without being suggested.
     if (key === "resolution") return { values: suggestResolutions(typed), settled: false };
 

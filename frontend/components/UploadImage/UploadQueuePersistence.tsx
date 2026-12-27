@@ -15,7 +15,7 @@ export default function UploadQueuePersistence() {
     useEffect(() => {
         if (loading) return;
         const ownerId = user?.id;
-        useUploadStore.setState({ items: [], hydrated: !ownerId });
+        useUploadStore.setState({ items: [], visibility: null, hydrated: !ownerId });
         if (!ownerId) return;
 
         let active = true;
@@ -57,8 +57,9 @@ export default function UploadQueuePersistence() {
                     else mergedItems[duplicateIndex] = item;
                 }
                 const commonActions = [...new Map(mergedItems.flatMap((item) => item.actions).map((action) => [`${action.kind}:${action.boardId}`, action])).values()];
-                const queueItems = mergedItems.map((item) => ({ ...item, actions: commonActions }));
-                useUploadStore.setState({ items: queueItems, commonActions, hydrated: true });
+                const visibility = useUploadStore.getState().visibility ?? mergedItems.find((item) => item.visibility)?.visibility ?? null;
+                const queueItems = mergedItems.map((item) => ({ ...item, actions: commonActions, visibility }));
+                useUploadStore.setState({ items: queueItems, commonActions, visibility, hydrated: true });
                 unsubscribe = useUploadStore.subscribe((state) => {
                     saveLatest(state.items);
                 });

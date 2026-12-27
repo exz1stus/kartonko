@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import { RefreshCw, X } from "lucide-react";
 import { useTranslations } from "@/contexts/LocaleContext";
 import { DiscoverSource } from "@/lib/api/generated/model";
 import { originOf } from "./integrations";
@@ -11,10 +11,11 @@ import { dangerButton, iconButton, list, row, secondaryButton } from "./styles";
 interface Props {
     sources: DiscoverSource[];
     onRemove: (source: DiscoverSource) => Promise<void>;
+    onSync: (source: DiscoverSource) => void;
 }
 
 /** What is in the feed. Something that was added in two ways is only shown once in the feed, but both are here. */
-export default function FeedSources({ sources, onRemove }: Props) {
+export default function FeedSources({ sources, onRemove, onSync }: Props) {
     const { t } = useTranslations();
     const [confirming, setConfirming] = useState<number | null>(null);
 
@@ -26,6 +27,7 @@ export default function FeedSources({ sources, onRemove }: Props) {
                 const warning = origin?.provider.removeWarning;
                 const shown = sources.find(({ id }) => id === source.duplicate_of);
                 const shownFrom = shown && originOf(shown);
+                const syncLabel = t("sync.settings", { name: source.title });
                 const label = t("discover.remove", { name: source.title });
                 return (
                     <li key={source.id}>
@@ -41,6 +43,12 @@ export default function FeedSources({ sources, onRemove }: Props) {
                                     </p>
                                 )}
                             </div>
+                            {/* A duplicate would add everything twice. */}
+                            {!(shown && !source.sync) && (
+                                <button type="button" aria-label={syncLabel} title={source.sync?.last_error || syncLabel} onClick={() => onSync(source)} className={`${secondaryButton} ${source.sync?.last_error ? "text-red-500" : ""}`}>
+                                    <RefreshCw size={14} /> {t(source.sync?.last_error ? "sync.short.failed" : source.sync?.enabled ? "sync.short.on" : source.sync ? "sync.short.paused" : "sync.short.off")}
+                                </button>
+                            )}
                             <button type="button" aria-label={label} title={label} onClick={() => warning ? setConfirming(source.id) : void onRemove(source)} className={iconButton}><X size={16} /></button>
                         </div>
                         {warning && confirming === source.id && (

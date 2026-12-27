@@ -106,7 +106,7 @@ export default function useFastUpload() {
         };
 
         try {
-            const checked = await checkForHashes(accepted, () => {});
+            const checked = await checkForHashes(accepted, () => {}, user.id);
             existing.push(...checked.existing.map(({ id }) => id));
             await uploadAll(checked.ready.map((file) => ({ id: crypto.randomUUID(), file })));
 
