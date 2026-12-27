@@ -32,6 +32,7 @@ type Handler struct {
 	userService   user.UserService
 	tagService    tag.TagService
 	processing    processing.StatusReader
+	changes       *image.Changes
 }
 
 func NewImageHandler(
@@ -40,6 +41,7 @@ func NewImageHandler(
 	userService user.UserService,
 	tagService tag.TagService,
 	processing processing.StatusReader,
+	changes *image.Changes,
 ) *Handler {
 	return &Handler{
 		imageService:  imageService,
@@ -47,6 +49,7 @@ func NewImageHandler(
 		userService:   userService,
 		tagService:    tagService,
 		processing:    processing,
+		changes:       changes,
 	}
 }
 

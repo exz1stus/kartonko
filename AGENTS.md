@@ -40,7 +40,7 @@ docker run --rm --network host -v /var/run/docker.sock:/var/run/docker.sock \
 
 # Frontend: types, tests, lint
 docker exec frontend npx tsc --noEmit
-docker exec frontend npx --yes tsx --test lib/searchLanguage.test.ts lib/keyHints.test.ts lib/discover/feed.test.ts lib/gallery/memory.test.ts lib/image/uploadBatches.test.ts lib/image/uploadSession.test.ts lib/image/droppedLink.test.ts
+docker exec frontend npx --yes tsx --test lib/searchLanguage.test.ts lib/keyHints.test.ts lib/discover/feed.test.ts lib/gallery/memory.test.ts lib/gallery/newest.test.ts lib/image/uploadBatches.test.ts lib/image/uploadSession.test.ts lib/image/droppedLink.test.ts
 docker exec frontend npx eslint app components hooks lib
 
 # Telegram bot

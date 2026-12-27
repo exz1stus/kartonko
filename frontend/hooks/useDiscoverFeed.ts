@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getStreamDiscoverItemsUrl, listDiscoverItems } from "@/lib/api/generated/client";
 import { DiscoverPageEvent } from "@/lib/api/generated/model";
 import { applyPage, cursorsOf, Feed, FeedItem, LATEST, markSaved, mergeFeeds } from "@/lib/discover/feed";
+import { liveEvents } from "@/lib/liveEvents";
 
 /** How old an older page on screen may get. The server streams the newest one. */
 const REFRESH_MS = 30_000;
@@ -33,14 +34,7 @@ export default function useDiscoverFeed(sourceIds: number[], initialFeeds?: Map<
     }, []);
 
     useEffect(() => {
-        let events: EventSource | null = null;
-        let retry: ReturnType<typeof setTimeout> | undefined;
-        const connect = () => {
-            clearTimeout(retry);
-            events?.close();
-            events = null;
-            if (document.hidden) return;
-            events = new EventSource(`/api${getStreamDiscoverItemsUrl({ source: ids })}`);
+        return liveEvents(`/api${getStreamDiscoverItemsUrl({ source: ids })}`, (events) => {
             events.addEventListener("page", (event) => {
                 const { source_id, page }: DiscoverPageEvent = JSON.parse(event.data);
                 update(source_id, (current) => applyPage(current, LATEST, page));
@@ -55,19 +49,8 @@ export default function useDiscoverFeed(sourceIds: number[], initialFeeds?: Map<
                     return next;
                 });
             });
-            events.onerror = () => {
-                setDelayed(new Set(ids));
-                // The browser only connects again by itself if the server answered.
-                if (events?.readyState === EventSource.CLOSED) retry = setTimeout(connect, 5000);
-            };
-        };
-        connect();
-        document.addEventListener("visibilitychange", connect);
-        return () => {
-            document.removeEventListener("visibilitychange", connect);
-            clearTimeout(retry);
-            events?.close();
-        };
+            events.addEventListener("error", () => setDelayed(new Set(ids)));
+        });
     }, [ids, update]);
 
     const loadOlder = useCallback(async () => {

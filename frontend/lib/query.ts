@@ -25,6 +25,10 @@ export function isQueryEmpty(query: SearchQuery) {
 export const withoutHidden = <T extends SearchQuery>(query: T): T =>
     /\bvisibility:/.test(query.filter ?? "") ? query : { ...query, filter: query.filter ? `(${query.filter}) visibility:public` : "visibility:public" };
 
+/** Whether the best match comes first instead of the newest image. */
+export const isRanked = ({ text, semantic, similar, filter }: SearchQuery) =>
+    !!(text || semantic || similar || filter?.includes("semantic:"));
+
 /** The part of a search that a smart board can keep. */
 export const boardSearchOf = ({ prefix, text, semantic, tags, username, filter }: SearchQuery): BoardSearch =>
     ({ prefix, text, semantic, tags, username, filter });

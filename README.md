@@ -94,7 +94,8 @@ Discover follows RSS and Atom feeds.
 
 **Smart boards** show what matches a search, among everything that is shared.
 
-**Galleries** work the same everywhere: a click opens the page of an image, and
+**Galleries** work the same everywhere: a click opens the page of an image, new
+images appear without reloading (not on boards or in ranked searches), and
 selected images get tags or go to a board. Delete asks whether to take them off
 the board, remove the tag, or delete them from the server.
 

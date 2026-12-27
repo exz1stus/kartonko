@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 
 /** An image on screen and its distance from the top of the scrolled area. */
 export interface Anchor {
@@ -21,20 +21,27 @@ function scrollParent(element: HTMLElement): HTMLElement | null {
 
 /**
  * Keeps the images on screen where they are when the grid changes around them,
- * and starts at the given ones. `anchors` is empty at the top.
+ * and starts at the given ones. `anchors` is empty at the top, and `onTop` tells
+ * when the user is back there.
  */
-export default function useGalleryPlace(initial: Anchor[] = []) {
+export default function useGalleryPlace(initial: Anchor[] = [], onTop?: () => void) {
     const anchors = useRef(initial);
+    const scrollerRef = useRef<HTMLElement | null>(null);
+    const onTopRef = useRef(onTop);
+    useLayoutEffect(() => { onTopRef.current = onTop; });
 
     const gridRef = useCallback((grid: HTMLElement | null) => {
         const scroller = grid && scrollParent(grid);
         if (!scroller) return;
+        scrollerRef.current = scroller;
         let scrolled = scroller.scrollTop;
 
         const read = () => {
             scrolled = scroller.scrollTop;
             if (scrolled <= GALLERY_TOP_PX) {
+                const wasBelow = anchors.current.length > 0;
                 anchors.current = [];
+                if (wasBelow) onTopRef.current?.();
                 return;
             }
             const view = scroller.getBoundingClientRect();
@@ -80,5 +87,7 @@ export default function useGalleryPlace(initial: Anchor[] = []) {
         };
     }, []);
 
-    return { anchors, gridRef };
+    const scrollToTop = useCallback(() => scrollerRef.current?.scrollTo({ top: 0, behavior: "smooth" }), []);
+
+    return { anchors, gridRef, scrollToTop };
 }

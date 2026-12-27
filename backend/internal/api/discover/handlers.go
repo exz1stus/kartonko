@@ -18,9 +18,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// heartbeat keeps proxies from closing a quiet event stream.
-const heartbeat = 15 * time.Second
-
 // maxComparedItems is how many items one request can ask about.
 const maxComparedItems = 50
 
@@ -340,12 +337,7 @@ func (h *Handler) StreamItems(c *gin.Context) {
 			return err
 		}
 
-		c.Header("Content-Type", "text/event-stream")
-		// Next.js would compress and thereby hold back the events otherwise.
-		c.Header("Cache-Control", "no-cache, no-transform")
-		c.Header("X-Accel-Buffering", "no") // The same for nginx.
-		c.Status(http.StatusOK)
-		c.Writer.Flush()
+		helpers.StartEvents(c)
 
 		send := func(event string, data any) error {
 			encoded, err := json.Marshal(data)
@@ -355,7 +347,7 @@ func (h *Handler) StreamItems(c *gin.Context) {
 			_, err = fmt.Fprintf(c.Writer, "event: %s\ndata: %s\n\n", event, encoded)
 			return err
 		}
-		ticker := time.NewTicker(heartbeat)
+		ticker := time.NewTicker(helpers.EventsHeartbeat)
 		defer ticker.Stop()
 		sent := make(map[uint]*discover.Page)
 		// The response has started, so errors can only end it. The browser

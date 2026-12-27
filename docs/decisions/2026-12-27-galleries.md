@@ -8,7 +8,8 @@ on a board deleted the image itself, for everybody.
 
 - A click opens the page of an image. Only in Discover, where there is no page
   yet, it shows the image large (`PreviewDialog`).
-- A right click opens the page too. In Discover it adds the image to the upload. Shift keeps the menu of the browser.
+- A right click opens the page too. In Discover it adds the image to the
+  upload. Shift keeps the menu of the browser.
 - Selected images get the same tray (`SelectionTray`): tags, a board, one button.
 - The bar on top has what the gallery is about, with its settings in a dialog
   behind the button at its end.
@@ -16,7 +17,15 @@ on a board deleted the image itself, for everybody.
   are on the board, or have the tag. Deleting from the server is always the last
   choice.
 
-**How:** A gallery says with `useRemovals` how images can leave it. The tray, the
+- New images appear by themselves. While the user is scrolled down they wait behind
+  a button, like in Discover, so that nothing moves.
+
+**How:** `GET /image/events` only says that something changed (`image.Changes`), and
+the gallery reads its first page again. So filters and visibility need no second
+version for events. It works inside one backend process: with several, the signal
+has to go through PostgreSQL. Searches that show the best match first do not update.
+
+A gallery says with `useRemovals` how images can leave it. The tray, the
 Delete key and the hints in the footer read that from the selection of the gallery.
 
 **Consequences:**

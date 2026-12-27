@@ -1,11 +1,11 @@
 "use client";
 
 import { MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp } from "lucide-react";
 import { useInView } from "react-intersection-observer";
 import { toast } from "sonner";
 import GalleryImageGrid from "@/components/Gallery/GalleryImageGrid";
 import GallerySelectionControls from "@/components/Gallery/GallerySelectionControls";
+import ShowNewButton from "@/components/Gallery/ShowNewButton";
 import Scrollbar from "@/components/template/Scrollbar";
 import { useTranslations } from "@/contexts/LocaleContext";
 import useDiscoverFeed from "@/hooks/useDiscoverFeed";
@@ -210,15 +210,7 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
                 </p>
                 <GallerySelectionControls scope={DISCOVER_SCOPE} images={images} />
             </div>
-            {newCount > 0 && (
-                <button
-                    type="button"
-                    onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
-                    className="top-16 left-1/2 z-30 absolute inline-flex items-center gap-1 bg-surface-0 hover:bg-surface-20 shadow-lg px-4 py-2 border border-surface-30 transition-colors cursor-pointer rounded-full text-sm -translate-x-1/2"
-                >
-                    <ArrowUp size={16} />{t("discover.showNew", { count: newCount })}
-                </button>
-            )}
+            <div className="z-30 relative h-0"><ShowNewButton count={newCount} onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })} /></div>
             <Scrollbar ref={scrollRef} className="min-h-0 overflow-x-hidden overscroll-contain">
                 <div ref={markShift} onContextMenu={onContextMenu} onMouseDown={(event) => void onMouseDown(event)} onLoadCapture={onImageLoad}><GalleryImageGrid
                     gridRef={gridRef}

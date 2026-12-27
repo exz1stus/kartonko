@@ -3212,6 +3212,21 @@ paths:
       summary: Find existing copies of an image
       tags:
       - images
+  /image/events:
+    get:
+      description: Server-sent events. "change" has no data and is sent after images
+        were added, changed or deleted. Ask for the images again to see what is different.
+      operationId: StreamImageChanges
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: Events
+          schema:
+            type: string
+      summary: Tell when images change
+      tags:
+      - image
   /image/hash/{hash}:
     get:
       description: Returns image metadata by its hash

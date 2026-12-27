@@ -1629,6 +1629,31 @@ formData.append(`file`, postImageDuplicatesBody.file);
 
 
 
+export const getStreamImageChangesUrl = () => {
+
+
+
+
+  return `/image/events`
+}
+
+/**
+ * Server-sent events. "change" has no data and is sent after images were added, changed or deleted. Ask for the images again to see what is different.
+ * @summary Tell when images change
+ */
+export const streamImageChanges = async ( options?: Parameters<typeof clientMutator>[1]): Promise<string> => {
+
+  return clientMutator<string>(getStreamImageChangesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export const getGetImageByHashUrl = (hash: string,) => {
 
 

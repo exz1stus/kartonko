@@ -1,16 +1,18 @@
 "use client";
 import React, { useCallback, useEffect, useState } from "react";
 import { SearchQuery } from "./ImageSearch";
-import { emptyForUnknownUser, isQueryEmpty, withoutHidden } from "@/lib/query";
+import { emptyForUnknownUser, isQueryEmpty, isRanked, withoutHidden } from "@/lib/query";
 import { SimilarImage } from "@/lib/image/similar";
 import Scrollbar from "@/components/template/Scrollbar";
 import InfiniteImageGrid from "@/components/Gallery/InfiniteImageGrid";
 import { ImageMetadata } from "@/lib/api/generated/model";
+import useImageChanges from "@/hooks/useImageChanges";
 import useInfiniteScroll from "@/hooks/useInfiniteScroll";
 import useRememberedSearch from "@/hooks/useRememberedSearch";
 import useRemovals from "@/hooks/useRemovals";
 import { getImagesByQuery } from "@/lib/api/generated/client";
 import GalleryToolbar from "@/components/Gallery/GalleryToolbar";
+import ShowNewButton from "@/components/Gallery/ShowNewButton";
 import HiddenSwitch from "@/components/Gallery/HiddenSwitch";
 import HiddenMark from "@/components/Gallery/HiddenMark";
 import { useTranslations } from "@/contexts/LocaleContext";
@@ -61,7 +63,7 @@ const Gallery: React.FC<Props> = ({
         [hidden, tag],
     );
 
-    const { items, loading, reachedEnd, error, retry, removeItems, sentinelRef, gridRef } = useInfiniteScroll<
+    const { items, loading, reachedEnd, error, retry, removeItems, refreshNewest, newCount, scrollToTop, sentinelRef, gridRef } = useInfiniteScroll<
         SearchQuery,
         ImageMetadata
     >({
@@ -71,6 +73,9 @@ const Gallery: React.FC<Props> = ({
         initialReachedEnd: !restored && initReachedEnd,
         page,
     });
+
+    // The best match comes first in the others, and new images are not compared yet.
+    useImageChanges(refreshNewest, !isRanked(searchQuery));
 
     useEffect(() => {
         const onImagesDeleted = (event: Event) => {
@@ -104,6 +109,7 @@ const Gallery: React.FC<Props> = ({
             >
                 {hidden !== undefined && <HiddenSwitch hidden={hidden} />}
             </GalleryToolbar>
+            <div className={`z-20 h-0 ${embedded ? "sticky top-16" : "relative"}`}><ShowNewButton count={newCount} onClick={scrollToTop} /></div>
             {embedded ? grid : (
                 <Scrollbar className="flex-1 min-h-0 overflow-x-hidden overscroll-contain">
                     {grid}

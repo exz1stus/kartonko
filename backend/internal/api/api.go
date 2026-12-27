@@ -45,6 +45,7 @@ func NewAPI(app *App, jwtSecret string) *Api {
 		app.UserService,
 		app.TagService,
 		app.Processing,
+		app.ImageChanges,
 	)
 	tagHandler := tagapi.NewTagHandler(app.TagService)
 	boardHandler := boardapi.NewBoardHandler(app.BoardService)

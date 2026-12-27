@@ -39,6 +39,7 @@ func promoteConfiguredModerator(ctx context.Context, users user.UserService) err
 
 type App struct {
 	ImageService      image.ImageService
+	ImageChanges      *image.Changes
 	UserService       user.UserService
 	TagService        tag.TagService
 	LogService        log.LogService
@@ -94,7 +95,8 @@ func NewApp(
 		embClient,
 	)
 	logService := log.NewLogService(logRepo, db, objectService, embeddingsService)
-	imageService := image.NewImageService(
+	imageChanges := image.NewChanges()
+	imageService := image.Announce(image.NewImageService(
 		imageRepo,
 		userRepo,
 		logService,
@@ -102,7 +104,7 @@ func NewApp(
 		embeddingsService,
 		runner,
 		processing.GormQueue{},
-	)
+	), imageChanges)
 
 	boardService := board.NewBoardService(boardRepo, userRepo, logService, runner, imageRepo, image.NewRanker(imageRepo, embeddingsService))
 
@@ -123,6 +125,7 @@ func NewApp(
 
 	return &App{
 		ImageService:      imageService,
+		ImageChanges:      imageChanges,
 		UserService:       userService,
 		TagService:        tagService,
 		LogService:        logService,

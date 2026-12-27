@@ -2823,6 +2823,27 @@ const docTemplate = `{
                 }
             }
         },
+        "/image/events": {
+            "get": {
+                "description": "Server-sent events. \"change\" has no data and is sent after images were added, changed or deleted. Ask for the images again to see what is different.",
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "image"
+                ],
+                "summary": "Tell when images change",
+                "operationId": "StreamImageChanges",
+                "responses": {
+                    "200": {
+                        "description": "Events",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/image/hash/{hash}": {
             "get": {
                 "description": "Returns image metadata by its hash",

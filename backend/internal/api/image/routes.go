@@ -5,6 +5,7 @@ import "github.com/gin-gonic/gin"
 func (h *Handler) RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterGroup) {
 	public.GET("", h.GetImagesByQuery)
 
+	public.GET("/events", h.StreamImageChanges)
 	public.GET("/:id", h.GetImage)
 	public.GET("/name/:name", h.GetImageByName)
 	public.GET("/hash/:hash", h.GetImageByHash)

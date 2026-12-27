@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useInView } from "react-intersection-observer";
 import useGalleryPlace, { Anchor } from "@/hooks/useGalleryPlace";
 import { appendUnique } from "@/lib/appendUnique";
+import { mergeNewest } from "@/lib/gallery/newest";
 import { recall, remember } from "@/lib/gallery/memory";
 
 interface Props<TQuery, TItem> {
@@ -42,7 +43,10 @@ export default function useInfiniteScroll<TQuery, TItem extends { id: string | n
         initialItems = saved.items;
         initialReachedEnd = saved.reachedEnd;
     }
-    const { anchors, gridRef } = useGalleryPlace(saved?.anchors);
+    const refreshRef = useRef(() => {});
+    const { anchors, gridRef, scrollToTop } = useGalleryPlace(saved?.anchors, () => { if (newCount > 0) refreshRef.current(); });
+    /** Newer items that wait while the user is scrolled down, so that nothing moves. */
+    const [newCount, setNewCount] = useState(0);
     const [items, setItems] = useState<TItem[]>(initialItems);
     const [loading, setLoading] = useState(false);
     const [reachedEnd, setReachedEnd] = useState(initialReachedEnd);
@@ -54,6 +58,8 @@ export default function useInfiniteScroll<TQuery, TItem extends { id: string | n
     const errorRef = useRef(false);
     const cursorRef = useRef(initialItems.length);
     const fetchIdRef = useRef(0);
+    /** Something changed while a page was loading. */
+    const staleRef = useRef(false);
     const queryRef = useRef(query);
     const queryKeyRef = useRef(JSON.stringify(query));
 
@@ -104,6 +110,9 @@ export default function useInfiniteScroll<TQuery, TItem extends { id: string | n
         rootMargin: "400px",
     });
 
+    const itemsRef = useRef(items);
+    useLayoutEffect(() => { itemsRef.current = items; });
+
     const savePlace = useRef(() => {});
     useLayoutEffect(() => {
         savePlace.current = () => {
@@ -132,6 +141,7 @@ export default function useInfiniteScroll<TQuery, TItem extends { id: string | n
         cursorRef.current = 0;
 
         setItems(place?.items ?? []);
+        setNewCount(0);
         setReachedEnd(false);
         setError(null);
         if (place) fetchItems(query, place.items.length, true);
@@ -163,6 +173,48 @@ export default function useInfiniteScroll<TQuery, TItem extends { id: string | n
         fetchItems(queryRef.current, requestSize);
     }, [loading, inView, fetchItems, requestSize]);
 
+    /** Shows what changed among the newest items, for lists that start with those. */
+    const refreshNewest = useCallback(async () => {
+        if (fetchingRef.current) {
+            staleRef.current = true;
+            return;
+        }
+        const fetchId = fetchIdRef.current;
+        const page = await fetchFn(queryRef.current, 0, initRequestSize).catch(() => null);
+        // After an error, the next change or connection tries it again.
+        if (!page || fetchId !== fetchIdRef.current) return;
+        if (fetchingRef.current) {
+            staleRef.current = true;
+            return;
+        }
+        const merged = mergeNewest(itemsRef.current, page, initRequestSize);
+        const below = anchors.current.length > 0;
+        if (!merged) {
+            // More is new than fits on a page.
+            if (below) setNewCount(page.length);
+            else {
+                setNewCount(0);
+                fetchItems(queryRef.current, initRequestSize, true);
+            }
+            return;
+        }
+        const waiting = below ? merged.added : 0;
+        setNewCount(waiting);
+        setItems(waiting ? merged.items.slice(waiting) : merged.items);
+        // Those that wait count too, as the server has them before the others.
+        cursorRef.current = merged.items.length;
+        if (merged.reachedEnd !== undefined) {
+            reachedEndRef.current = merged.reachedEnd;
+            setReachedEnd(merged.reachedEnd);
+        }
+    }, [anchors, fetchFn, fetchItems, initRequestSize]);
+    useEffect(() => { refreshRef.current = () => void refreshNewest(); }, [refreshNewest]);
+    useEffect(() => {
+        if (loading || !staleRef.current) return;
+        staleRef.current = false;
+        void refreshNewest();
+    }, [loading, refreshNewest]);
+
     const retry = () => {
         errorRef.current = false;
         setError(null);
@@ -190,5 +242,5 @@ export default function useInfiniteScroll<TQuery, TItem extends { id: string | n
         return removed;
     };
 
-    return { items, loading, reachedEnd, error, retry, refresh, removeItems, sentinelRef, gridRef };
+    return { items, loading, reachedEnd, error, retry, refresh, removeItems, refreshNewest, newCount, scrollToTop, sentinelRef, gridRef };
 }
