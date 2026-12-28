@@ -55,8 +55,8 @@ is unchanged:
 
 | Score | Result |
 |---|---|
-| 0.9 and above | Rejected as existing. A single dropped image opens the page of the existing one |
-| 0.4 to 0.9 | Both images are shown and the user decides |
+| 0.999 and above | Rejected as existing. A single dropped image opens the page of the existing one |
+| 0.4 to 0.999 | Both images are shown and the user decides |
 | below 0.4 | Uploaded |
 
 API clients get status 409 with `duplicates`, and can send the IDs of similar

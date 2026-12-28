@@ -10,7 +10,7 @@ embedded yet give up to 20 candidates. `embeddings/app/services/comparison.py`
 then lines each one up with the new image by SIFT features and measures how much
 of the area is unchanged.
 
-**Limits:** `DuplicateScore` (0.9, reject) and `SimilarScore` (0.4, ask) in
+**Limits:** `DuplicateScore` (0.999, reject) and `SimilarScore` (0.4, ask) in
 `backend/internal/image/duplicates.go` were measured on 999 stored images, mostly
 memes:
 
@@ -20,6 +20,11 @@ memes:
 - With a third of the image painted over, about half of the copies were missed.
 - The 400 most similar stored pairs only matched if they had the same source.
   60 random pairs all scored 0.
+- `DuplicateScore` was 0.9 at first, which rejected copies that the user wanted to
+  decide about. Of 60 images, 0.999 still rejects 33 copies saved as JPEG at
+  quality 85, 2 mirrored ones and none with 1% painted over. The score ignores
+  color and small crops, so 54 gray copies and all that keep 90% of each side
+  are still rejected.
 
 **Consequences:**
 

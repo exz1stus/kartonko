@@ -87,7 +87,7 @@ func TestDuplicateFinder(t *testing.T) {
 	t.Run("ranks matches and drops weak ones", func(t *testing.T) {
 		finder, embeddings := setup(t, []uint{1, 2, 3})
 		embeddings.EXPECT().NearestImages(mock.Anything, data, mock.Anything).Return([]uint{3, 1}, nil)
-		embeddings.EXPECT().CompareImages(mock.Anything, data, mock.Anything).Return([]float64{0.6, 0.95, 0.1}, nil)
+		embeddings.EXPECT().CompareImages(mock.Anything, data, mock.Anything).Return([]float64{0.95, 1, 0.1}, nil)
 
 		found, err := finder.Find(context.Background(), data)
 		require.NoError(t, err)

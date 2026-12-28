@@ -24,8 +24,10 @@ func TestUploadDuplicates(t *testing.T) {
 		{"different image", 0.1, false, http.StatusCreated},
 		{"similar image", 0.6, false, http.StatusConflict},
 		{"similar image that is different", 0.6, true, http.StatusCreated},
-		{"same image", 0.95, false, http.StatusConflict},
-		{"same image that is said to be different", 0.95, true, http.StatusConflict},
+		{"slightly changed image", 0.99, false, http.StatusConflict},
+		{"slightly changed image that is different", 0.99, true, http.StatusCreated},
+		{"same image", 1, false, http.StatusConflict},
+		{"same image that is said to be different", 1, true, http.StatusConflict},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

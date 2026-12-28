@@ -15,8 +15,9 @@ import (
 // Scores say how much of an image is found unchanged in another one, from 0 to
 // 1. The limits come from comparing modified copies and lookalikes, see README.
 const (
-	// DuplicateScore and above is the same image. It cannot be uploaded.
-	DuplicateScore = 0.9
+	// DuplicateScore and above is the same image. It cannot be uploaded. Almost
+	// any visible difference scores less, so that the user decides about it.
+	DuplicateScore = 0.999
 	// SimilarScore and above may be the same image, so the user has to decide.
 	SimilarScore = 0.4
 )
