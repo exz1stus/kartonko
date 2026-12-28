@@ -136,19 +136,12 @@ func (r *imageRepository) GetByHash(ctx context.Context, hash string) (*ImageMet
 
 func (r *imageRepository) Search(ctx context.Context, query *Query) ([]ImageMetadata, error) {
 	var images []ImageMetadata
-	db := r.listed(ctx).Model(&ImageMetadata{}).Order("image_metadata.id desc")
+	db := r.listed(ctx).Model(&ImageMetadata{}).Preload("Tags").Order("image_metadata.id desc")
 
 	db = applyFilters(db, query)
 
 	if err := db.Find(&images).Error; err != nil {
 		return nil, err
-	}
-
-	// Manually load tags for each image
-	for i := range images {
-		if err := r.db.Model(&images[i]).Association("Tags").Find(&images[i].Tags); err != nil {
-			return nil, err
-		}
 	}
 
 	return images, nil

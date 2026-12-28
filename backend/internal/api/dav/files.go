@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path"
-	"strings"
 	"time"
 
 	"server/internal/board"
@@ -74,33 +73,33 @@ func (n *node) ContentType(context.Context) (string, error) {
 	return n.img.ParseFormat().MIMEType(), nil
 }
 
-func imageNode(img *image.ImageMetadata) *node {
-	return &node{name: fileName(img), changed: img.UpdatedAt, img: img}
+func imageNodes(images []*image.ImageMetadata) []*node {
+	nodes := make([]*node, len(images))
+	for i, name := range fileNames(images) {
+		nodes[i] = &node{name: name, changed: images[i].UpdatedAt, img: images[i]}
+	}
+	return nodes
 }
 
 func (f *fileSystem) boardNode(b *board.Board) *node {
 	return &node{name: b.Slug, changed: b.UpdatedAt, list: func(ctx context.Context) ([]*node, error) {
-		return f.boardImages(ctx, b, &image.Query{})
+		// The slug is the key to an unlisted board, and it is in the path.
+		items, err := f.boards.ListImages(ctx, b.ID, b.Slug, &image.Query{}, "")
+		images := make([]*image.ImageMetadata, len(items))
+		for i := range items {
+			images[i] = &items[i].Image
+		}
+		return imageNodes(images), err
 	}}
 }
 
-func (f *fileSystem) boardImages(ctx context.Context, b *board.Board, query *image.Query) ([]*node, error) {
-	// The slug is the key to an unlisted board, and it is in the path.
-	items, err := f.boards.ListImages(ctx, b.ID, b.Slug, query, "")
-	nodes := make([]*node, len(items))
-	for i := range items {
-		nodes[i] = imageNode(&items[i].Image)
-	}
-	return nodes, err
-}
-
 func (f *fileSystem) listAll(ctx context.Context) ([]*node, error) {
-	images, err := f.images.Files(ctx)
-	nodes := make([]*node, len(images))
-	for i := range images {
-		nodes[i] = imageNode(&images[i])
+	files, err := f.images.Files(ctx)
+	images := make([]*image.ImageMetadata, len(files))
+	for i := range files {
+		images[i] = &files[i]
 	}
-	return nodes, err
+	return imageNodes(images), err
 }
 
 func (f *fileSystem) listBoards(ctx context.Context) ([]*node, error) {
@@ -136,59 +135,49 @@ func (f *fileSystem) find(ctx context.Context, name string) (*node, error) {
 }
 
 func (f *fileSystem) lookUp(ctx context.Context, name string) (*node, error) {
-	now := time.Now() // These folders have no date, and Windows does not like year 1.
-	root := &node{name: "/", changed: now}
-	folders := []*node{{name: allImages, changed: now, list: f.listAll}, {name: boards, changed: now, list: f.listBoards}}
-	root.list = func(context.Context) ([]*node, error) { return folders, nil }
-
-	parts := strings.Split(strings.Trim(name, "/"), "/")
-	switch {
+	folder, base := path.Split(name)
+	switch folder = path.Clean(folder); {
 	case name == "/":
-		return root, nil
-	case len(parts) == 1 && parts[0] == allImages:
-		return folders[0], nil
-	case len(parts) == 1 && parts[0] == boards:
-		return folders[1], nil
-	case len(parts) == 2 && parts[0] == allImages:
-		id, ok := imageID(parts[1])
-		if !ok {
-			return nil, fs.ErrNotExist
-		}
-		img, err := f.images.Get(ctx, id)
+		now := time.Now() // These folders have no date, and Windows does not like year 1.
+		return &node{name: "/", changed: now, list: func(context.Context) ([]*node, error) {
+			return []*node{{name: allImages, changed: now, list: f.listAll}, {name: boards, changed: now, list: f.listBoards}}, nil
+		}}, nil
+	case folder == "/"+boards:
+		// Not from the list, which has no unlisted boards of others.
+		b, err := f.boards.GetBySlug(ctx, base)
 		if err != nil {
 			return nil, err
 		}
-		return named(parts[1], imageNode(img))
-	case len(parts) >= 2 && len(parts) <= 3 && parts[0] == boards:
-		b, err := f.boards.GetBySlug(ctx, parts[1])
-		if err != nil {
-			return nil, err
-		}
-		if len(parts) == 2 {
-			return f.boardNode(b), nil
-		}
-		id, ok := imageID(parts[2])
-		if !ok {
-			return nil, fs.ErrNotExist
-		}
-		nodes, err := f.boardImages(ctx, b, &image.Query{IDs: []uint{id}})
-		if err != nil {
-			return nil, err
-		}
-		return named(parts[2], nodes...)
+		return f.boardNode(b), nil
+	}
+
+	// The name of a file depends on the others in its folder.
+	parent, err := f.find(ctx, folder)
+	if err != nil {
+		return nil, err
+	}
+	if !parent.IsDir() {
+		return nil, fs.ErrNotExist
+	}
+	if _, err := f.open(ctx, folder, parent); err != nil {
+		return nil, err
+	}
+	if found, ok := f.known[name]; ok {
+		return found, nil
 	}
 	return nil, fs.ErrNotExist
 }
 
-// named returns the node with a name. An image keeps its ID when it is renamed,
-// but it is no longer at the old path.
-func named(name string, nodes ...*node) (*node, error) {
-	for _, n := range nodes {
-		if n.name == name {
-			return n, nil
-		}
+// open lists a folder and remembers what is in it.
+func (f *fileSystem) open(ctx context.Context, name string, folder *node) ([]*node, error) {
+	nodes, err := folder.list(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return nil, fs.ErrNotExist
+	for _, n := range nodes {
+		f.known[path.Join(name, n.name)] = n
+	}
+	return nodes, nil
 }
 
 func notFound(name string, err error) error {
@@ -240,14 +229,13 @@ func (f *file) Readdir(int) ([]fs.FileInfo, error) {
 	if !f.IsDir() {
 		return nil, fs.ErrInvalid
 	}
-	nodes, err := f.list(f.ctx)
+	nodes, err := f.fs.open(f.ctx, f.path, f.node)
 	if err != nil {
 		return nil, err
 	}
 	infos := make([]fs.FileInfo, len(nodes))
 	for i, n := range nodes {
 		infos[i] = n
-		f.fs.known[path.Join(f.path, n.name)] = n
 	}
 	return infos, nil
 }

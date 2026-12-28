@@ -87,8 +87,8 @@ func TestFolder(t *testing.T) {
 		}
 	})
 
-	sharedName := fmt.Sprintf("shared cat-%d.png", shared.ID)
-	privateName := fmt.Sprintf("private-%d.png", private.ID)
+	sharedName := "shared cat.png"
+	privateName := "private.png"
 	unlistedName := fmt.Sprintf("%d.png", unlisted.ID)
 	content := testutil.MakeTestPNG(t, 20, 20)
 	alices, bobs := ctx.folderPassword(alice), ctx.folderPassword(bob)
@@ -128,7 +128,7 @@ func TestFolder(t *testing.T) {
 		// An unlisted image is only seen on the board.
 		ctx.AssertStatus(ctx.dav(http.MethodGet, "/dav/Boards/"+pets.Slug+"/"+unlistedName, bobs), http.StatusOK)
 		for _, path := range []string{"All images/" + unlistedName, "All images/" + privateName, "Boards/" + pets.Slug + "/" + privateName,
-			fmt.Sprintf("All images/other-%d.png", shared.ID), "All images/desktop.ini", "Other", "Boards/" + pets.Slug + "/a/b"} {
+			"All images/other.png", "All images/" + sharedName + "/x", "All images/desktop.ini", "Other", "Boards/" + pets.Slug + "/a/b"} {
 			ctx.AssertStatus(ctx.dav(http.MethodGet, "/dav/"+path, bobs), http.StatusNotFound)
 		}
 	})
@@ -151,6 +151,18 @@ func TestFolder(t *testing.T) {
 		ctx.AssertStatus(ctx.dav("PROPFIND", "/dav/", alices), http.StatusForbidden)
 		ctx.AssertStatus(ctx.dav("PROPFIND", "/dav/", alices, "Depth", "infinity"), http.StatusForbidden)
 		require.Equal(t, "1", ctx.dav(http.MethodOptions, "/dav/", "").Header().Get("DAV"))
+	})
+
+	t.Run("tells images with the same name apart", func(t *testing.T) {
+		// Private, so that it only changes what its owner sees.
+		same := ctx.add("Shared Cat", 80, access.Private, bob)
+		require.Equal(t, 2, len(ctx.folder("/dav/All images/", bobs)))
+		ctx.AssertStatus(ctx.dav(http.MethodGet, "/dav/All images/"+sharedName, bobs), http.StatusNotFound)
+		for _, name := range []string{fmt.Sprintf("shared cat-%d.png", shared.ID), fmt.Sprintf("Shared Cat-%d.png", same.ID)} {
+			ctx.AssertStatus(ctx.dav(http.MethodGet, "/dav/All images/"+name, bobs), http.StatusOK)
+		}
+		ctx.AssertStatus(ctx.dav(http.MethodGet, "/dav/All images/"+sharedName, alices), http.StatusOK)
+		require.NoError(t, ctx.ImageService.Delete(access.As(t.Context(), bob), bob, same.ID))
 	})
 
 	t.Run("knows the size of older images", func(t *testing.T) {
