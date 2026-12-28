@@ -464,7 +464,7 @@
   "boards.smartSearch": "Search",
   "settings.visibility": "Who can see new images and boards",
   "settings.folder": "Open as a folder",
-  "settings.folder.help": "Shows all images and boards in your file manager, only for reading. Creating a password replaces the last one.",
+  "settings.folder.help": "Shows all images, boards and tags in your file manager. You can add and rename images there, too. Whoever has the password can do the same. Creating a password replaces the last one.",
   "settings.folder.address": "Address",
   "settings.folder.password": "Password",
   "settings.folder.once": "Copy this password now. It is not shown again.",

@@ -36,3 +36,31 @@ func TestUniqueNames(t *testing.T) {
 		require.Equal(t, strings.ToValidUTF8(name, ""), name)
 	}
 }
+
+func TestKindsOfFiles(t *testing.T) {
+	for _, name := range []string{"cat.jpg", "CAT.JPEG", "a.b.webp"} {
+		require.True(t, isImage(name), name)
+		require.False(t, isTemporary(name), name)
+	}
+	for _, name := range []string{".DS_Store", "._cat.jpg", ".goutputstream-A1B2", "~cat.jpg", "cat.jpg~", "cat.jpg.Xy12Zq", "cat.tmp", "cat.jpg.part"} {
+		require.False(t, isImage(name), name)
+		require.True(t, isTemporary(name), name)
+	}
+	for _, name := range []string{"notes.txt", "cat", "cat.jpg.bak", "jpg"} {
+		require.False(t, isImage(name), name)
+		require.False(t, isTemporary(name), name)
+	}
+}
+
+func TestMemoryIsLimited(t *testing.T) {
+	m := &memory{items: map[place]remembered{}}
+	big := make([]byte, 60<<20)
+	require.NoError(t, m.set(1, "/a", remembered{temporary: true, data: big}))
+	require.NoError(t, m.set(1, "/a", remembered{temporary: true, data: big}))
+	require.ErrorIs(t, m.set(1, "/b", remembered{temporary: true, data: big}), errFull)
+	m.forget(1, "/a")
+	require.NoError(t, m.set(1, "/b", remembered{temporary: true, data: big}))
+	require.NoError(t, m.set(2, "/b", remembered{temporary: true, data: big}))
+	require.NoError(t, m.set(3, "/b", remembered{temporary: true, data: big}))
+	require.ErrorIs(t, m.set(4, "/b", remembered{temporary: true, data: big}), errFull)
+}

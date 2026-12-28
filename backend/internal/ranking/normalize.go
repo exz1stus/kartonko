@@ -64,3 +64,24 @@ func fold(word string) string {
 	}
 	return folded.String()
 }
+
+// SanitizeName is sanitizeName of the frontend, for names that do not come from
+// there.
+func SanitizeName(name string) string {
+	var clean strings.Builder
+	for _, char := range norm.NFC.String(strings.ToLower(name)) {
+		if replacement, ok := cyrillicToLatin[char]; ok {
+			clean.WriteString(replacement)
+			continue
+		}
+		switch {
+		case unicode.IsSpace(char) || char == '_':
+			if clean.Len() > 0 && !strings.HasSuffix(clean.String(), "_") {
+				clean.WriteByte('_')
+			}
+		case char >= 'a' && char <= 'z' || char >= '0' && char <= '9':
+			clean.WriteRune(char)
+		}
+	}
+	return clean.String()
+}

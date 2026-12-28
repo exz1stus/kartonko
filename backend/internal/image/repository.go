@@ -59,8 +59,8 @@ type ImageRepository interface {
 	Fingerprints(ctx context.Context) ([]ImageMetadata, error)
 	SetPerceptualHash(ctx context.Context, id uint, hash int64) error
 
-	// Files is Search with only the ID, the date of the last change and what
-	// describes the stored file.
+	// Files is Search with only the ID, the owner, the date of the last change and
+	// what describes the stored file.
 	Files(ctx context.Context, query *Query) ([]ImageMetadata, error)
 	SetFileSize(ctx context.Context, id uint, size int64) error
 
@@ -286,7 +286,7 @@ func (r *imageRepository) SetPerceptualHash(ctx context.Context, id uint, hash i
 func (r *imageRepository) Files(ctx context.Context, query *Query) ([]ImageMetadata, error) {
 	var images []ImageMetadata
 	err := applyFilters(r.listed(ctx).Model(&ImageMetadata{}), query).
-		Select("image_metadata.id", "image_metadata.updated_at", "image_metadata.filename", "image_metadata.hash", "image_metadata.format", "image_metadata.file_size").
+		Select("image_metadata.id", "image_metadata.updated_at", "image_metadata.user_id", "image_metadata.filename", "image_metadata.hash", "image_metadata.format", "image_metadata.file_size").
 		Order("image_metadata.id desc").Find(&images).Error
 	return images, err
 }

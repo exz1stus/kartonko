@@ -116,7 +116,7 @@ selected images get tags or go to a board. Delete asks whether to take them off
 the board, remove the tag, or delete them from the server.
 
 **As a folder.** All images, your own, boards and tags can be opened in a file
-manager, only for reading. Create a password under "Open as a folder" in the settings, then:
+manager. Create a password under "Open as a folder" in the settings, then:
 
 | Where | How |
 |---|---|
@@ -128,11 +128,23 @@ manager, only for reading. Create a password under "Open as a folder" in the set
 ```sh
 rclone config create --obscure kartonko webdav url=https://api.kartonko.lol/dav/ vendor=other user=NAME pass=PASSWORD
 mkdir -p ~/Kartonko
-rclone mount kartonko: ~/Kartonko --read-only --vfs-cache-mode full --dir-cache-time 10s
+rclone mount kartonko: ~/Kartonko --vfs-cache-mode full --dir-cache-time 10s
 ```
 
-New images are there when the folder is opened again or refreshed. The reasons are
-in `docs/decisions/2026-12-29-folder.md`.
+New images are there when the folder is opened again or refreshed.
+
+| In the folder | In Kartonko |
+|---|---|
+| Drop an image into `My images`, a board or a tag | Uploads it, and puts it on the board or tags it |
+| Copy an image to a board or tag | Puts it on the board, or tags it |
+| Rename an image, board or tag | Renames it, for everybody |
+| Make a folder in `Boards` or `Tags` | Makes a board or tag |
+| Delete an image in a board or tag | Takes it off the board, or removes the tag |
+| Save an edited image | Replaces its file |
+
+This needs the same permissions as on the website. Images, boards and tags are only
+deleted on the website. The reasons are in `docs/decisions/2026-12-29-folder.md` and
+`2026-12-29-folder-writing.md`.
 
 The reasons are in `docs/decisions/2026-12-27-library-visibility.md`,
 `2026-12-27-sync.md`, `2026-12-27-web-sources.md`, `2026-12-27-smart-boards.md` and

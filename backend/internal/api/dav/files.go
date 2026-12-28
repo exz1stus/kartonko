@@ -1,13 +1,13 @@
 package dav
 
 import (
+	"bytes"
 	"context"
 	stderrors "errors"
 	"io"
 	"io/fs"
 	"os"
 	"path"
-	"slices"
 	"time"
 
 	"server/internal/access"
@@ -32,46 +32,53 @@ const (
 // library asks for every file of a folder again.
 type fileSystem struct {
 	*Handler
-	known map[string]*node
+	viewer *user.User
+	known  map[string]*node
+	// sentSizes is set if the client may be checking an upload, see remembered.
+	sentSizes bool
 }
 
 // node is a file or a folder.
 type node struct {
 	name    string
 	changed time.Time
-	img     *image.ImageMetadata                       // Nil for folders.
 	list    func(ctx context.Context) ([]*node, error) // Nil for files.
+
+	img       *image.ImageMetadata // Of an image.
+	temporary []byte               // Of a temporary file.
+	board     *board.Board         // Of the folder of a board.
+	tag       *tag.Tag             // Of the folder of a tag.
 }
 
 func (n *node) Name() string       { return n.name }
 func (n *node) ModTime() time.Time { return n.changed }
-func (n *node) IsDir() bool        { return n.img == nil }
+func (n *node) IsDir() bool        { return n.list != nil }
 func (n *node) Sys() any           { return nil }
 
 func (n *node) Size() int64 {
-	if n.IsDir() {
-		return 0
+	if n.img == nil {
+		return int64(len(n.temporary))
 	}
 	return n.img.FileSize
 }
 
 func (n *node) Mode() fs.FileMode {
 	if n.IsDir() {
-		return fs.ModeDir | 0o555
+		return fs.ModeDir | 0o755
 	}
-	return 0o444
+	return 0o644
 }
 
 func (n *node) ETag(context.Context) (string, error) {
-	if n.IsDir() {
+	if n.img == nil {
 		return "", webdav.ErrNotImplemented
 	}
 	return `"` + n.img.Hash + `"`, nil
 }
 
 func (n *node) ContentType(context.Context) (string, error) {
-	if n.IsDir() {
-		return "", webdav.ErrNotImplemented
+	if n.img == nil {
+		return "application/octet-stream", nil
 	}
 	if n.img.ParseFormat() == image.FormatJPEG {
 		return "image/jpeg", nil // Format.MIMEType says image/jpg.
@@ -92,7 +99,7 @@ func imageNodes(images []*image.ImageMetadata) []*node {
 }
 
 func (f *fileSystem) boardNode(b *board.Board) *node {
-	return &node{name: b.Slug, changed: b.UpdatedAt, list: func(ctx context.Context) ([]*node, error) {
+	return &node{name: b.Slug, changed: b.UpdatedAt, board: b, list: func(ctx context.Context) ([]*node, error) {
 		// The slug is the key to an unlisted board, and it is in the path.
 		items, err := f.boards.ListImages(ctx, b.ID, b.Slug, &image.Query{}, "")
 		images := make([]*image.ImageMetadata, len(items))
@@ -112,13 +119,12 @@ func (f *fileSystem) listMine(ctx context.Context) ([]*node, error) {
 	return f.search(ctx, &image.Query{User: viewer})
 }
 
-// listTags leaves out tags without images that the viewer can find.
+// listTags has those without images too, so that some can be put there.
 func (f *fileSystem) listTags(ctx context.Context) ([]*node, error) {
 	found, err := f.tags.SearchPrefix(ctx, "", true, 0, -1) // -1 is no limit.
 	if err != nil {
 		return nil, err
 	}
-	found = slices.DeleteFunc(found, func(t tag.Tag) bool { return t.ImageCount == 0 })
 	entries := make([]entry, len(found))
 	for i, t := range found {
 		entries[i] = entry{name: t.Name, id: t.ID}
@@ -126,7 +132,7 @@ func (f *fileSystem) listTags(ctx context.Context) ([]*node, error) {
 	nodes := make([]*node, len(found))
 	for i, name := range uniqueNames(entries) {
 		query := &image.Query{Tags: []string{found[i].Name}}
-		nodes[i] = &node{name: name, changed: found[i].UpdatedAt, list: func(ctx context.Context) ([]*node, error) {
+		nodes[i] = &node{name: name, changed: found[i].UpdatedAt, tag: &found[i], list: func(ctx context.Context) ([]*node, error) {
 			return f.search(ctx, query)
 		}}
 	}
@@ -153,7 +159,7 @@ func (f *fileSystem) listBoards(ctx context.Context) ([]*node, error) {
 
 // find returns what is at a path.
 func (f *fileSystem) find(ctx context.Context, name string) (*node, error) {
-	name = path.Clean("/" + name)
+	name = f.real(name)
 	found, ok := f.known[name]
 	if !ok {
 		var err error
@@ -162,7 +168,7 @@ func (f *fileSystem) find(ctx context.Context, name string) (*node, error) {
 		}
 		f.known[name] = found
 	}
-	if !found.IsDir() && found.img.FileSize == 0 {
+	if found.img != nil && found.img.FileSize == 0 {
 		// The worker has not come to it yet, see image.BackfillFileSizes.
 		info, err := f.storage.Stat(ctx, storage.ImageKey(found.img.Hash, found.img.ParseFormat().String()))
 		if err != nil {
@@ -204,20 +210,57 @@ func (f *fileSystem) lookUp(ctx context.Context, name string) (*node, error) {
 	if !parent.IsDir() {
 		return nil, fs.ErrNotExist
 	}
-	if _, err := f.open(ctx, folder, parent); err != nil {
+	nodes, err := f.open(ctx, folder, parent)
+	if err != nil {
 		return nil, err
 	}
+	item, remembered := f.memory.get(f.viewer.ID, name)
 	if found, ok := f.known[name]; ok {
-		return found, nil
+		return found.sentAs(item, f.sentSizes), nil
+	}
+	if remembered && item.imageID != 0 {
+		for _, n := range nodes {
+			if n.img != nil && n.img.ID == item.imageID {
+				return n.sentAs(item, f.sentSizes), nil
+			}
+		}
 	}
 	return nil, fs.ErrNotExist
 }
 
-// open lists a folder and remembers what is in it.
+// sentAs returns the node with the size of the file that was uploaded, if that is
+// what the client wants to know.
+func (n *node) sentAs(item remembered, sentSizes bool) *node {
+	if !sentSizes || n.img == nil || item.imageID != n.img.ID || item.hash != n.img.Hash || time.Now().After(item.sentUntil) {
+		return n
+	}
+	img := *n.img
+	img.FileSize = item.sent
+	sent := *n
+	sent.img = &img
+	return &sent
+}
+
+// real returns the path that belongs to one that a client uses.
+func (f *fileSystem) real(name string) string {
+	return f.memory.real(f.viewer.ID, path.Clean("/"+name))
+}
+
+// open lists a folder, with the temporary files of the user, and remembers what is
+// in it.
 func (f *fileSystem) open(ctx context.Context, name string, folder *node) ([]*node, error) {
 	nodes, err := folder.list(ctx)
 	if err != nil {
 		return nil, err
+	}
+	names := map[string]bool{}
+	for _, n := range nodes {
+		names[n.name] = true
+	}
+	for base, item := range f.memory.temporaryIn(f.viewer.ID, name) {
+		if !names[base] {
+			nodes = append(nodes, &node{name: base, changed: item.changed, temporary: item.data})
+		}
 	}
 	for _, n := range nodes {
 		f.known[path.Join(name, n.name)] = n
@@ -241,14 +284,15 @@ func (f *fileSystem) Stat(ctx context.Context, name string) (fs.FileInfo, error)
 }
 
 func (f *fileSystem) OpenFile(ctx context.Context, name string, flag int, _ fs.FileMode) (webdav.File, error) {
-	if flag&(os.O_WRONLY|os.O_RDWR|os.O_CREATE|os.O_TRUNC|os.O_APPEND) != 0 {
+	// Writing does not get here, see write.go. PROPPATCH only asks for O_RDWR.
+	if flag&(os.O_CREATE|os.O_TRUNC) != 0 {
 		return nil, fs.ErrPermission
 	}
 	found, err := f.find(ctx, name)
 	if err != nil {
 		return nil, err
 	}
-	return &file{node: found, ctx: ctx, fs: f, path: path.Clean("/" + name)}, nil
+	return &file{node: found, ctx: ctx, fs: f, path: f.real(name)}, nil
 }
 
 func (f *fileSystem) Mkdir(context.Context, string, fs.FileMode) error { return fs.ErrPermission }
@@ -291,6 +335,9 @@ func (f *file) Read(p []byte) (int, error) {
 	}
 	if f.offset >= f.Size() {
 		return 0, io.EOF
+	}
+	if f.body == nil && f.img == nil {
+		f.body = io.NopCloser(bytes.NewReader(f.temporary[f.offset:]))
 	}
 	if f.body == nil {
 		// By hash, because a board can have unlisted images of others.

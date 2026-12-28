@@ -2,6 +2,8 @@ package dav
 
 import (
 	"fmt"
+	"path"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -65,4 +67,21 @@ func cleanName(name string) string {
 		return "" // Dots alone lead to other folders.
 	}
 	return strings.TrimSpace(name)
+}
+
+// imageExtensions are those that image.ToSupportedFormat reads.
+var imageExtensions = []string{".jpg", ".jpeg", ".jfif", ".png", ".gif", ".webp", ".avif", ".heic", ".heif", ".jxl", ".bmp", ".tif", ".tiff", ".ico", ".psd"}
+
+func isImage(name string) bool {
+	return !strings.HasPrefix(name, ".") && !strings.HasPrefix(name, "~") && slices.Contains(imageExtensions, strings.ToLower(path.Ext(name)))
+}
+
+// isTemporary tells if a name looks like that of a file that a program or system
+// makes for itself, such as ".DS_Store" or "cat.jpg.Xy12Zq". Others are refused,
+// because they would disappear.
+func isTemporary(name string) bool {
+	extension := strings.ToLower(path.Ext(name))
+	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "~") || strings.HasSuffix(name, "~") ||
+		extension == ".tmp" || extension == ".part" ||
+		extension != ".bak" && !isImage(name) && isImage(strings.TrimSuffix(name, path.Ext(name)))
 }

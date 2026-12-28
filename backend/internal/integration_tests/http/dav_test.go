@@ -121,13 +121,12 @@ func TestFolder(t *testing.T) {
 		require.Len(t, ctx.folder("/dav/My images/", alices), 3)
 		require.Empty(t, ctx.folder("/dav/My images/", bobs))
 
-		// Only tags with images that the user can find.
-		require.Equal(t, map[string]int64{"/dav/Tags/cat/": 0}, ctx.folder("/dav/Tags/", bobs))
-		require.Equal(t, map[string]int64{"/dav/Tags/cat/": 0, "/dav/Tags/secret/": 0, "/dav/Tags/a_b/": 0}, ctx.folder("/dav/Tags/", alices))
+		all := map[string]int64{"/dav/Tags/cat/": 0, "/dav/Tags/secret/": 0, "/dav/Tags/a_b/": 0, "/dav/Tags/unused/": 0}
+		require.Equal(t, all, ctx.folder("/dav/Tags/", bobs))
 		require.Equal(t, map[string]int64{"/dav/Tags/cat/" + sharedName: int64(len(content))}, ctx.folder("/dav/Tags/cat", bobs))
 		require.Len(t, ctx.folder("/dav/Tags/cat", alices), 2)
 		require.Contains(t, ctx.folder("/dav/Tags/a_b", alices), "/dav/Tags/a_b/"+privateName)
-		ctx.AssertStatus(ctx.dav("PROPFIND", "/dav/Tags/secret", bobs, "Depth", "1"), http.StatusNotFound)
+		require.Empty(t, ctx.folder("/dav/Tags/secret", bobs))
 	})
 
 	t.Run("serves files", func(t *testing.T) {
@@ -157,13 +156,10 @@ func TestFolder(t *testing.T) {
 		require.Equal(t, fmt.Sprint(len(content)), rec.Header().Get("Content-Length"))
 	})
 
-	t.Run("cannot be changed or listed at once", func(t *testing.T) {
-		for _, method := range []string{http.MethodPut, http.MethodDelete, "MOVE", "MKCOL", "LOCK"} {
-			ctx.AssertStatus(ctx.dav(method, "/dav/All images/"+sharedName, alices), http.StatusMethodNotAllowed)
-		}
+	t.Run("cannot be listed at once", func(t *testing.T) {
 		ctx.AssertStatus(ctx.dav("PROPFIND", "/dav/", alices), http.StatusForbidden)
 		ctx.AssertStatus(ctx.dav("PROPFIND", "/dav/", alices, "Depth", "infinity"), http.StatusForbidden)
-		require.Equal(t, "1", ctx.dav(http.MethodOptions, "/dav/", "").Header().Get("DAV"))
+		require.Equal(t, "1, 2", ctx.dav(http.MethodOptions, "/dav/", "").Header().Get("DAV"))
 	})
 
 	t.Run("tells images with the same name apart", func(t *testing.T) {
