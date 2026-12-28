@@ -28,6 +28,9 @@ type User struct {
 	PictureURL     string    `json:"picture_url"`
 	// DefaultVisibility is that of new images and boards.
 	DefaultVisibility access.Visibility `json:"default_visibility" gorm:"not null;default:public"`
+	// FolderPasswordHash belongs to the password for opening the images as a
+	// folder. Missing if the user has none.
+	FolderPasswordHash *string `json:"-" gorm:"uniqueIndex"`
 }
 
 func (user *User) IsOauth() bool {

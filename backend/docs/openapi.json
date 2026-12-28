@@ -4986,6 +4986,70 @@
                 }
             }
         },
+        "/user/me/folder-password": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The password is for WebDAV at /dav/. It replaces the last one and is only shown once.",
+                "tags": [
+                    "user"
+                ],
+                "summary": "Creates a password for opening the images as a folder",
+                "operationId": "PostFolderPassword",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FolderPasswordResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "user"
+                ],
+                "summary": "Removes the password for opening the images as a folder",
+                "operationId": "DeleteFolderPassword",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/user/name/{name}": {
             "get": {
                 "description": "Returns user profile by username",
@@ -6196,6 +6260,21 @@
                 ],
                 "properties": {
                     "error": {
+                        "type": "string"
+                    }
+                }
+            },
+            "FolderPasswordResponse": {
+                "type": "object",
+                "required": [
+                    "password",
+                    "username"
+                ],
+                "properties": {
+                    "password": {
+                        "type": "string"
+                    },
+                    "username": {
                         "type": "string"
                     }
                 }

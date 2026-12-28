@@ -24,6 +24,8 @@ type ImageMetadata struct {
 	Visibility access.Visibility `json:"visibility" gorm:"not null;default:public;index"`
 	// Synced images were added without the user, so they do not count as uploads.
 	Synced bool `json:"-" gorm:"not null;default:false"`
+	// FileSize is in bytes, and 0 until the worker has looked up that of an older image.
+	FileSize int64 `json:"-" gorm:"not null;default:0"`
 }
 
 // image model from DB must guarantee parsable format

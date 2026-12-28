@@ -4056,6 +4056,61 @@ const docTemplate = `{
                 }
             }
         },
+        "/user/me/folder-password": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The password is for WebDAV at /dav/. It replaces the last one and is only shown once.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "user"
+                ],
+                "summary": "Creates a password for opening the images as a folder",
+                "operationId": "PostFolderPassword",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/FolderPasswordResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "user"
+                ],
+                "summary": "Removes the password for opening the images as a folder",
+                "operationId": "DeleteFolderPassword",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/user/name/{name}": {
             "get": {
                 "description": "Returns user profile by username",
@@ -5167,6 +5222,21 @@ const docTemplate = `{
             ],
             "properties": {
                 "error": {
+                    "type": "string"
+                }
+            }
+        },
+        "FolderPasswordResponse": {
+            "type": "object",
+            "required": [
+                "password",
+                "username"
+            ],
+            "properties": {
+                "password": {
+                    "type": "string"
+                },
+                "username": {
                     "type": "string"
                 }
             }

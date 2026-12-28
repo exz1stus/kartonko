@@ -430,6 +430,74 @@ func (_c *MockUserRepository_GetByEmail_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// GetByFolderPassword provides a mock function for the type MockUserRepository
+func (_mock *MockUserRepository) GetByFolderPassword(ctx context.Context, hash string) (*user.User, error) {
+	ret := _mock.Called(ctx, hash)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetByFolderPassword")
+	}
+
+	var r0 *user.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*user.User, error)); ok {
+		return returnFunc(ctx, hash)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *user.User); ok {
+		r0 = returnFunc(ctx, hash)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*user.User)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, hash)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserRepository_GetByFolderPassword_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetByFolderPassword'
+type MockUserRepository_GetByFolderPassword_Call struct {
+	*mock.Call
+}
+
+// GetByFolderPassword is a helper method to define mock.On call
+//   - ctx context.Context
+//   - hash string
+func (_e *MockUserRepository_Expecter) GetByFolderPassword(ctx any, hash any) *MockUserRepository_GetByFolderPassword_Call {
+	return &MockUserRepository_GetByFolderPassword_Call{Call: _e.mock.On("GetByFolderPassword", ctx, hash)}
+}
+
+func (_c *MockUserRepository_GetByFolderPassword_Call) Run(run func(ctx context.Context, hash string)) *MockUserRepository_GetByFolderPassword_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserRepository_GetByFolderPassword_Call) Return(user1 *user.User, err error) *MockUserRepository_GetByFolderPassword_Call {
+	_c.Call.Return(user1, err)
+	return _c
+}
+
+func (_c *MockUserRepository_GetByFolderPassword_Call) RunAndReturn(run func(ctx context.Context, hash string) (*user.User, error)) *MockUserRepository_GetByFolderPassword_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetByProviderID provides a mock function for the type MockUserRepository
 func (_mock *MockUserRepository) GetByProviderID(ctx context.Context, providerID string) (*user.User, error) {
 	ret := _mock.Called(ctx, providerID)
@@ -642,6 +710,69 @@ func (_c *MockUserRepository_SearchUploaders_Call) Return(uploaders []user.Uploa
 }
 
 func (_c *MockUserRepository_SearchUploaders_Call) RunAndReturn(run func(ctx context.Context, prefix string, cursor int, limit int) ([]user.Uploader, error)) *MockUserRepository_SearchUploaders_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetFolderPassword provides a mock function for the type MockUserRepository
+func (_mock *MockUserRepository) SetFolderPassword(ctx context.Context, userID uint, hash *string) error {
+	ret := _mock.Called(ctx, userID, hash)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetFolderPassword")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uint, *string) error); ok {
+		r0 = returnFunc(ctx, userID, hash)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockUserRepository_SetFolderPassword_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetFolderPassword'
+type MockUserRepository_SetFolderPassword_Call struct {
+	*mock.Call
+}
+
+// SetFolderPassword is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uint
+//   - hash *string
+func (_e *MockUserRepository_Expecter) SetFolderPassword(ctx any, userID any, hash any) *MockUserRepository_SetFolderPassword_Call {
+	return &MockUserRepository_SetFolderPassword_Call{Call: _e.mock.On("SetFolderPassword", ctx, userID, hash)}
+}
+
+func (_c *MockUserRepository_SetFolderPassword_Call) Run(run func(ctx context.Context, userID uint, hash *string)) *MockUserRepository_SetFolderPassword_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uint
+		if args[1] != nil {
+			arg1 = args[1].(uint)
+		}
+		var arg2 *string
+		if args[2] != nil {
+			arg2 = args[2].(*string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserRepository_SetFolderPassword_Call) Return(err error) *MockUserRepository_SetFolderPassword_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockUserRepository_SetFolderPassword_Call) RunAndReturn(run func(ctx context.Context, userID uint, hash *string) error) *MockUserRepository_SetFolderPassword_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1403,6 +1534,74 @@ func (_c *MockUserService_GetByEmail_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// GetByFolderPassword provides a mock function for the type MockUserService
+func (_mock *MockUserService) GetByFolderPassword(ctx context.Context, password string) (*user.User, error) {
+	ret := _mock.Called(ctx, password)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetByFolderPassword")
+	}
+
+	var r0 *user.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*user.User, error)); ok {
+		return returnFunc(ctx, password)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *user.User); ok {
+		r0 = returnFunc(ctx, password)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*user.User)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, password)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserService_GetByFolderPassword_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetByFolderPassword'
+type MockUserService_GetByFolderPassword_Call struct {
+	*mock.Call
+}
+
+// GetByFolderPassword is a helper method to define mock.On call
+//   - ctx context.Context
+//   - password string
+func (_e *MockUserService_Expecter) GetByFolderPassword(ctx any, password any) *MockUserService_GetByFolderPassword_Call {
+	return &MockUserService_GetByFolderPassword_Call{Call: _e.mock.On("GetByFolderPassword", ctx, password)}
+}
+
+func (_c *MockUserService_GetByFolderPassword_Call) Run(run func(ctx context.Context, password string)) *MockUserService_GetByFolderPassword_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserService_GetByFolderPassword_Call) Return(user1 *user.User, err error) *MockUserService_GetByFolderPassword_Call {
+	_c.Call.Return(user1, err)
+	return _c
+}
+
+func (_c *MockUserService_GetByFolderPassword_Call) RunAndReturn(run func(ctx context.Context, password string) (*user.User, error)) *MockUserService_GetByFolderPassword_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetByProviderID provides a mock function for the type MockUserService
 func (_mock *MockUserService) GetByProviderID(ctx context.Context, providerID string) (*user.User, error) {
 	ret := _mock.Called(ctx, providerID)
@@ -1535,6 +1734,129 @@ func (_c *MockUserService_GetByUsername_Call) Return(user1 *user.User, err error
 }
 
 func (_c *MockUserService_GetByUsername_Call) RunAndReturn(run func(ctx context.Context, username string) (*user.User, error)) *MockUserService_GetByUsername_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// NewFolderPassword provides a mock function for the type MockUserService
+func (_mock *MockUserService) NewFolderPassword(ctx context.Context, userID uint) (string, error) {
+	ret := _mock.Called(ctx, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for NewFolderPassword")
+	}
+
+	var r0 string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uint) (string, error)); ok {
+		return returnFunc(ctx, userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uint) string); ok {
+		r0 = returnFunc(ctx, userID)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uint) error); ok {
+		r1 = returnFunc(ctx, userID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserService_NewFolderPassword_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'NewFolderPassword'
+type MockUserService_NewFolderPassword_Call struct {
+	*mock.Call
+}
+
+// NewFolderPassword is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uint
+func (_e *MockUserService_Expecter) NewFolderPassword(ctx any, userID any) *MockUserService_NewFolderPassword_Call {
+	return &MockUserService_NewFolderPassword_Call{Call: _e.mock.On("NewFolderPassword", ctx, userID)}
+}
+
+func (_c *MockUserService_NewFolderPassword_Call) Run(run func(ctx context.Context, userID uint)) *MockUserService_NewFolderPassword_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uint
+		if args[1] != nil {
+			arg1 = args[1].(uint)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserService_NewFolderPassword_Call) Return(s string, err error) *MockUserService_NewFolderPassword_Call {
+	_c.Call.Return(s, err)
+	return _c
+}
+
+func (_c *MockUserService_NewFolderPassword_Call) RunAndReturn(run func(ctx context.Context, userID uint) (string, error)) *MockUserService_NewFolderPassword_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RemoveFolderPassword provides a mock function for the type MockUserService
+func (_mock *MockUserService) RemoveFolderPassword(ctx context.Context, userID uint) error {
+	ret := _mock.Called(ctx, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemoveFolderPassword")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uint) error); ok {
+		r0 = returnFunc(ctx, userID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockUserService_RemoveFolderPassword_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveFolderPassword'
+type MockUserService_RemoveFolderPassword_Call struct {
+	*mock.Call
+}
+
+// RemoveFolderPassword is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uint
+func (_e *MockUserService_Expecter) RemoveFolderPassword(ctx any, userID any) *MockUserService_RemoveFolderPassword_Call {
+	return &MockUserService_RemoveFolderPassword_Call{Call: _e.mock.On("RemoveFolderPassword", ctx, userID)}
+}
+
+func (_c *MockUserService_RemoveFolderPassword_Call) Run(run func(ctx context.Context, userID uint)) *MockUserService_RemoveFolderPassword_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uint
+		if args[1] != nil {
+			arg1 = args[1].(uint)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserService_RemoveFolderPassword_Call) Return(err error) *MockUserService_RemoveFolderPassword_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockUserService_RemoveFolderPassword_Call) RunAndReturn(run func(ctx context.Context, userID uint) error) *MockUserService_RemoveFolderPassword_Call {
 	_c.Call.Return(run)
 	return _c
 }

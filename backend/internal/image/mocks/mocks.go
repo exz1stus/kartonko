@@ -1377,6 +1377,68 @@ func (_c *MockImageRepository_FileInUse_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// Files provides a mock function for the type MockImageRepository
+func (_mock *MockImageRepository) Files(ctx context.Context) ([]image.ImageMetadata, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Files")
+	}
+
+	var r0 []image.ImageMetadata
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]image.ImageMetadata, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []image.ImageMetadata); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]image.ImageMetadata)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockImageRepository_Files_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Files'
+type MockImageRepository_Files_Call struct {
+	*mock.Call
+}
+
+// Files is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockImageRepository_Expecter) Files(ctx any) *MockImageRepository_Files_Call {
+	return &MockImageRepository_Files_Call{Call: _e.mock.On("Files", ctx)}
+}
+
+func (_c *MockImageRepository_Files_Call) Run(run func(ctx context.Context)) *MockImageRepository_Files_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockImageRepository_Files_Call) Return(imageMetadatas []image.ImageMetadata, err error) *MockImageRepository_Files_Call {
+	_c.Call.Return(imageMetadatas, err)
+	return _c
+}
+
+func (_c *MockImageRepository_Files_Call) RunAndReturn(run func(ctx context.Context) ([]image.ImageMetadata, error)) *MockImageRepository_Files_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // FilterIDs provides a mock function for the type MockImageRepository
 func (_mock *MockImageRepository) FilterIDs(ctx context.Context, query *image.Query, ids []uint) ([]uint, error) {
 	ret := _mock.Called(ctx, query, ids)
@@ -1912,6 +1974,69 @@ func (_c *MockImageRepository_Search_Call) Return(imageMetadatas []image.ImageMe
 }
 
 func (_c *MockImageRepository_Search_Call) RunAndReturn(run func(ctx context.Context, query *image.Query) ([]image.ImageMetadata, error)) *MockImageRepository_Search_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetFileSize provides a mock function for the type MockImageRepository
+func (_mock *MockImageRepository) SetFileSize(ctx context.Context, id uint, size int64) error {
+	ret := _mock.Called(ctx, id, size)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetFileSize")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uint, int64) error); ok {
+		r0 = returnFunc(ctx, id, size)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockImageRepository_SetFileSize_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetFileSize'
+type MockImageRepository_SetFileSize_Call struct {
+	*mock.Call
+}
+
+// SetFileSize is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uint
+//   - size int64
+func (_e *MockImageRepository_Expecter) SetFileSize(ctx any, id any, size any) *MockImageRepository_SetFileSize_Call {
+	return &MockImageRepository_SetFileSize_Call{Call: _e.mock.On("SetFileSize", ctx, id, size)}
+}
+
+func (_c *MockImageRepository_SetFileSize_Call) Run(run func(ctx context.Context, id uint, size int64)) *MockImageRepository_SetFileSize_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uint
+		if args[1] != nil {
+			arg1 = args[1].(uint)
+		}
+		var arg2 int64
+		if args[2] != nil {
+			arg2 = args[2].(int64)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockImageRepository_SetFileSize_Call) Return(err error) *MockImageRepository_SetFileSize_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockImageRepository_SetFileSize_Call) RunAndReturn(run func(ctx context.Context, id uint, size int64) error) *MockImageRepository_SetFileSize_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2513,6 +2638,68 @@ func (_c *MockImageService_DeleteByQuery_Call) Return(errs []error) *MockImageSe
 }
 
 func (_c *MockImageService_DeleteByQuery_Call) RunAndReturn(run func(ctx context.Context, userID uint, query *image.Query) []error) *MockImageService_DeleteByQuery_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Files provides a mock function for the type MockImageService
+func (_mock *MockImageService) Files(ctx context.Context) ([]image.ImageMetadata, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Files")
+	}
+
+	var r0 []image.ImageMetadata
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]image.ImageMetadata, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []image.ImageMetadata); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]image.ImageMetadata)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockImageService_Files_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Files'
+type MockImageService_Files_Call struct {
+	*mock.Call
+}
+
+// Files is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockImageService_Expecter) Files(ctx any) *MockImageService_Files_Call {
+	return &MockImageService_Files_Call{Call: _e.mock.On("Files", ctx)}
+}
+
+func (_c *MockImageService_Files_Call) Run(run func(ctx context.Context)) *MockImageService_Files_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockImageService_Files_Call) Return(imageMetadatas []image.ImageMetadata, err error) *MockImageService_Files_Call {
+	_c.Call.Return(imageMetadatas, err)
+	return _c
+}
+
+func (_c *MockImageService_Files_Call) RunAndReturn(run func(ctx context.Context) ([]image.ImageMetadata, error)) *MockImageService_Files_Call {
 	_c.Call.Return(run)
 	return _c
 }

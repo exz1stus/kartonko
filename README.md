@@ -115,6 +115,25 @@ images appear without reloading (not on boards or in ranked searches), and
 selected images get tags or go to a board. Delete asks whether to take them off
 the board, remove the tag, or delete them from the server.
 
+**As a folder.** All images and boards can be opened in a file manager, only for
+reading. Create a password under "Open as a folder" in the settings, then:
+
+| Where | How |
+|---|---|
+| Dolphin | Open `webdavs://api.kartonko.lol/dav/` |
+| Windows | "Map network drive" with `https://api.kartonko.lol/dav/` |
+| macOS | Finder, "Connect to Server" with `https://api.kartonko.lol/dav/` |
+| A real path, with rclone | The commands below |
+
+```sh
+rclone config create --obscure kartonko webdav url=https://api.kartonko.lol/dav/ vendor=other user=NAME pass=PASSWORD
+mkdir -p ~/Kartonko
+rclone mount kartonko: ~/Kartonko --read-only --vfs-cache-mode full --dir-cache-time 10s
+```
+
+New images are there when the folder is opened again or refreshed. The reasons are
+in `docs/decisions/2026-12-29-folder.md`.
+
 The reasons are in `docs/decisions/2026-12-27-library-visibility.md`,
 `2026-12-27-sync.md`, `2026-12-27-web-sources.md`, `2026-12-27-smart-boards.md` and
 `2026-12-27-galleries.md`.

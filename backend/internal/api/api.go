@@ -10,6 +10,7 @@ import (
 
 	authapi "server/internal/api/auth"
 	boardapi "server/internal/api/board"
+	davapi "server/internal/api/dav"
 	discoverapi "server/internal/api/discover"
 	imageapi "server/internal/api/image"
 	logapi "server/internal/api/log"
@@ -33,6 +34,7 @@ type Api struct {
 	boardHandler *boardapi.Handler
 
 	discoverHandler *discoverapi.Handler
+	davHandler      *davapi.Handler
 }
 
 func NewAPI(app *App, jwtSecret string) *Api {
@@ -61,6 +63,7 @@ func NewAPI(app *App, jwtSecret string) *Api {
 		boardHandler,
 
 		discoverapi.NewDiscoverHandler(app.DiscoverService, app.TelegramBot, app.TelegramProfiles, app.Web),
+		davapi.NewHandler(app.UserService, app.ImageService, app.BoardService, app.ObjectService, app.Storage),
 	}
 }
 

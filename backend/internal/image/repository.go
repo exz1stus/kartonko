@@ -59,6 +59,11 @@ type ImageRepository interface {
 	Fingerprints(ctx context.Context) ([]ImageMetadata, error)
 	SetPerceptualHash(ctx context.Context, id uint, hash int64) error
 
+	// Files returns the images of the viewer, newest first, with only the ID, the
+	// date of the last change and what describes the stored file.
+	Files(ctx context.Context) ([]ImageMetadata, error)
+	SetFileSize(ctx context.Context, id uint, size int64) error
+
 	AttachTags(ctx context.Context, imageID uint, tags []tag.Tag) error
 	ReplaceTags(ctx context.Context, imageID uint, tags []tag.Tag) error
 }
@@ -103,7 +108,7 @@ func (r *imageRepository) Update(ctx context.Context, image *ImageMetadata) erro
 
 func (r *imageRepository) UpdateFile(ctx context.Context, image *ImageMetadata) error {
 	return r.db.WithContext(ctx).
-		Select("hash", "format", "width", "height", "perceptual_hash", "embedding_status").
+		Select("hash", "format", "width", "height", "perceptual_hash", "embedding_status", "file_size").
 		Updates(image).Error
 }
 
@@ -283,6 +288,17 @@ func (r *imageRepository) Fingerprints(ctx context.Context) ([]ImageMetadata, er
 func (r *imageRepository) SetPerceptualHash(ctx context.Context, id uint, hash int64) error {
 	return r.db.WithContext(ctx).Model(&ImageMetadata{}).Where("id = ?", id).
 		UpdateColumn("perceptual_hash", hash).Error
+}
+
+func (r *imageRepository) Files(ctx context.Context) ([]ImageMetadata, error) {
+	var images []ImageMetadata
+	err := r.listed(ctx).Select("id", "updated_at", "filename", "hash", "format", "file_size").Order("id desc").Find(&images).Error
+	return images, err
+}
+
+func (r *imageRepository) SetFileSize(ctx context.Context, id uint, size int64) error {
+	return r.db.WithContext(ctx).Model(&ImageMetadata{}).Where("id = ?", id).
+		UpdateColumn("file_size", size).Error
 }
 
 func (r *imageRepository) AttachTags(ctx context.Context, imageID uint, tags []tag.Tag) error {

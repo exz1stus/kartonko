@@ -35,6 +35,7 @@ import type {
   DiscoverTelegramProfile,
   DiscoverUploadedItem,
   EntryResponse,
+  FolderPasswordResponse,
   GetAuditLogEntriesParams,
   GetAuditLogGroupsParams,
   GetBoardImageParams,
@@ -2375,6 +2376,55 @@ export const getMe = async ( options?: Parameters<typeof clientMutator>[1]): Pro
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export const getPostFolderPasswordUrl = () => {
+
+
+
+
+  return `/user/me/folder-password`
+}
+
+/**
+ * The password is for WebDAV at /dav/. It replaces the last one and is only shown once.
+ * @summary Creates a password for opening the images as a folder
+ */
+export const postFolderPassword = async ( options?: Parameters<typeof clientMutator>[1]): Promise<FolderPasswordResponse> => {
+
+  return clientMutator<FolderPasswordResponse>(getPostFolderPasswordUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export const getDeleteFolderPasswordUrl = () => {
+
+
+
+
+  return `/user/me/folder-password`
+}
+
+/**
+ * @summary Removes the password for opening the images as a folder
+ */
+export const deleteFolderPassword = async ( options?: Parameters<typeof clientMutator>[1]): Promise<void> => {
+
+  return clientMutator<void>(getDeleteFolderPasswordUrl(),
+  {
+    ...options,
+    method: 'DELETE'
 
 
   }

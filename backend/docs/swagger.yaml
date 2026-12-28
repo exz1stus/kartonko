@@ -652,6 +652,16 @@ definitions:
     required:
     - error
     type: object
+  FolderPasswordResponse:
+    properties:
+      password:
+        type: string
+      username:
+        type: string
+    required:
+    - password
+    - username
+    type: object
   ImageDuplicate:
     properties:
       certain:
@@ -3862,6 +3872,41 @@ paths:
       security:
       - BearerAuth: []
       summary: Gets current user profile
+      tags:
+      - user
+  /user/me/folder-password:
+    delete:
+      operationId: DeleteFolderPassword
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Removes the password for opening the images as a folder
+      tags:
+      - user
+    post:
+      description: The password is for WebDAV at /dav/. It replaces the last one and
+        is only shown once.
+      operationId: PostFolderPassword
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/FolderPasswordResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Creates a password for opening the images as a folder
       tags:
       - user
   /user/name/{name}:

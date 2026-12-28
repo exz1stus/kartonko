@@ -64,6 +64,7 @@ func (s *imageService) Replace(ctx context.Context, userID, imageID uint, format
 		img.Width = width
 		img.Height = height
 		img.PerceptualHash = &perceptualHash
+		img.FileSize = int64(len(data))
 		img.EmbeddingStatus = "pending"
 		if err := images.UpdateFile(ctx, img); err != nil {
 			return err

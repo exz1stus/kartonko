@@ -22,11 +22,17 @@ func main() {
 	ctx = access.System(ctx)
 	db := database.MustInitPostgreDB()
 	images := image.NewImageRepository(db)
-	objects := image.NewObjectService(storage.MustInitGarageClient(), images)
+	files := storage.MustInitGarageClient()
+	objects := image.NewObjectService(files, images)
 	embedder := embedding.NewEmbeddingsService(objects, embedding.NewHTTPEmbeddingClientWithTimeout(2*time.Minute))
 	go func() {
 		if err := image.BackfillPerceptualHashes(ctx, images, objects); err != nil && ctx.Err() == nil {
 			log.Printf("backfill perceptual hashes: %v", err)
+		}
+	}()
+	go func() {
+		if err := image.BackfillFileSizes(ctx, images, files); err != nil && ctx.Err() == nil {
+			log.Printf("backfill file sizes: %v", err)
 		}
 	}()
 	log.Println("embedding worker started")

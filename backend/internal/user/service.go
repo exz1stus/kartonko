@@ -29,6 +29,12 @@ type UserService interface {
 
 	SetPrivilege(ctx context.Context, userID uint, privilege Privilege) error
 
+	// NewFolderPassword returns a password for opening the images as a folder. It
+	// replaces the last one and cannot be read again.
+	NewFolderPassword(ctx context.Context, userID uint) (string, error)
+	RemoveFolderPassword(ctx context.Context, userID uint) error
+	GetByFolderPassword(ctx context.Context, password string) (*User, error)
+
 	ExistsByUsername(ctx context.Context, username string) (bool, error)
 	ExistsByEmail(ctx context.Context, email string) (bool, error)
 }
