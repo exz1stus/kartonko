@@ -82,6 +82,7 @@ strong {
 }
 
 #server,
+#reason,
 #queue {
     color: var(--muted);
     font-size: 13px;

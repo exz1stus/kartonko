@@ -8,6 +8,9 @@ export type Waiting = {
     /** The server that the board is on. */
     server: string;
     boardId?: number;
+    /** How often the server failed with this image, and when to try again. */
+    failures?: number;
+    nextTry?: number;
 };
 
 const STORE = "waiting";
@@ -61,6 +64,9 @@ export const getWaiting = (key: IDBValidKey): Promise<Waiting | undefined> =>
 
 export const addWaiting = (item: Waiting) =>
     run("readwrite", (store) => store.add(item));
+
+export const updateWaiting = (key: IDBValidKey, item: Waiting) =>
+    run("readwrite", (store) => store.put(item, key));
 
 export const removeWaiting = (key: IDBValidKey) =>
     run("readwrite", (store) => store.delete(key));

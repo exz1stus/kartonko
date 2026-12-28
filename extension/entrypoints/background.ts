@@ -1,6 +1,7 @@
 import { siteOf } from "@/lib/address";
 import {
     addToBoard,
+    getMe,
     TryLaterError,
     uploadImage,
     type UploadResult,
@@ -11,6 +12,7 @@ import {
     countWaiting,
     getWaiting,
     removeWaiting,
+    updateWaiting,
     type Waiting,
     waitingKeys,
 } from "@/lib/queue";
@@ -20,6 +22,8 @@ import { sanitizeName } from "../../frontend/lib/sanitizeName";
 
 const MENU_ID = "save-image";
 const RETRY = "retry";
+/** With growing pauses, this takes some hours. */
+const MAX_FAILURES = 10;
 
 /** Images that were just clicked. Those in the queue are counted there. */
 let saving = 0;
@@ -106,6 +110,9 @@ async function save(clicked: Clicked) {
             if (!(error instanceof TryLaterError)) throw error;
             return await wait(settings, { ...item, name }, error.message);
         }
+        if (result.status === "login") {
+            return await wait(settings, { ...item, name });
+        }
         if (result.status !== "name-taken") {
             await finish(settings, item, result);
             // The server works, so it can take the others too.
@@ -120,22 +127,44 @@ async function save(clicked: Clicked) {
     }
 }
 
-async function wait(settings: Settings, item: Waiting, reason: string) {
-    if ((await countWaiting()) >= settings.queueSize) {
+/** Puts an image in the queue. Without a reason, the user has to log in. */
+async function wait(settings: Settings, item: Waiting, reason?: string) {
+    const { queueSize } = settings;
+    const why = reason ?? "You are not logged in.";
+    if ((await countWaiting()) >= queueSize) {
         sound("error");
-        return notify(
-            "Not saved",
-            settings.queueSize > 0 ? `${reason} The queue is full.` : reason,
-        );
+        return queueSize > 0
+            ? notify(
+                  "Not saved: the queue is full",
+                  `${why} The queue has no room for more than ${queueSize}. You can change that in the settings.`,
+              )
+            : notify("Not saved", `${why} The queue is turned off in the settings.`);
     }
     await addWaiting(item);
     await retryLater();
+    if (!reason) return await askToLogIn(settings.server);
     sound("saved");
-    notify("Waiting to be saved", `${reason} The image is uploaded later.`);
+    notify(
+        "Not uploaded yet",
+        `${reason} The image is kept in the browser and will upload by itself.`,
+    );
 }
 
-function retryLater() {
-    return browser.alarms.create(RETRY, { periodInMinutes: 1 });
+async function askToLogIn(server: string) {
+    sound("error");
+    await browser.storage.session.set({ askedToLogIn: true });
+    const count = await countWaiting();
+    notify(
+        "Not uploaded yet: you are not logged in",
+        `${count === 1 ? "The image is" : `${count} images are`} kept in the browser. Click to log in, the upload then starts by itself.`,
+        `${siteOf(server)}/login`,
+    );
+}
+
+async function retryLater() {
+    // Creating it again would start the minute over.
+    if (await browser.alarms.get(RETRY)) return;
+    await browser.alarms.create(RETRY, { periodInMinutes: 1 });
 }
 
 /** Uploads the images that wait, unless that is going on already. */
@@ -147,58 +176,92 @@ function uploadQueue(): Promise<void> {
 }
 
 async function uploadWaiting() {
+    if ((await countWaiting()) === 0) {
+        await browser.alarms.clear(RETRY);
+        return;
+    }
+    await retryLater();
     const settings = await loadSettings();
     const { server } = settings;
     let saved = 0;
 
-    for (const key of await waitingKeys()) {
-        const item = await getWaiting(key);
-        if (!item) continue;
-        // The server may have been corrected. Boards belong to the old one.
-        if (item.server !== server) item.boardId = undefined;
-
-        try {
-            let result = await uploadImage(server, item.image, item.tags, item.name);
-            if (result.status === "name-taken") {
-                // Nobody is there to ask, and the image matters more.
-                result = await uploadImage(server, item.image, item.tags, "");
-            }
-            if (result.status === "login") {
-                // Goes on when the popup is opened or something else is saved.
-                await browser.alarms.clear(RETRY);
-                sound("error");
-                notify(
-                    "Images wait for you to log in",
-                    "Click to log in, then open the extension.",
-                    `${siteOf(server)}/login`,
-                );
-                break;
-            }
-            if (result.status !== "name-taken") {
-                if (await finish(settings, item, result, true)) saved++;
-            }
-        } catch (error) {
-            if (error instanceof TryLaterError) {
-                await retryLater();
-                break;
-            }
-            sound("error");
-            notify("Not saved", messageOf(error));
+    try {
+        // Finds out without sending the images.
+        if (!(await getMe(server))) {
+            const { askedToLogIn } =
+                await browser.storage.session.get("askedToLogIn");
+            if (!askedToLogIn) await askToLogIn(server);
+            return;
         }
-        await removeWaiting(key);
-        await showBadge();
+        await browser.storage.session.remove("askedToLogIn");
+
+        for (const key of await waitingKeys()) {
+            const item = await getWaiting(key);
+            if (!item || (item.nextTry ?? 0) > Date.now()) continue;
+            if (await uploadOne(settings, key, item)) saved++;
+            await showBadge();
+        }
+        if ((await countWaiting()) === 0) await browser.alarms.clear(RETRY);
+    } catch (error) {
+        // The others would fail too. The alarm tries again.
+        if (!(error instanceof TryLaterError)) throw error;
     }
 
-    if ((await countWaiting()) === 0) await browser.alarms.clear(RETRY);
     if (saved === 0) return;
     sound("saved");
     if (settings.notifySaved) {
         notify(
-            saved === 1 ? "Saved a waiting image" : `Saved ${saved} waiting images`,
-            "Click to open Kartonko.",
+            saved === 1 ? "Uploaded 1 image" : `Uploaded ${saved} images`,
+            `${saved === 1 ? "It was" : "They were"} waiting in the browser. Click to open Kartonko.`,
             siteOf(server),
         );
     }
+}
+
+/** Uploads an image of the queue. Returns if it was saved without a problem. */
+async function uploadOne(
+    settings: Settings,
+    key: IDBValidKey,
+    item: Waiting,
+): Promise<boolean> {
+    const { server } = settings;
+    // The server may have been corrected. Boards belong to the old one.
+    if (item.server !== server) item.boardId = undefined;
+
+    let result: UploadResult;
+    try {
+        result = await uploadImage(server, item.image, item.tags, item.name);
+        if (result.status === "name-taken") {
+            // Nobody is there to ask, and the image matters more.
+            result = await uploadImage(server, item.image, item.tags, "");
+        }
+    } catch (error) {
+        if (error instanceof TryLaterError) {
+            if (error.reason !== "broken") throw error;
+            // May be because of this image, so the others go on.
+            const failures = (item.failures ?? 0) + 1;
+            if (failures < MAX_FAILURES) {
+                const minutes = Math.min(2 ** failures, 60);
+                const nextTry = Date.now() + minutes * 60_000;
+                await updateWaiting(key, { ...item, failures, nextTry });
+                return false;
+            }
+        }
+        await removeWaiting(key);
+        sound("error");
+        notify(
+            "Not saved: an image from the queue",
+            error instanceof TryLaterError
+                ? `${error.message} It failed ${MAX_FAILURES} times with this image, so it was removed.`
+                : messageOf(error),
+        );
+        return false;
+    }
+    // Stays for the next time, when the user is asked to log in.
+    if (result.status === "login" || result.status === "name-taken") return false;
+
+    await removeWaiting(key);
+    return finish(settings, item, result, true);
 }
 
 /** Returns null if the user cancelled, and no name where a page cannot ask. */
@@ -225,50 +288,50 @@ async function askName(
 async function finish(
     settings: Settings,
     item: Pick<Waiting, "boardId" | "ofVideo">,
-    result: Exclude<UploadResult, { status: "name-taken" }>,
+    result: Extract<UploadResult, { id: number }>,
     fromQueue = false,
 ): Promise<boolean> {
-    const site = siteOf(settings.server);
-    if (result.status === "login") {
-        sound("error");
-        notify(
-            "Not saved: you are not logged in",
-            "Click to log in, then save the image again.",
-            `${site}/login`,
-        );
-        return false;
-    }
-
-    const page = `${site}/image/id/${result.id}`;
+    const page = `${siteOf(settings.server)}/image/id/${result.id}`;
     if (result.status === "similar") {
         sound("error");
         notify(
-            "Not saved: looks like an existing image",
-            "Click to open that one. If yours is different, upload it on the site.",
+            "Not saved: a similar image exists",
+            "Click to see it. If yours is different, upload it on the website.",
             page,
         );
         return false;
     }
 
-    const title =
-        result.status === "saved" ? "Saved to Kartonko" : "Already on Kartonko";
+    const isNew = result.status === "saved";
+    const title = isNew ? "Saved to Kartonko" : "Already on Kartonko";
     // Images that were there already are still wanted on the board.
-    const onBoard =
-        item.boardId === undefined ||
-        (await addToBoard(settings.server, item.boardId, result.id));
-    if (!onBoard) {
+    const boardProblem =
+        item.boardId === undefined
+            ? undefined
+            : await addToBoard(settings.server, item.boardId, result.id);
+    if (boardProblem) {
         sound("error");
-        notify(title, "But it could not be added to the board.", page);
-    } else if (item.ofVideo) {
-        sound("saved");
-        notify(title, "Only the preview: the original is a video.", page);
-    } else {
-        if (fromQueue) return true;
-        sound("saved");
-        if (settings.notifySaved) notify(title, "Click to open it.", page);
-        return true;
+        notify(`${title}, but not on your board`, boardProblem, page);
+        return false;
     }
-    return false;
+    if (item.ofVideo) {
+        sound("saved");
+        notify(
+            title,
+            "Only the preview image, because the original is a video. Click to open it.",
+            page,
+        );
+        return false;
+    }
+    if (fromQueue) return true;
+
+    sound("saved");
+    if (settings.notifySaved) {
+        const board = item.boardId === undefined ? "" : "It is on your board. ";
+        const same = isNew ? "" : "The same image was uploaded before. ";
+        notify(title, `${same}${board}Click to open it.`, page);
+    }
+    return true;
 }
 
 /** Does not wait for it, so that a sound never delays a save. */

@@ -1,6 +1,7 @@
 package auth
 
 import (
+	goerrors "errors"
 	"fmt"
 	"server/internal/access"
 	"server/internal/errors"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt"
+	"gorm.io/gorm"
 )
 
 // SetUser makes the rest of the request run as a user.
@@ -33,7 +35,11 @@ func (h *Handler) AuthMiddleware(c *gin.Context) {
 	if _, err := GetUserFromContext(c); err != nil {
 		user, err := h.authenticate(c)
 		if err != nil {
-			errors.RespondError(c, errors.WrapUnauthorized(err))
+			// Clients must not think that they are logged out while it is down.
+			if !goerrors.Is(err, errors.ErrDatabaseDown) {
+				err = errors.WrapUnauthorized(err)
+			}
+			errors.RespondError(c, err)
 			c.Abort()
 			return
 		}
@@ -76,8 +82,11 @@ func (h *Handler) authenticate(c *gin.Context) (*user.User, error) {
 	}
 
 	user, err := h.userService.Get(c, uint(userID))
+	if goerrors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, fmt.Errorf("the account does not exist anymore")
+	}
 	if err != nil {
-		return nil, fmt.Errorf("Unauthorized accesss")
+		return nil, fmt.Errorf("%w: %v", errors.ErrDatabaseDown, err)
 	}
 	return user, nil
 }

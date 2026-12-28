@@ -58,7 +58,18 @@ export async function downloadImage(clicked: Clicked): Promise<Download> {
         }
     }
     if (best) return found(best, linked === "video");
-    throw new Error("The site did not let the image be downloaded.");
+    throw new Error(await explainFailure(srcUrl));
+}
+
+async function explainFailure(url: string): Promise<string> {
+    if (!navigator.onLine) {
+        return "You are offline, so the image could not be downloaded.";
+    }
+    if (!(await browser.permissions.contains({ origins: ["<all_urls>"] }))) {
+        return "Chrome does not let the extension download from this site. Save the image again and allow access to all sites.";
+    }
+    const site = new URL(url).host || "The site";
+    return `${site} did not allow the download. Open the image in its own tab and save it there.`;
 }
 
 function usable(result: Picture | "video" | undefined): result is Picture {

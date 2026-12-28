@@ -8,7 +8,8 @@ export async function getLoggedUser(): Promise<UserDataResponse | null> {
         return await getMe({ credentials: "include" });
     } catch (error) {
         console.log("CAUGHT:", error);
-        if (error instanceof ApiError && error.status === 401) {
+        // 503 means that the database is down. Pages still work without a user.
+        if (error instanceof ApiError && (error.status === 401 || error.status === 503)) {
             return null;
         }
 

@@ -1,5 +1,5 @@
 import { parseServer, siteOf } from "@/lib/address";
-import { type Board, getBoards, getMe } from "@/lib/api";
+import { type Board, getBoards, getMe, TryLaterError } from "@/lib/api";
 import { countWaiting, onQueueChange } from "@/lib/queue";
 import {
     defaultSettings,
@@ -17,6 +17,7 @@ const account = element<HTMLAnchorElement>("account");
 const picture = element<HTMLImageElement>("picture");
 const username = element("username");
 const status = element("status");
+const reason = element("reason");
 const queue = element("queue");
 const problem = element("problem");
 const form = document.querySelector("form")!;
@@ -28,6 +29,7 @@ const { board, tags, askName, notifySaved, sounds, queueSize, server } =
 
 let settings: Settings;
 let boards: Board[] | undefined;
+let loggedIn = false;
 let connecting = 0;
 
 function change(changes: Partial<Settings>) {
@@ -45,6 +47,8 @@ async function connect() {
     account.href = `${site}/login`;
     username.textContent = "Connecting";
     picture.hidden = true;
+    reason.hidden = true;
+    loggedIn = false;
     boards = undefined;
     showBoards();
     showStatus("checking", "Checking");
@@ -53,6 +57,7 @@ async function connect() {
         const user = await getMe(address);
         // Another server was entered meanwhile.
         if (attempt !== connecting) return;
+        loggedIn = user !== undefined;
         showStatus("online", "Online");
         if (!user) {
             username.textContent = "Log in";
@@ -72,13 +77,27 @@ async function connect() {
         if (attempt !== connecting) return;
         boards = found;
         showBoards();
-    } catch {
+    } catch (error) {
         // Without the boards, the rest still works.
         if (attempt !== connecting || status.dataset.state === "online") return;
         username.textContent = "Not connected";
         account.href = site;
-        showStatus("offline", "Offline");
+        const broken = error instanceof TryLaterError && error.reason === "broken";
+        showStatus("offline", broken ? "Error" : "Offline");
+        reason.textContent = (await hasAccess(address))
+            ? error instanceof Error ? error.message : String(error)
+            : "Chrome does not let the extension use this server.";
+        reason.hidden = false;
     }
+}
+
+function accessTo(address: string) {
+    const { protocol, hostname } = new URL(address);
+    return { origins: [`${protocol}//${hostname}/*`] };
+}
+
+function hasAccess(address: string): Promise<boolean> {
+    return browser.permissions.contains(accessTo(address));
 }
 
 function showStatus(state: "checking" | "online" | "offline", text: string) {
@@ -93,8 +112,10 @@ async function showQueue() {
     queue.hidden = count === 0 && !(offline && settings.queueSize > 0);
     queue.textContent =
         count === 0
-            ? "New images wait here until it is back"
-            : `${count} ${count === 1 ? "image" : "images"} waiting to upload`;
+            ? "Images you save now will wait and upload later."
+            : `${count} ${count === 1 ? "image is" : "images are"} waiting ${
+                  offline || loggedIn ? "to upload" : "for you to log in"
+              }.`;
 }
 
 function showBoards() {
@@ -151,23 +172,20 @@ server.addEventListener("change", async () => {
     const address = server.value.trim()
         ? parseServer(server.value)
         : defaultSettings.server;
-    problem.textContent = address ? "" : "This is not a valid address";
+    problem.textContent = address ? "" : "This is not a web address, like https://api.kartonko.lol";
     if (!address) return;
     server.value = address;
     if (address === settings.server) return;
 
     // Has to be asked before anything else is waited for. The browser may close
     // the popup for the question, so the address is saved meanwhile.
-    const { protocol, hostname } = new URL(address);
-    const access = { origins: [`${protocol}//${hostname}/*`] };
+    const access = accessTo(address);
     const allowed = browser.permissions
         .request(access)
         .catch(() => browser.permissions.contains(access));
     // Boards belong to a server.
     await change({ server: address, boardId: undefined });
-    if (!(await allowed)) {
-        problem.textContent = "Chrome has no access to this server";
-    }
+    await allowed;
     await connect();
 });
 

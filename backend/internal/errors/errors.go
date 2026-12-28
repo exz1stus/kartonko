@@ -25,6 +25,7 @@ var (
 	ErrConflict          = errors.New("change can no longer be reverted")
 	ErrUploadRateLimited = errors.New("upload limit reached: 50 images per hour")
 	ErrUnavailable       = errors.New("the source is not available")
+	ErrDatabaseDown      = errors.New("the server cannot reach its database, try again later")
 	ErrInvalidVisibility = fmt.Errorf("%w: visibility has to be private, unlisted or public", ErrBadRequest)
 )
 
@@ -62,7 +63,7 @@ func RespondError(c *gin.Context, err error) {
 	case errors.Is(err, ErrUploadRateLimited):
 		status = http.StatusTooManyRequests
 
-	case errors.Is(err, ErrUnavailable):
+	case errors.Is(err, ErrUnavailable), errors.Is(err, ErrDatabaseDown):
 		status = http.StatusServiceUnavailable
 	}
 
