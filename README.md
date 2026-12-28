@@ -1,3 +1,20 @@
+# Production
+
+Everything runs from `deploy/compose.yml`, with settings from `deploy/.env` (see
+`template.env`). Embeddings use the CPU unless `compose.gpu.yml` is added:
+
+```sh
+cd deploy
+docker compose -f compose.yml -f compose.gpu.yml build
+docker compose -f compose.yml -f compose.gpu.yml up -d --wait
+```
+
+nginx only listens on this machine. A Cloudflare tunnel passes `kartonko.lol`,
+`www.kartonko.lol` and `api.kartonko.lol` to `http://localhost:80`.
+
+The development stack has the same container names and volumes, so starting one
+replaces the other, and both work on the same data.
+
 # Image processing
 
 Uploads save image metadata and an embedding job together in PostgreSQL. The
@@ -14,8 +31,7 @@ cd deploy
 docker compose -f compose.dev.yml -f compose.cpu.yml up -d
 ```
 
-The development Compose file runs the embedding API and Qdrant. For an
-embedding API outside the Compose network, set `EMBEDDINGS_URL` to its base URL
+Both Compose files run the embedding API and Qdrant. For an embedding API outside the Compose network, set `EMBEDDINGS_URL` to its base URL
 including `/api/v1` for both the backend and worker. The default is
 `http://embeddings:${EMBEDDINGS_PORT}/api/v1`.
 

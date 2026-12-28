@@ -1,0 +1,7 @@
+# Runs the embeddings of compose.yml on an NVIDIA GPU. Needs nvidia-container-toolkit:
+#   docker compose -f compose.yml -f compose.gpu.yml up -d --build --wait
+services:
+    embeddings:
+        gpus: all
+        environment:
+            EMBEDDING_DEVICE: cuda

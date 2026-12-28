@@ -29,6 +29,7 @@ jobs:
                     # -p app: keep the project name (and its volumes) from when compose ran in /var/www/app
                     compose="docker compose -p app -f deploy/compose.yml"
                     $compose config -q
-                    $compose down
-                    $compose up -d --build
+                    # Build first: the site stays up until the new images are there.
+                    $compose build
+                    $compose up -d --wait --remove-orphans
                   EOF

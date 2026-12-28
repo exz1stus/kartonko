@@ -21,7 +21,7 @@ services:
 
             BACKEND_PORT: ${BACKEND_PORT}
             API_ORIGIN: ${API_ORIGIN}
-            FRONTEND_ORIGIN: ${FRONTEND_URI}
+            FRONTEND_ORIGIN: ${FRONTEND_ORIGIN}
             DOMAIN: ${DOMAIN}
 
             MODERATOR_USER_ID: ${MODERATOR_USER_ID:-}
@@ -94,7 +94,7 @@ services:
             API_LOCAL: ${API_LOCAL}
             TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY}
             NEXT_PUBLIC_API_ORIGIN: ${API_ORIGIN}
-            NEXT_PUBLIC_FRONTEND_URI: ${FRONTEND_URI}
+            NEXT_PUBLIC_FRONTEND_URI: ${FRONTEND_ORIGIN}
             NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY}
         volumes:
             - ../frontend:/app
