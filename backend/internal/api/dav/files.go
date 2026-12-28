@@ -7,11 +7,15 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"time"
 
+	"server/internal/access"
 	"server/internal/board"
 	"server/internal/image"
 	"server/internal/storage"
+	"server/internal/tag"
+	"server/internal/user"
 
 	"golang.org/x/net/webdav"
 	"gorm.io/gorm"
@@ -19,7 +23,9 @@ import (
 
 const (
 	allImages = "All images"
+	myImages  = "My images"
 	boards    = "Boards"
+	tags      = "Tags"
 )
 
 // fileSystem serves one request. It remembers what it has listed, because the
@@ -75,7 +81,11 @@ func (n *node) ContentType(context.Context) (string, error) {
 
 func imageNodes(images []*image.ImageMetadata) []*node {
 	nodes := make([]*node, len(images))
-	for i, name := range fileNames(images) {
+	entries := make([]entry, len(images))
+	for i, img := range images {
+		entries[i] = entry{name: img.Filename, id: img.ID, extension: "." + img.ParseFormat().String()}
+	}
+	for i, name := range uniqueNames(entries) {
 		nodes[i] = &node{name: name, changed: images[i].UpdatedAt, img: images[i]}
 	}
 	return nodes
@@ -94,7 +104,37 @@ func (f *fileSystem) boardNode(b *board.Board) *node {
 }
 
 func (f *fileSystem) listAll(ctx context.Context) ([]*node, error) {
-	files, err := f.images.Files(ctx)
+	return f.search(ctx, &image.Query{})
+}
+
+func (f *fileSystem) listMine(ctx context.Context) ([]*node, error) {
+	viewer := &user.User{Model: gorm.Model{ID: access.From(ctx).UserID}}
+	return f.search(ctx, &image.Query{User: viewer})
+}
+
+// listTags leaves out tags without images that the viewer can find.
+func (f *fileSystem) listTags(ctx context.Context) ([]*node, error) {
+	found, err := f.tags.SearchPrefix(ctx, "", true, 0, -1) // -1 is no limit.
+	if err != nil {
+		return nil, err
+	}
+	found = slices.DeleteFunc(found, func(t tag.Tag) bool { return t.ImageCount == 0 })
+	entries := make([]entry, len(found))
+	for i, t := range found {
+		entries[i] = entry{name: t.Name, id: t.ID}
+	}
+	nodes := make([]*node, len(found))
+	for i, name := range uniqueNames(entries) {
+		query := &image.Query{Tags: []string{found[i].Name}}
+		nodes[i] = &node{name: name, changed: found[i].UpdatedAt, list: func(ctx context.Context) ([]*node, error) {
+			return f.search(ctx, query)
+		}}
+	}
+	return nodes, nil
+}
+
+func (f *fileSystem) search(ctx context.Context, query *image.Query) ([]*node, error) {
+	files, err := f.images.Files(ctx, query)
 	images := make([]*image.ImageMetadata, len(files))
 	for i := range files {
 		images[i] = &files[i]
@@ -140,7 +180,12 @@ func (f *fileSystem) lookUp(ctx context.Context, name string) (*node, error) {
 	case name == "/":
 		now := time.Now() // These folders have no date, and Windows does not like year 1.
 		return &node{name: "/", changed: now, list: func(context.Context) ([]*node, error) {
-			return []*node{{name: allImages, changed: now, list: f.listAll}, {name: boards, changed: now, list: f.listBoards}}, nil
+			return []*node{
+				{name: allImages, changed: now, list: f.listAll},
+				{name: myImages, changed: now, list: f.listMine},
+				{name: boards, changed: now, list: f.listBoards},
+				{name: tags, changed: now, list: f.listTags},
+			}, nil
 		}}, nil
 	case folder == "/"+boards:
 		// Not from the list, which has no unlisted boards of others.

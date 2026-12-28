@@ -1378,8 +1378,8 @@ func (_c *MockImageRepository_FileInUse_Call) RunAndReturn(run func(ctx context.
 }
 
 // Files provides a mock function for the type MockImageRepository
-func (_mock *MockImageRepository) Files(ctx context.Context) ([]image.ImageMetadata, error) {
-	ret := _mock.Called(ctx)
+func (_mock *MockImageRepository) Files(ctx context.Context, query *image.Query) ([]image.ImageMetadata, error) {
+	ret := _mock.Called(ctx, query)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Files")
@@ -1387,18 +1387,18 @@ func (_mock *MockImageRepository) Files(ctx context.Context) ([]image.ImageMetad
 
 	var r0 []image.ImageMetadata
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]image.ImageMetadata, error)); ok {
-		return returnFunc(ctx)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *image.Query) ([]image.ImageMetadata, error)); ok {
+		return returnFunc(ctx, query)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []image.ImageMetadata); ok {
-		r0 = returnFunc(ctx)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *image.Query) []image.ImageMetadata); ok {
+		r0 = returnFunc(ctx, query)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]image.ImageMetadata)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
-		r1 = returnFunc(ctx)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *image.Query) error); ok {
+		r1 = returnFunc(ctx, query)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1412,18 +1412,24 @@ type MockImageRepository_Files_Call struct {
 
 // Files is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockImageRepository_Expecter) Files(ctx any) *MockImageRepository_Files_Call {
-	return &MockImageRepository_Files_Call{Call: _e.mock.On("Files", ctx)}
+//   - query *image.Query
+func (_e *MockImageRepository_Expecter) Files(ctx any, query any) *MockImageRepository_Files_Call {
+	return &MockImageRepository_Files_Call{Call: _e.mock.On("Files", ctx, query)}
 }
 
-func (_c *MockImageRepository_Files_Call) Run(run func(ctx context.Context)) *MockImageRepository_Files_Call {
+func (_c *MockImageRepository_Files_Call) Run(run func(ctx context.Context, query *image.Query)) *MockImageRepository_Files_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
+		var arg1 *image.Query
+		if args[1] != nil {
+			arg1 = args[1].(*image.Query)
+		}
 		run(
 			arg0,
+			arg1,
 		)
 	})
 	return _c
@@ -1434,7 +1440,7 @@ func (_c *MockImageRepository_Files_Call) Return(imageMetadatas []image.ImageMet
 	return _c
 }
 
-func (_c *MockImageRepository_Files_Call) RunAndReturn(run func(ctx context.Context) ([]image.ImageMetadata, error)) *MockImageRepository_Files_Call {
+func (_c *MockImageRepository_Files_Call) RunAndReturn(run func(ctx context.Context, query *image.Query) ([]image.ImageMetadata, error)) *MockImageRepository_Files_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2643,8 +2649,8 @@ func (_c *MockImageService_DeleteByQuery_Call) RunAndReturn(run func(ctx context
 }
 
 // Files provides a mock function for the type MockImageService
-func (_mock *MockImageService) Files(ctx context.Context) ([]image.ImageMetadata, error) {
-	ret := _mock.Called(ctx)
+func (_mock *MockImageService) Files(ctx context.Context, query *image.Query) ([]image.ImageMetadata, error) {
+	ret := _mock.Called(ctx, query)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Files")
@@ -2652,18 +2658,18 @@ func (_mock *MockImageService) Files(ctx context.Context) ([]image.ImageMetadata
 
 	var r0 []image.ImageMetadata
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]image.ImageMetadata, error)); ok {
-		return returnFunc(ctx)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *image.Query) ([]image.ImageMetadata, error)); ok {
+		return returnFunc(ctx, query)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []image.ImageMetadata); ok {
-		r0 = returnFunc(ctx)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *image.Query) []image.ImageMetadata); ok {
+		r0 = returnFunc(ctx, query)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]image.ImageMetadata)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
-		r1 = returnFunc(ctx)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *image.Query) error); ok {
+		r1 = returnFunc(ctx, query)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -2677,18 +2683,24 @@ type MockImageService_Files_Call struct {
 
 // Files is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockImageService_Expecter) Files(ctx any) *MockImageService_Files_Call {
-	return &MockImageService_Files_Call{Call: _e.mock.On("Files", ctx)}
+//   - query *image.Query
+func (_e *MockImageService_Expecter) Files(ctx any, query any) *MockImageService_Files_Call {
+	return &MockImageService_Files_Call{Call: _e.mock.On("Files", ctx, query)}
 }
 
-func (_c *MockImageService_Files_Call) Run(run func(ctx context.Context)) *MockImageService_Files_Call {
+func (_c *MockImageService_Files_Call) Run(run func(ctx context.Context, query *image.Query)) *MockImageService_Files_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
+		var arg1 *image.Query
+		if args[1] != nil {
+			arg1 = args[1].(*image.Query)
+		}
 		run(
 			arg0,
+			arg1,
 		)
 	})
 	return _c
@@ -2699,7 +2711,7 @@ func (_c *MockImageService_Files_Call) Return(imageMetadatas []image.ImageMetada
 	return _c
 }
 
-func (_c *MockImageService_Files_Call) RunAndReturn(run func(ctx context.Context) ([]image.ImageMetadata, error)) *MockImageService_Files_Call {
+func (_c *MockImageService_Files_Call) RunAndReturn(run func(ctx context.Context, query *image.Query) ([]image.ImageMetadata, error)) *MockImageService_Files_Call {
 	_c.Call.Return(run)
 	return _c
 }

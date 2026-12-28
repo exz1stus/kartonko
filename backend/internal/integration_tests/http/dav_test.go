@@ -61,11 +61,11 @@ func (c *TestContext) folderPassword(userID uint64) string {
 func TestFolder(t *testing.T) {
 	ctx, cleanup := setupContext(t)
 	defer cleanup()
-	ctx.SeedTags("cat")
+	ctx.SeedTags("cat", "a/b", "secret", "unused")
 	const alice, bob = 4, 5
 
 	shared := ctx.add("shared cat", 20, access.Public, alice, "cat")
-	private := ctx.add("private", 40, access.Private, alice)
+	private := ctx.add("private", 40, access.Private, alice, "cat", "secret", "a/b")
 	unlisted := ctx.add("", 60, access.Unlisted, alice)
 
 	as := access.As(t.Context(), alice)
@@ -103,7 +103,7 @@ func TestFolder(t *testing.T) {
 	})
 
 	t.Run("lists what the user may see", func(t *testing.T) {
-		require.Equal(t, map[string]int64{"/dav/All images/": 0, "/dav/Boards/": 0}, ctx.folder("/dav/", bobs))
+		require.Equal(t, map[string]int64{"/dav/All images/": 0, "/dav/My images/": 0, "/dav/Boards/": 0, "/dav/Tags/": 0}, ctx.folder("/dav/", bobs))
 		require.Equal(t, map[string]int64{"/dav/All images/" + sharedName: int64(len(content))}, ctx.folder("/dav/All images/", bobs))
 		require.Len(t, ctx.folder("/dav/All images/", alices), 3)
 
@@ -117,8 +117,21 @@ func TestFolder(t *testing.T) {
 		require.Contains(t, ctx.folder("/dav/Boards/"+smart.Slug, bobs), "/dav/Boards/"+smart.Slug+"/"+sharedName)
 	})
 
+	t.Run("has own images and tags", func(t *testing.T) {
+		require.Len(t, ctx.folder("/dav/My images/", alices), 3)
+		require.Empty(t, ctx.folder("/dav/My images/", bobs))
+
+		// Only tags with images that the user can find.
+		require.Equal(t, map[string]int64{"/dav/Tags/cat/": 0}, ctx.folder("/dav/Tags/", bobs))
+		require.Equal(t, map[string]int64{"/dav/Tags/cat/": 0, "/dav/Tags/secret/": 0, "/dav/Tags/a_b/": 0}, ctx.folder("/dav/Tags/", alices))
+		require.Equal(t, map[string]int64{"/dav/Tags/cat/" + sharedName: int64(len(content))}, ctx.folder("/dav/Tags/cat", bobs))
+		require.Len(t, ctx.folder("/dav/Tags/cat", alices), 2)
+		require.Contains(t, ctx.folder("/dav/Tags/a_b", alices), "/dav/Tags/a_b/"+privateName)
+		ctx.AssertStatus(ctx.dav("PROPFIND", "/dav/Tags/secret", bobs, "Depth", "1"), http.StatusNotFound)
+	})
+
 	t.Run("serves files", func(t *testing.T) {
-		for _, folder := range []string{"All images", "Boards/" + pets.Slug, "Boards/" + smart.Slug} {
+		for _, folder := range []string{"All images", "Tags/cat", "Boards/" + pets.Slug, "Boards/" + smart.Slug} {
 			rec := ctx.dav(http.MethodGet, "/dav/"+folder+"/"+sharedName, bobs)
 			ctx.AssertStatus(rec, http.StatusOK)
 			require.Equal(t, content, rec.Body.Bytes())
@@ -172,7 +185,7 @@ func TestFolder(t *testing.T) {
 		images := image.NewImageRepository(ctx.DB)
 		system := access.System(context.Background())
 		require.NoError(t, image.BackfillFileSizes(system, images, ctx.Storage))
-		files, err := images.Files(system)
+		files, err := images.Files(system, &image.Query{})
 		require.NoError(t, err)
 		require.Len(t, files, 3)
 		for _, file := range files {

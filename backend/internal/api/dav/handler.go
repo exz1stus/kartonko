@@ -13,6 +13,7 @@ import (
 	"server/internal/errors"
 	"server/internal/image"
 	"server/internal/storage"
+	"server/internal/tag"
 	"server/internal/user"
 
 	"github.com/gin-gonic/gin"
@@ -29,13 +30,14 @@ type Handler struct {
 	users   user.UserService
 	images  image.ImageService
 	boards  board.BoardService
+	tags    tag.TagService
 	objects image.ObjectService
 	storage storage.Storage
 	locks   webdav.LockSystem // Required by the library, but nothing is ever locked.
 }
 
-func NewHandler(users user.UserService, images image.ImageService, boards board.BoardService, objects image.ObjectService, storage storage.Storage) *Handler {
-	return &Handler{users, images, boards, objects, storage, webdav.NewMemLS()}
+func NewHandler(users user.UserService, images image.ImageService, boards board.BoardService, tags tag.TagService, objects image.ObjectService, storage storage.Storage) *Handler {
+	return &Handler{users, images, boards, tags, objects, storage, webdav.NewMemLS()}
 }
 
 func (h *Handler) RegisterRoutes(r gin.IRouter) {

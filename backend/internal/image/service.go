@@ -36,8 +36,8 @@ type ImageService interface {
 	DeleteByQuery(ctx context.Context, userID uint, query *Query) []error
 
 	Search(ctx context.Context, query *Query) ([]ImageMetadata, error)
-	// Files returns all images that the viewer can find, see ImageRepository.
-	Files(ctx context.Context) ([]ImageMetadata, error)
+	// Files is a short Search for queries without ranking, see ImageRepository.
+	Files(ctx context.Context, query *Query) ([]ImageMetadata, error)
 	Count(ctx context.Context, query *Query) (int64, error)
 	// Vector returns what Query.Similar needs to find images like this one.
 	Vector(ctx context.Context, data []byte) ([]float32, error)
@@ -168,8 +168,8 @@ func (s *imageService) Search(ctx context.Context, query *Query) ([]ImageMetadat
 	return Search(ctx, s.images, s.ranker, query)
 }
 
-func (s *imageService) Files(ctx context.Context) ([]ImageMetadata, error) {
-	return s.images.Files(ctx)
+func (s *imageService) Files(ctx context.Context, query *Query) ([]ImageMetadata, error) {
+	return s.images.Files(ctx, query)
 }
 
 func (s *imageService) Vector(ctx context.Context, data []byte) ([]float32, error) {

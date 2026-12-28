@@ -115,8 +115,8 @@ images appear without reloading (not on boards or in ranked searches), and
 selected images get tags or go to a board. Delete asks whether to take them off
 the board, remove the tag, or delete them from the server.
 
-**As a folder.** All images and boards can be opened in a file manager, only for
-reading. Create a password under "Open as a folder" in the settings, then:
+**As a folder.** All images, your own, boards and tags can be opened in a file
+manager, only for reading. Create a password under "Open as a folder" in the settings, then:
 
 | Where | How |
 |---|---|

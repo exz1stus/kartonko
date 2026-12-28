@@ -10,7 +10,7 @@ import (
 // BackfillFileSizes looks up the size of images that were uploaded before it was
 // stored.
 func BackfillFileSizes(ctx context.Context, images ImageRepository, files storage.Storage) error {
-	all, err := images.Files(ctx)
+	all, err := images.Files(ctx, &Query{})
 	if err != nil {
 		return err
 	}
