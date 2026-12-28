@@ -29,6 +29,10 @@ type UserRepository interface {
 
 	SetPrivilege(ctx context.Context, userID uint, privilege Privilege) error
 
+	// SetFolderPassword replaces the hash, or removes it if it is nil.
+	SetFolderPassword(ctx context.Context, userID uint, hash *string) error
+	GetByFolderPassword(ctx context.Context, hash string) (*User, error)
+
 	ExistsByUsername(ctx context.Context, username string) (bool, error)
 	ExistsByEmail(ctx context.Context, email string) (bool, error)
 }
@@ -119,6 +123,18 @@ func (r *userRepository) SetPrivilege(ctx context.Context, userID uint, privileg
 	return r.db.WithContext(ctx).Model(&User{}).
 		Where("id = ?", userID).
 		Update("privilege", privilege).Error
+}
+
+func (r *userRepository) SetFolderPassword(ctx context.Context, userID uint, hash *string) error {
+	return r.db.WithContext(ctx).Model(&User{}).
+		Where("id = ?", userID).
+		Update("folder_password_hash", hash).Error
+}
+
+func (r *userRepository) GetByFolderPassword(ctx context.Context, hash string) (*User, error) {
+	var user User
+	err := r.db.WithContext(ctx).Where("folder_password_hash = ?", hash).First(&user).Error
+	return &user, err
 }
 
 func (r *userRepository) ExistsByUsername(ctx context.Context, username string) (bool, error) {

@@ -53,6 +53,7 @@ export * from './discoverUploadedItem';
 export * from './entryResponse';
 export * from './entryResponseData';
 export * from './errorResponse';
+export * from './folderPasswordResponse';
 export * from './getAuditLogEntriesParams';
 export * from './getAuditLogGroupsParams';
 export * from './getBoardIdImageParams';

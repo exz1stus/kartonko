@@ -44,6 +44,8 @@ func (h *Handler) RegisterRoutes(public *gin.RouterGroup, protected *gin.RouterG
 	protected.DELETE("/:id", h.DeleteUser)
 
 	protected.GET("/me", h.GetMe)
+	protected.POST("/me/folder-password", h.PostFolderPassword)
+	protected.DELETE("/me/folder-password", h.DeleteFolderPassword)
 }
 
 const maxProfilePictureBytes = 5 << 20
@@ -225,6 +227,46 @@ func (h *Handler) GetUserByName(c *gin.Context) {
 func (h *Handler) GetMe(c *gin.Context) {
 	helpers.WithUser(c, func(u *userpkg.User) error {
 		helpers.RespondJSON(c, http.StatusOK, NewUserDataResponse(u))
+		return nil
+	})
+}
+
+// PostFolderPassword godoc
+// @Summary Creates a password for opening the images as a folder
+// @Description The password is for WebDAV at /dav/. It replaces the last one and is only shown once.
+// @Tags user
+// @Security BearerAuth
+// @Produce json
+// @Success 200 {object} FolderPasswordResponse
+// @Failure 401 {object} errors.ErrorResponse
+// @Router /user/me/folder-password [post]
+// @ID PostFolderPassword
+func (h *Handler) PostFolderPassword(c *gin.Context) {
+	helpers.WithUser(c, func(user *userpkg.User) error {
+		password, err := h.userService.NewFolderPassword(c, user.ID)
+		if err != nil {
+			return err
+		}
+		c.Header("Cache-Control", "no-store")
+		helpers.RespondJSON(c, http.StatusOK, FolderPasswordResponse{Username: user.Username, Password: password})
+		return nil
+	})
+}
+
+// DeleteFolderPassword godoc
+// @Summary Removes the password for opening the images as a folder
+// @Tags user
+// @Security BearerAuth
+// @Success 204
+// @Failure 401 {object} errors.ErrorResponse
+// @Router /user/me/folder-password [delete]
+// @ID DeleteFolderPassword
+func (h *Handler) DeleteFolderPassword(c *gin.Context) {
+	helpers.WithUser(c, func(user *userpkg.User) error {
+		if err := h.userService.RemoveFolderPassword(c, user.ID); err != nil {
+			return err
+		}
+		c.Status(http.StatusNoContent)
 		return nil
 	})
 }

@@ -51,3 +51,8 @@ func NewUploaderResponse(u *user.Uploader) UploaderResponse {
 		ImageCount: u.ImageCount,
 	}
 }
+
+type FolderPasswordResponse struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+} // @name FolderPasswordResponse

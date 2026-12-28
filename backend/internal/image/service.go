@@ -36,6 +36,8 @@ type ImageService interface {
 	DeleteByQuery(ctx context.Context, userID uint, query *Query) []error
 
 	Search(ctx context.Context, query *Query) ([]ImageMetadata, error)
+	// Files returns all images that the viewer can find, see ImageRepository.
+	Files(ctx context.Context) ([]ImageMetadata, error)
 	Count(ctx context.Context, query *Query) (int64, error)
 	// Vector returns what Query.Similar needs to find images like this one.
 	Vector(ctx context.Context, data []byte) ([]float32, error)
@@ -164,6 +166,10 @@ func (s *imageService) Update(ctx context.Context, userID uint, imageID uint, re
 
 func (s *imageService) Search(ctx context.Context, query *Query) ([]ImageMetadata, error) {
 	return Search(ctx, s.images, s.ranker, query)
+}
+
+func (s *imageService) Files(ctx context.Context) ([]ImageMetadata, error) {
+	return s.images.Files(ctx)
 }
 
 func (s *imageService) Vector(ctx context.Context, data []byte) ([]float32, error) {
@@ -416,6 +422,7 @@ func (s *imageService) Upload(ctx context.Context, userID uint, req UploadReques
 		return nil, fmt.Errorf("error hashing image: %w", err)
 	}
 	img.PerceptualHash = &perceptualHash
+	img.FileSize = int64(len(data))
 
 	if err := s.objects.UploadImage(ctx, img.Hash, format, data); err != nil {
 		return nil, fmt.Errorf("error uploading image: %w", err)

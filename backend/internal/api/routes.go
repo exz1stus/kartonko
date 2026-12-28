@@ -21,6 +21,10 @@ func (api *Api) InitRoutes(identify, authMiddleware gin.HandlerFunc) {
 	api.router = gin.Default()
 	r := api.router
 
+	// First, because it has its own login and HeadBypassMiddleware would make the
+	// server send a body for HEAD.
+	api.davHandler.RegisterRoutes(r)
+
 	r.Use(cors.New(cors.Config{
 		AllowOrigins: []string{env.GetEnvString("FRONTEND_ORIGIN"), env.GetEnvString("API_ORIGIN"), extensionOrigin},
 		// The frontend passes requests on from its own address, whatever that is.

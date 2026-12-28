@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import ImageSelector from "@/components/ImageSelector";
+import FolderSettings from "@/components/Navbar/FolderSettings";
 import ImagePaletteEditor from "@/components/Navbar/ImagePaletteEditor";
 import { extractPalette } from "@/lib/image/extractPalette";
 import { contrastColor, derivePalette, derivedTokens, isHexColor, paletteAliases, paletteCssVariables, themeFromImage, type ImageTheme, type PaletteToken } from "@/lib/theme/imageTheme";
@@ -829,6 +830,7 @@ export default function SettingsModal() {
                                         {visibilityError && <p role="alert" className="mt-1 text-red-500 text-sm">{visibilityError}</p>}
                                     </div>
                                 )}
+                                {activeTab === "general" && user && <FolderSettings />}
                             </div>
                         </section>
                     </div>,
