@@ -7,7 +7,7 @@ import { dangerButton } from "@/components/controls";
 import { useChoice } from "@/contexts/AlertDialogContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslations } from "@/contexts/LocaleContext";
-import { useActiveGalleryScope, useGallerySelection } from "@/hooks/useGallerySelection";
+import { isFirstSweep, useActiveGalleryScope, useGallerySelection } from "@/hooks/useGallerySelection";
 import ApiError from "@/lib/api/error";
 import { deleteImage, getImage } from "@/lib/api/generated/client";
 import { DISCOVER_SCOPE } from "@/lib/discover/selection";
@@ -40,9 +40,10 @@ export default function ImageTray() {
     const scope = useActiveGalleryScope((state) => state.scope);
     const selectedIds = useGallerySelection(scope, (state) => state.selectedIds);
     const draggingIds = useGallerySelection(scope, (state) => state.draggingIds);
+    const firstSweep = useGallerySelection(scope, isFirstSweep);
     // Selected there are images that are not uploaded, so their IDs mean nothing here.
     if (scope === DISCOVER_SCOPE) return null;
-    if (!user || (selectedIds.length === 0 && draggingIds.length === 0)) return null;
+    if (!user || firstSweep || (selectedIds.length === 0 && draggingIds.length === 0)) return null;
     return <ImageTrayContent key={scope} scope={scope} selectedIds={selectedIds} draggingIds={draggingIds} />;
 }
 

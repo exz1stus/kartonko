@@ -69,7 +69,7 @@ const ImageContent: React.FC<Props> = async ({ image }) => {
 
     return (
         <div className="flex lg:flex-row flex-col w-full h-full overflow-y-auto lg:overflow-hidden">
-            <div className="relative flex lg:flex-1 justify-center items-center p-4 lg:p-6 min-w-0 lg:min-h-0 overflow-hidden shrink-0 lg:shrink">
+            <div className="relative flex lg:flex-1 [container-type:inline-size] lg:[container-type:size] justify-center items-center p-4 lg:p-6 min-w-0 lg:min-h-0 overflow-hidden shrink-0 lg:shrink">
                 {/* The picture's own colours, blurred, fill the space around it. */}
                 <Image
                     src={`${source}/thumb`}
@@ -80,6 +80,7 @@ const ImageContent: React.FC<Props> = async ({ image }) => {
                     sizes="320px"
                     className="opacity-25 blur-3xl scale-125 object-cover pointer-events-none"
                 />
+                {/* As large as the space allows, also when the file itself is smaller. */}
                 <Image
                     src={`${source}/raw`}
                     alt={image.filename}
@@ -87,7 +88,8 @@ const ImageContent: React.FC<Props> = async ({ image }) => {
                     height={image.height}
                     priority
                     unoptimized={skipsOptimizer(image)}
-                    className="relative shadow-2xl rounded-lg w-auto max-w-full h-auto max-h-[70svh] lg:max-h-full object-contain"
+                    style={{ "--ratio": image.width / image.height } as React.CSSProperties}
+                    className="relative shadow-2xl rounded-lg w-[min(100cqw,70svh*var(--ratio))] lg:w-[min(100cqw,100cqh*var(--ratio))] h-auto"
                 />
             </div>
 

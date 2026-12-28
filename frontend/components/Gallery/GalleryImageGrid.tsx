@@ -1,11 +1,10 @@
 "use client";
 
-import { PointerEvent, ReactNode, Ref, useCallback, useLayoutEffect, useRef } from "react";
+import { ReactNode, Ref, useCallback, useLayoutEffect, useRef } from "react";
 import { ImageMetadata } from "@/lib/api/generated/model";
 import Masonry, { MasonryItem } from "@/components/template/Masonry";
 import ImageCard from "./ImageCard";
-import { setActiveGalleryScope, useGallerySelection } from "@/hooks/useGallerySelection";
-import { getPointerSelectionBounds, trackGalleryMarquee } from "@/lib/image/rangeSelection";
+import SelectionArea from "./SelectionArea";
 
 interface Props {
     images: ImageMetadata[];
@@ -20,38 +19,20 @@ interface Props {
 }
 
 export default function GalleryImageGrid({ images, getKey, renderAction, onImageClick, dragSourceBoardId, selectionScope, getExternalSrc, gridRef }: Props) {
-    const selectionMode = useGallerySelection(selectionScope, (state) => state.selectionMode);
-    const beginSpatialSelection = useGallerySelection(selectionScope, (state) => state.beginSpatialSelection);
-    const extendSpatialSelection = useGallerySelection(selectionScope, (state) => state.extendSpatialSelection);
-    const endSelection = useGallerySelection(selectionScope, (state) => state.endSelection);
     // Cards get functions that stay the same, so that they are only drawn again
     // when something about their image changed.
-    const latest = useRef({ images, onImageClick });
-    useLayoutEffect(() => { latest.current = { images, onImageClick }; });
-    const getSelectionOrder = useCallback(() => latest.current.images.map((image) => image.id), []);
-    const click = useCallback((image: ImageMetadata) => latest.current.onImageClick(image), []);
+    const latest = useRef(onImageClick);
+    useLayoutEffect(() => { latest.current = onImageClick; });
+    const click = useCallback((image: ImageMetadata) => latest.current(image), []);
     const masonryItems: MasonryItem[] = images.map((image, index) => ({
         key: getKey?.(image, index) ?? (image.id > 0 ? String(image.id) : `${image.filename}-${index}`),
         ratio: image.height / image.width,
         // ImageCard's filename is one line with leading-6, if there is one.
         extraHeightPx: image.filename ? 24 : 0,
-        item: <ImageCard image={image} getSelectionOrder={getSelectionOrder} action={renderAction?.(image, index)} onClick={click} dragSourceBoardId={dragSourceBoardId} selectionScope={selectionScope} externalSrc={getExternalSrc?.(image)} />,
+        item: <ImageCard image={image} action={renderAction?.(image, index)} onClick={click} dragSourceBoardId={dragSourceBoardId} selectionScope={selectionScope} externalSrc={getExternalSrc?.(image)} />,
     }));
 
-    const startBlankSelection = (event: PointerEvent<HTMLDivElement>) => {
-        if (!selectionMode || event.button !== 0 || (event.target as HTMLElement).closest("[data-gallery-image-id]")) return;
-        event.preventDefault();
-        setActiveGalleryScope(selectionScope);
-        const grid = event.currentTarget;
-        const startX = event.clientX;
-        const startY = event.clientY;
-        const additive = event.ctrlKey || event.metaKey;
-        const bounds = getPointerSelectionBounds(startX, startY, startX, startY);
-        beginSpatialSelection([], -1, -1, additive, bounds, "select");
-        trackGalleryMarquee(grid, startX, startY, (ids, nextBounds) => extendSpatialSelection(ids, nextBounds), endSelection);
-    };
-
-    return <div ref={gridRef} data-gallery-grid data-gallery-selection-scope={selectionScope} onPointerDown={startBlankSelection} className="flex justify-center p-4">
+    return <SelectionArea scope={selectionScope} gridRef={gridRef} className="flex justify-center p-4">
         <Masonry items={masonryItems} colWidthPx={180} maxColWidthPx={320} minCols={2} />
-    </div>;
+    </SelectionArea>;
 }

@@ -1,14 +1,13 @@
 "use client";
 
-import { useActiveGalleryScope, useGallerySelection } from "@/hooks/useGallerySelection";
+import { useMarquee } from "@/lib/image/gallerySweep";
 
 export default function SelectionMarquee() {
-    const scope = useActiveGalleryScope((state) => state.scope);
-    const bounds = useGallerySelection(scope, (state) => state.selectionBounds);
+    const bounds = useMarquee((state) => state.bounds);
     if (!bounds) return null;
     return <div
         aria-hidden="true"
-        className="gallery-selection-marquee pointer-events-none fixed z-[100] rounded-md border-2"
-        style={{ left: bounds.left, top: bounds.top, width: Math.max(bounds.width, 2), height: Math.max(bounds.height, 2) }}
+        className="top-0 left-0 z-[100] fixed border rounded-xs pointer-events-none gallery-selection-marquee"
+        style={{ transform: `translate(${bounds.left}px, ${bounds.top}px)`, width: bounds.width, height: bounds.height }}
     />;
 }

@@ -63,7 +63,7 @@ export default function BoardImagePicker({ boardId, boardName, boardImageIds, in
                 <button type="button" aria-pressed={hideAdded} onClick={() => setHideAdded((value) => !value)} className={chip(hideAdded)}><EyeOff size={16} />{t("boardPicker.hideAdded")}</button>
                 <button type="button" onClick={onClose} aria-label={t("discover.close")} title={t("discover.close")} className={iconButton}><X size={18} /></button>
             </div>
-            <GalleryToolbar scope={scope} images={images} onQueryChange={setQuery} />
+            <GalleryToolbar scope={scope} images={images} searching={results.loading && results.items.length === 0} onQueryChange={setQuery} />
             <p className="px-4 py-2 border-surface-20 border-b text-muted-foreground text-sm pointer-coarse:hidden">{t("boardPicker.hint")}</p>
             <Scrollbar className="flex-1 min-h-0 overflow-x-hidden lg:overscroll-contain">
                 <div className="min-h-full">

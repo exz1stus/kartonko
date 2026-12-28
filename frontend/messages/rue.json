@@ -124,8 +124,6 @@
   "gallery.done": "Готово",
   "gallery.selected": "Выбрано: {count}",
   "gallery.noResults": "Найдені образкы не одповідають гляданю.",
-  "gallery.selectImage": "Выбрати {name}",
-  "gallery.deselectImage": "Одмінити выбір {name}",
   "gallery.selectedActions": "Дії з выбраными образками",
   "gallery.clearSelection": "Очистити выбір образків",
   "gallery.deleteSelected": "Змазати выбрані",

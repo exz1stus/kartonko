@@ -38,7 +38,7 @@ const PerspectiveCard: React.FC<{ children: React.ReactNode }> = ({
                         `${yPercentage * 100}%`,
                     );
                 }}
-                className="hover:z-10 relative transition-transform ease-out hover:[transform:rotateX(var(--x-rotation))_rotateY(var(--y-rotation))_scale(1.2)]"
+                className="gallery-card-tilt hover:z-10 relative transition-transform ease-out hover:[transform:rotateX(var(--x-rotation))_rotateY(var(--y-rotation))_scale(1.2)]"
             >
                 {children}
             </div>

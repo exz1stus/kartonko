@@ -177,6 +177,7 @@ export default function BoardDetail({
             <GalleryToolbar
                 scope={scope}
                 images={images}
+                searching={results.loading && items.length === 0}
                 initialQuery={restored?.query ?? emptySearch}
                 initialSimilar={restored?.similar}
                 onQueryChange={(next, similar) => {

@@ -99,6 +99,7 @@ const Gallery: React.FC<Props> = ({
             <GalleryToolbar
                 scope="home"
                 images={items}
+                searching={loading && items.length === 0}
                 className={embedded ? "top-0 z-20 sticky bg-background rounded-t-xl" : ""}
                 initialQuery={{ ...(restored?.query ?? initialQuery), user_id: initialQuery.user_id }}
                 initialSimilar={restored ? restored.similar : initialSimilar}

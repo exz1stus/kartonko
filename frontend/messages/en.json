@@ -124,8 +124,6 @@
   "gallery.done": "Done",
   "gallery.selected": "{count} selected",
   "gallery.noResults": "No images match this search.",
-  "gallery.selectImage": "Select {name}",
-  "gallery.deselectImage": "Deselect {name}",
   "gallery.selectedActions": "Selected image actions",
   "gallery.clearSelection": "Clear image selection",
   "gallery.deleteSelected": "Delete selected",

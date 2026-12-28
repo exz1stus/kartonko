@@ -10,7 +10,7 @@ import Scrollbar from "@/components/template/Scrollbar";
 import { useTranslations } from "@/contexts/LocaleContext";
 import useDiscoverFeed from "@/hooks/useDiscoverFeed";
 import useGalleryPlace, { Anchor, GALLERY_TOP_PX } from "@/hooks/useGalleryPlace";
-import { getGallerySelectionState, useGallerySelection } from "@/hooks/useGallerySelection";
+import { getGallerySelectionState, isFirstSweep, useGallerySelection } from "@/hooks/useGallerySelection";
 import usePreUpload from "@/hooks/usePreUpload";
 import useSaveDiscoverItems from "@/hooks/useSaveDiscoverItems";
 import useUploadedItems from "@/hooks/useUploadedItems";
@@ -69,6 +69,7 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
     const [heldAfter, setHeldAfter] = useState<string | null>(saved?.heldAfter ?? null);
     const [previewId, setPreviewId] = useState<number | null>(null);
     const selectedIds = useGallerySelection(DISCOVER_SCOPE, (state) => state.selectedIds);
+    const firstSweep = useGallerySelection(DISCOVER_SCOPE, isFirstSweep);
     const { ref: sentinelRef, inView } = useInView({ rootMargin: "400px" });
 
     const items = useMemo(() => heldAfter === null
@@ -238,7 +239,7 @@ export default function DiscoverFeed({ sources }: { sources: DiscoverSource[] })
                 {hasOlder && <div ref={sentinelRef} className="h-1" />}
             </Scrollbar>
             {preview && <DiscoverPreview item={preview.item} source={sourceOf(preview)} src={rawUrl(preview)} uploadedAs={uploadedAs(preview)} onUpload={() => { setPreviewId(null); void addToUpload([preview]); }} onClose={() => setPreviewId(null)} />}
-            {selected.length > 0 && <DiscoverTray items={selected} getSrc={thumbnailUrl} onSaved={setSaved} />}
+            {selected.length > 0 && !firstSweep && <DiscoverTray items={selected} getSrc={thumbnailUrl} onSaved={setSaved} />}
         </div>
     );
 }

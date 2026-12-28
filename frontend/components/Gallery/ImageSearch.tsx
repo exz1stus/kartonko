@@ -31,6 +31,8 @@ interface Props {
     initialSimilar?: SimilarImage | "failed";
     /** Also gets the image that the query compares with. */
     onQueryChange: (query: SearchQuery, similar?: SimilarImage) => void;
+    /** The results of the current search are on their way. */
+    searching?: boolean;
     className?: string;
 }
 
@@ -38,7 +40,7 @@ type Suggestion = { type: "key"; key: FilterKey } | ({ type: "value"; key: Liste
 
 const emptyDraft: Draft = { value: "", caret: 0 };
 
-const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQueryChange, className }) => {
+const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQueryChange, searching = false, className }) => {
     const { t } = useTranslations();
     const listId = useId();
     const inputRef = useRef<HTMLInputElement>(null);
@@ -66,6 +68,21 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
         onQueryChange(JSON.parse(key) as SearchQuery, similar ?? undefined);
     }, 200);
     useEffect(() => sendQuery(queryKey), [queryKey, sendQuery]);
+    // Only typing has to wait for more. A filter or an image is complete.
+    useEffect(() => { sendQuery.flush(); }, [filters, similar, sendQuery]);
+
+    // "/" goes to the search. By its place too, as other layouts have no "/" there.
+    useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent) => {
+            const { target } = event;
+            if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || (event.key !== "/" && (event.code !== "Slash" || event.shiftKey))) return;
+            if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select, [role=dialog], [role=alertdialog]"))) return;
+            event.preventDefault();
+            inputRef.current?.focus();
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, []);
 
     const active = activeTerm(draft);
     const typed = active?.value ?? "";
@@ -89,6 +106,10 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
     const highlighted = !showList ? -1
         : picked !== null && picked < suggestions.length ? picked
         : typed && listedKey && listedKey !== "prefix" ? 0 : -1;
+
+    useEffect(() => {
+        if (highlighted >= 0) document.getElementById(`${listId}-${highlighted}`)?.scrollIntoView({ block: "nearest" });
+    }, [highlighted, listId]);
 
     // React moves the caret to the end when the value is set from code.
     useLayoutEffect(() => {
@@ -235,7 +256,7 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
     const isEmpty = filters.length === 0 && draft.value === "" && !similar && !drop;
 
     return (
-        <div className={cn("interface-opacity-group", className)}>
+        <div className={cn("relative z-20", className)}>
             <div
                 className="relative"
                 role="search"
@@ -252,19 +273,19 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
                 onDrop={onDrop}
             >
                 <div
-                    className={cn("control-shell flex min-h-11 cursor-text items-center gap-2 px-3", drop === "over" && "ring-2 ring-primary-0")}
+                    className={cn("search-shell control-shell flex min-h-12 cursor-text items-center gap-2.5 pr-2 pl-4", drop === "over" && "search-shell-drop", (showList || showEmpty) && "search-shell-open")}
                     onMouseDown={(event) => {
                         if (event.target instanceof Element && event.target.closest("input, button")) return;
                         event.preventDefault();
                         inputRef.current?.focus();
                     }}
                 >
-                    {drop === "loading"
+                    {drop === "loading" || searching
                         ? <LoaderCircle aria-hidden="true" size={18} className="shrink-0 animate-spin text-[var(--control-placeholder)]" />
-                        : <Search aria-hidden="true" size={18} className="shrink-0 text-[var(--control-placeholder)]" />}
+                        : <Search aria-hidden="true" size={18} className="search-icon shrink-0" />}
                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 py-1.5">
                         {similar && (
-                            <span className="control-tag inline-flex items-center rounded-full py-0.5 pr-1 pl-1 text-sm">
+                            <span className="control-tag search-chip inline-flex items-center rounded-full py-0.5 pr-1 pl-1 text-sm">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img src={similar.preview} alt="" className="mr-1.5 size-6 rounded-full object-cover" />
                                 {t("search.similar")}
@@ -272,7 +293,7 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
                                     type="button"
                                     onClick={removeSimilar}
                                     aria-label={t("search.removeFilter", { filter: t("search.similar") })}
-                                    className="ml-1 flex size-5 shrink-0 items-center justify-center control-clear rounded-full text-[var(--control-placeholder)] transition-colors"
+                                    className="ml-1 flex size-6 shrink-0 items-center justify-center control-clear rounded-full text-[var(--control-placeholder)] transition-colors"
                                 >
                                     <X aria-hidden="true" size={13} />
                                 </button>
@@ -280,14 +301,14 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
                         )}
                         {filters.map((filter) => {
                             const { label, value } = filterLabel(filter);
-                            return <span key={formatFilter(filter)} className="control-tag inline-flex max-w-full items-center rounded-full py-0.5 pr-1 pl-2.5 text-sm">
-                                {label && <span className="shrink-0 opacity-60">{label}</span>}
-                                <span className="truncate" title={formatFilter(filter)}>{value}</span>
+                            return <span key={formatFilter(filter)} className="control-tag search-chip inline-flex max-w-full items-center rounded-full py-0.5 pr-1 pl-3 text-sm">
+                                {label && <span className="mr-1 shrink-0 opacity-60">{label}</span>}
+                                <span className="truncate font-medium" title={formatFilter(filter)}>{value}</span>
                                 <button
                                     type="button"
                                     onClick={() => removeFilter(filter)}
                                     aria-label={t("search.removeFilter", { filter: formatFilter(filter) })}
-                                    className="ml-1 flex size-5 shrink-0 items-center justify-center control-clear rounded-full text-[var(--control-placeholder)] transition-colors"
+                                    className="ml-1 flex size-6 shrink-0 items-center justify-center control-clear rounded-full text-[var(--control-placeholder)] transition-colors"
                                 >
                                     <X aria-hidden="true" size={13} />
                                 </button>
@@ -298,7 +319,7 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
                             type="text"
                             role="combobox"
                             enterKeyHint="search"
-                            className="min-w-32 flex-1 py-1 text-base"
+                            className="min-w-24 flex-1 py-1 text-base text-ellipsis"
                             value={draft.value}
                             onChange={onChange}
                             onSelect={(event) => {
@@ -320,12 +341,13 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
                             spellCheck={false}
                         />
                     </div>
+                    {isEmpty && <kbd aria-hidden="true" className="search-key mr-1.5 shrink-0 rounded-md px-2 py-0.5 text-xs pointer-coarse:hidden">/</kbd>}
                     <button
                         type="button"
-                        disabled={isEmpty}
+                        hidden={isEmpty}
                         onClick={clear}
                         aria-label={t("search.clear")}
-                        className="control-clear flex size-7 shrink-0 items-center justify-center rounded-md text-[var(--control-placeholder)] transition-colors disabled:invisible"
+                        className="control-clear flex size-8 shrink-0 items-center justify-center rounded-full text-[var(--control-placeholder)] transition-colors pointer-coarse:size-10"
                     >
                         <X aria-hidden="true" size={16} />
                     </button>
@@ -335,7 +357,7 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
                     role="listbox"
                     aria-label={t("search.suggestions")}
                     hidden={!showList}
-                    className="control-suggestions absolute top-full right-0 left-0 z-50 mt-1 max-h-72 overflow-y-auto rounded-lg py-1 text-sm shadow-lg"
+                    className="control-suggestions search-popup absolute top-full right-0 left-0 z-50 max-h-[min(22rem,50svh)] overflow-y-auto overscroll-contain p-1.5 text-sm scrollbar-thin"
                 >
                     {showList && suggestions.map((suggestion, index) => (
                         <li
@@ -346,23 +368,23 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
                             // Keeps focus in the input.
                             onMouseDown={(event) => { event.preventDefault(); accept(suggestion); }}
                             className={cn(
-                                "flex cursor-pointer items-center gap-3 px-4 py-2 transition-colors",
+                                "flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2.5 py-1.5 transition-colors pointer-coarse:min-h-12",
                                 index === highlighted && "bg-[color-mix(in_srgb,var(--control-foreground)_12%,transparent)]",
                             )}
                         >
                             {suggestion.type === "key" ? <>
-                                <span className="w-24 shrink-0 font-medium">{suggestion.key}:</span>
+                                <span className="flex w-24 shrink-0"><code className="control-tag rounded-md px-2 py-0.5 text-[13px]">{suggestion.key}:</code></span>
                                 <span className="min-w-0 truncate opacity-60">{t(`search.filter.${suggestion.key}`)}</span>
                             </> : <>
                                 {suggestion.picture !== undefined && (
-                                    <ProfileImage src={suggestion.picture} size={20} className="size-5 shrink-0 rounded-full object-cover" />
+                                    <ProfileImage src={suggestion.picture} size={28} className="size-7 shrink-0 rounded-full object-cover" />
                                 )}
                                 {suggestion.imageHash && (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img
                                         src={`/apilocal/image/hash/${encodeURIComponent(suggestion.imageHash)}/thumb`}
                                         alt=""
-                                        className="size-9 shrink-0 rounded object-cover"
+                                        className="size-9 shrink-0 rounded-lg object-cover"
                                     />
                                 )}
                                 <span className="min-w-0 flex-1 truncate" title={suggestion.value}>{suggestion.label ?? suggestion.value}</span>
@@ -374,7 +396,7 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
                     ))}
                 </ul>
                 {showEmpty && (
-                    <p role="status" className="control-suggestions absolute top-full right-0 left-0 z-50 mt-1 rounded-lg px-4 py-3 text-sm shadow-lg">
+                    <p role="status" className="control-suggestions search-popup absolute top-full right-0 left-0 z-50 px-4 py-3 text-sm">
                         <span className="opacity-60">{t("search.noMatches", { filter: `${listedKey}:${typed}` })}</span>
                     </p>
                 )}

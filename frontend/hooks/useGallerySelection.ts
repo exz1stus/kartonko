@@ -1,12 +1,6 @@
 "use client";
 
 import { create, UseBoundStore, StoreApi } from "zustand";
-import {
-    beginSelection,
-    extendSelection,
-    SelectionGesture,
-    SpatialSelectionBounds,
-} from "@/lib/image/rangeSelection";
 
 /** A way to take images out of a gallery without deleting them. */
 export interface Removal {
@@ -22,10 +16,12 @@ export interface GallerySelection {
     selectedIds: number[];
     imageOwners: Record<number, number>;
     draggingIds: number[];
+    /** Taps select instead of opening. For touch screens, which have no Shift. */
     selectionMode: boolean;
-    selectionGesture: SelectionGesture<number> | null;
+    /** Where a range selected with Shift starts. */
     anchorId: number | null;
-    selectionBounds: SpatialSelectionBounds | null;
+    /** What was selected before the rectangle that is being drawn. */
+    sweepBase: number[] | null;
     /** What the Delete key can do besides deleting. */
     removals: Removal[];
     setRemovals: (removals: Removal[]) => void;
@@ -33,34 +29,10 @@ export interface GallerySelection {
     targetBoard: { id: number; name: string } | null;
     setTargetBoard: (board: { id: number; name: string } | null) => void;
     toggle: (id: number) => void;
-    selectClick: (
-        order: number[],
-        id: number,
-        shift: boolean,
-        additive: boolean,
-    ) => void;
+    select: (ids: number[], anchorId: number | null) => void;
     selectMany: (ids: number[]) => void;
+    setSweepBase: (ids: number[] | null) => void;
     registerImages: (images: { id: number; user_id: number }[]) => void;
-    beginSelection: (
-        order: number[],
-        id: number,
-        shift: boolean,
-        additive: boolean,
-    ) => void;
-    extendSelection: (id: number) => void;
-    beginSpatialSelection: (
-        ids: number[],
-        start: number,
-        target: number,
-        additive: boolean,
-        bounds: SpatialSelectionBounds | null,
-        operation?: "select" | "deselect",
-    ) => void;
-    extendSpatialSelection: (
-        ids: number[],
-        bounds: SpatialSelectionBounds | null,
-    ) => void;
-    endSelection: () => void;
     setSelectionMode: (enabled: boolean) => void;
     setDragging: (ids: number[]) => void;
     clear: () => void;
@@ -72,9 +44,8 @@ const empty = () => ({
     imageOwners: {} as Record<number, number>,
     draggingIds: [],
     selectionMode: false,
-    selectionGesture: null,
     anchorId: null,
-    selectionBounds: null,
+    sweepBase: null,
 });
 const stores = new Map<string, UseBoundStore<StoreApi<GallerySelection>>>();
 
@@ -92,31 +63,15 @@ function createSelectionStore() {
                 selectedIds: state.selectedIds.includes(id)
                     ? state.selectedIds.filter((item) => item !== id)
                     : [...state.selectedIds, id],
+                anchorId: id,
             })),
-        selectClick: (order, id, shift, additive) =>
-            set((state) => {
-                const next = beginSelection({
-                    order,
-                    target: id,
-                    selected: state.selectedIds,
-                    anchor: state.anchorId,
-                    shift,
-                    additive,
-                });
-                return {
-                    selectedIds: next.selected,
-                    anchorId: next.anchor,
-                    selectionGesture: null,
-                    selectionBounds: null,
-                };
-            }),
+        select: (ids, anchorId) => set({ selectedIds: ids, anchorId }),
         selectMany: (ids) =>
             set({
                 selectedIds: [...new Set(ids)],
                 anchorId: ids.at(-1) ?? null,
-                selectionGesture: null,
-                selectionBounds: null,
             }),
+        setSweepBase: (ids) => set({ sweepBase: ids }),
         registerImages: (images) =>
             set((state) => {
                 if (images.every((image) => state.imageOwners[image.id] === image.user_id))
@@ -125,92 +80,22 @@ function createSelectionStore() {
                 for (const image of images) imageOwners[image.id] = image.user_id;
                 return { imageOwners };
             }),
-        beginSelection: (order, id, shift, additive) =>
-            set((state) => {
-                const next = beginSelection({
-                    order,
-                    target: id,
-                    selected: state.selectedIds,
-                    anchor: state.anchorId,
-                    shift,
-                    additive,
-                });
-                return {
-                    selectedIds: next.selected,
-                    anchorId: next.anchor,
-                    selectionGesture: next.gesture,
-                };
-            }),
-        extendSelection: (id) =>
-            set((state) =>
-                state.selectionGesture
-                    ? {
-                          selectedIds: extendSelection(
-                              state.selectionGesture,
-                              id,
-                          ),
-                      }
-                    : state,
-            ),
-        beginSpatialSelection: (
-            ids,
-            start,
-            _target,
-            additive,
-            bounds,
-            operation = "select",
-        ) =>
-            set((state) => {
-                const base = additive ? state.selectedIds : [];
-                const selectedIds =
-                    operation === "select"
-                        ? [...new Set([...base, ...ids])]
-                        : base.filter((id) => !ids.includes(id));
-                return {
-                    selectedIds,
-                    anchorId: start >= 0 ? start : null,
-                    selectionBounds: bounds,
-                    selectionGesture: {
-                        order: ids,
-                        start,
-                        base,
-                        mode: operation,
-                        spatial: true,
-                    },
-                };
-            }),
-        extendSpatialSelection: (ids, bounds) =>
-            set((state) => {
-                const gesture = state.selectionGesture;
-                if (!gesture?.spatial) return state;
-                const range = [...new Set(ids)];
-                return {
-                    selectedIds:
-                        gesture.mode === "select"
-                            ? [...new Set([...gesture.base, ...range])]
-                            : gesture.base.filter((id) => !range.includes(id)),
-                    selectionBounds: bounds,
-                };
-            }),
-        endSelection: () =>
-            set({ selectionGesture: null, selectionBounds: null }),
-        setSelectionMode: (enabled) =>
-            set({
-                selectionMode: enabled,
-                selectionGesture: null,
-                selectionBounds: null,
-            }),
-        clear: () =>
-            set({
-                selectedIds: [],
-                draggingIds: [],
-                selectionGesture: null,
-                selectionBounds: null,
-                anchorId: null,
-            }),
+        setSelectionMode: (enabled) => set({ selectionMode: enabled }),
+        clear: () => set({ selectedIds: [], draggingIds: [], anchorId: null }),
         reset: () => set({ ...empty() }),
     }));
 }
+
+const selectedSets = new WeakMap<number[], Set<number>>();
+/** Every card asks this on every change, which is slow with a search through the list. */
+export function isSelected({ selectedIds }: GallerySelection, id: number): boolean {
+    let ids = selectedSets.get(selectedIds);
+    if (!ids) selectedSets.set(selectedIds, ids = new Set(selectedIds));
+    return ids.has(id);
+}
+
+/** A first rectangle is still being drawn, so panels should not open under it. */
+export const isFirstSweep = ({ sweepBase }: GallerySelection) => sweepBase?.length === 0;
 
 export function getGallerySelectionStore(scope: string) {
     let store = stores.get(scope);

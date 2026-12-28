@@ -124,8 +124,6 @@
   "gallery.done": "Готово",
   "gallery.selected": "Избрани: {count}",
   "gallery.noResults": "Нема слики што одговараат на пребарувањето.",
-  "gallery.selectImage": "Избери {name}",
-  "gallery.deselectImage": "Отстрани го изборот на {name}",
   "gallery.selectedActions": "Дејства за избраните слики",
   "gallery.clearSelection": "Исчисти го изборот на слики",
   "gallery.deleteSelected": "Избриши ги избраните",

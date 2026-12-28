@@ -267,6 +267,67 @@
     opacity: 1;
 }
 
+.search-shell {
+    border-radius: 0.75rem;
+}
+
+.search-shell:hover {
+    border-color: color-mix(in srgb, var(--clr-primary-a0) 55%, var(--control-surface));
+}
+
+.search-shell:focus-within,
+.search-shell-drop {
+    outline: none;
+    border-color: var(--clr-primary-a0);
+}
+
+/* The bar and its suggestions are one box, so they need the same background. */
+.search-shell.search-shell-open {
+    opacity: 1;
+    border-bottom-color: transparent;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.search-icon {
+    color: var(--control-placeholder);
+    transition: color 150ms ease;
+}
+
+.search-shell:focus-within .search-icon {
+    color: var(--clr-primary-a0);
+}
+
+.search-key {
+    border: 1px solid var(--control-border);
+    color: var(--control-placeholder);
+}
+
+.search-shell:focus-within .search-key {
+    visibility: hidden;
+}
+
+/* Opaque, as text over images is hard to read. */
+.search-popup {
+    opacity: 1;
+    border-color: var(--clr-primary-a0);
+    border-top-color: var(--control-border);
+    border-radius: 0 0 0.75rem 0.75rem;
+    /* Its top border covers the bottom one of the bar. */
+    margin-top: -1px;
+    box-shadow: 0 8px 16px -8px rgb(0 0 0 / 25%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .search-chip {
+        animation: search-chip 130ms ease-out;
+    }
+}
+
+@keyframes search-chip {
+    from { opacity: 0; transform: scale(0.9); }
+}
+
 /* Images of the feed that are already uploaded. A selected image keeps its own outline. */
 [data-gallery-image-id]:not(.gallery-selection-outline):has([data-uploaded]) {
     outline: 3px solid #16a34a;
@@ -274,12 +335,35 @@
 }
 
 .gallery-selection-outline {
-    outline: 2px solid color-mix(in srgb, var(--app-accent-color) 78%, transparent);
+    outline: 3px solid var(--app-accent-color);
     outline-offset: 1px;
 }
 
-.gallery-selection-outline-mode {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-accent-color) 20%, transparent);
+/* Selected images, and all of them while taps select. */
+.gallery-selection-check {
+    display: none;
+    border-color: var(--clr-surface-a0);
+    background-color: color-mix(in srgb, var(--clr-surface-a0) 70%, transparent);
+}
+
+[data-select-mode] .gallery-selection-check,
+.gallery-selection-outline .gallery-selection-check {
+    display: flex;
+}
+
+.gallery-selection-outline .gallery-selection-check {
+    background-color: var(--app-accent-color);
+    color: var(--app-accent-foreground);
+}
+
+/* Cards that move are hard to aim at. */
+:root:is([data-gallery-selecting], [data-gallery-sweeping]) [data-gallery-grid] .gallery-card-tilt,
+[data-select-mode] .gallery-card-tilt {
+    transform: none;
+}
+
+:root:is([data-gallery-selecting], [data-gallery-sweeping]) [data-gallery-grid] * {
+    cursor: default;
 }
 
 .gallery-selection-toggle-selected {
