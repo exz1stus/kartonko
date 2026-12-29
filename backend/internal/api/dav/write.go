@@ -10,11 +10,11 @@ import (
 	"net/url"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"server/internal/board"
+	"server/internal/discover"
 	"server/internal/errors"
 	"server/internal/image"
 	"server/internal/ranking"
@@ -218,7 +218,7 @@ func (f *fileSystem) upload(ctx context.Context, name string, parent *node, data
 	if parent.tag != nil {
 		req.Tags = []string{parent.tag.Name}
 	}
-	img, err := f.uploadUnderFreeName(ctx, req, format, converted)
+	img, err := image.UploadUnderFreeName(ctx, f.images, f.viewer.ID, req, format, converted)
 
 	var duplicate *image.DuplicateError
 	switch {
@@ -230,6 +230,16 @@ func (f *fileSystem) upload(ctx context.Context, name string, parent *node, data
 		img, err = duplicate.Duplicates[0].Image, nil
 	case stderrors.Is(err, errors.ErrDuplicateHash):
 		img, err = f.images.GetByHash(ctx, image.HashBytes(converted))
+	case duplicate != nil:
+		target := discover.Target{Tags: req.Tags, Visibility: req.Visibility}
+		if parent.board != nil {
+			target.BoardID = parent.board.ID
+		}
+		if err := f.inbox.AskAboutFile(ctx, f.viewer.ID, base, req.Name, target, format, converted, duplicate); err != nil {
+			return err
+		}
+		// The client would think that the upload failed if there was no file.
+		return f.memory.set(f.viewer.ID, name, remembered{temporary: true, data: data})
 	}
 	if err != nil {
 		return err
@@ -247,19 +257,6 @@ func (f *fileSystem) isEdit(name string, lookalikes []image.Duplicate) bool {
 	return ok && time.Now().Before(before.editUntil) && slices.ContainsFunc(lookalikes, func(d image.Duplicate) bool {
 		return d.Image.ID == before.takenOff && user.CanEdit(f.viewer.ID, f.viewer.Privilege, d.Image.UserID)
 	})
-}
-
-// uploadUnderFreeName adds a number to the name if the user has used it already.
-// Phones and browsers give many files the same one.
-func (f *fileSystem) uploadUnderFreeName(ctx context.Context, req image.UploadRequest, format image.Format, data []byte) (*image.ImageMetadata, error) {
-	name := req.Name
-	for number := 2; ; number++ {
-		img, err := f.images.Upload(ctx, f.viewer.ID, req, format, data)
-		if !stderrors.Is(err, errors.ErrDuplicateName) || number > 1000 {
-			return img, err
-		}
-		req.Name = name + "_" + strconv.Itoa(number)
-	}
 }
 
 // sent remembers which image a file became.

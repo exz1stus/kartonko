@@ -432,7 +432,12 @@ func (s *Service) Link(ctx context.Context, userID, sourceID uint, itemID string
 
 // save uploads an image and remembers where it came from.
 func (s *Service) save(ctx context.Context, record *Record, req image.UploadRequest, format image.Format, data []byte) (img *image.ImageMetadata, existing bool, err error) {
-	img, err = s.images.Upload(ctx, record.UserID, req, format, data)
+	if record.Provider == folderProvider {
+		// The name may have been taken while the image waited in the inbox.
+		img, err = image.UploadUnderFreeName(ctx, s.images, record.UserID, req, format, data)
+	} else {
+		img, err = s.images.Upload(ctx, record.UserID, req, format, data)
+	}
 	var duplicate *image.DuplicateError
 	switch {
 	case stderrors.Is(err, errors.ErrDuplicateHash):

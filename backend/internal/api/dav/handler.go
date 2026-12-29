@@ -12,6 +12,7 @@ import (
 
 	"server/internal/access"
 	"server/internal/board"
+	"server/internal/discover"
 	"server/internal/errors"
 	"server/internal/image"
 	"server/internal/storage"
@@ -35,11 +36,12 @@ type Handler struct {
 	tags    tag.TagService
 	objects image.ObjectService
 	storage storage.Storage
+	inbox   *discover.Service
 	memory  *memory
 }
 
-func NewHandler(users user.UserService, images image.ImageService, boards board.BoardService, tags tag.TagService, objects image.ObjectService, storage storage.Storage) *Handler {
-	return &Handler{users, images, boards, tags, objects, storage, &memory{items: map[place]remembered{}}}
+func NewHandler(users user.UserService, images image.ImageService, boards board.BoardService, tags tag.TagService, objects image.ObjectService, storage storage.Storage, inbox *discover.Service) *Handler {
+	return &Handler{users, images, boards, tags, objects, storage, inbox, &memory{items: map[place]remembered{}}}
 }
 
 func (h *Handler) RegisterRoutes(r gin.IRouter) {

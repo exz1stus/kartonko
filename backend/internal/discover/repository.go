@@ -88,6 +88,10 @@ func (r *repository) record(ctx context.Context, record *Record) error {
 	}).Create(record).Error
 }
 
+func (r *repository) forget(ctx context.Context, record *Record) error {
+	return r.db.WithContext(ctx).Delete(&Record{}, record.ID).Error
+}
+
 // markSynced lets a sync count items that the user had handled.
 func (r *repository) markSynced(ctx context.Context, source *Source, itemIDs []string) error {
 	return r.db.WithContext(ctx).Model(&Record{}).

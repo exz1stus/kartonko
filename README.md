@@ -142,6 +142,7 @@ New images are there when the folder is opened again or refreshed.
 | Delete an image in a board or tag | Takes it off the board, or removes the tag |
 | Save an edited image | Replaces its file |
 
+An image that looks like one that is already there waits in the inbox (`/inbox`).
 This needs the same permissions as on the website. Images, boards and tags are only
 deleted on the website. The reasons are in `docs/decisions/2026-12-29-folder.md` and
 `2026-12-29-folder-writing.md`.

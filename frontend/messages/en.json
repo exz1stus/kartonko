@@ -444,7 +444,7 @@
   "visibility.public.help": "Everyone can find and see it.",
   "nav.inbox": "Inbox",
   "inbox.count": "{count} images wait for a decision",
-  "inbox.about": "Synced images that look like ones that are already here. Decide what happens to them.",
+  "inbox.about": "Images from a sync or the folder that look like ones that are already here. Decide what happens to them.",
   "inbox.empty": "Nothing to decide.",
   "inbox.new": "New",
   "inbox.deleted": "The image it looked like was deleted.",

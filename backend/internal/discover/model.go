@@ -96,6 +96,7 @@ type Pending struct {
 	Width   uint
 	Height  uint
 	Similar []Similar // Best match first.
+	Name    string    // Empty for synced images.
 	Target  Target
 }
 

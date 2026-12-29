@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"server/internal/access"
+	discoverapi "server/internal/api/discover"
+	imgapi "server/internal/api/image"
 	"server/internal/board"
 	"server/internal/image"
 	"server/internal/tag"
@@ -346,17 +348,17 @@ func TestFolderDeletesBeforeSaving(t *testing.T) {
 
 			// Bob does not own the image, so his version cannot replace it.
 			bob.send(http.MethodDelete, "Boards/bobs/cat.png", nil, http.StatusNoContent)
-			want := http.StatusConflict
-			if score == 1 {
-				want = http.StatusCreated // The image that is there is used.
-			}
-			bob.put("Boards/bobs/cat.png", edited, want)
+			// It waits in the inbox, or the image that is there is used.
+			bob.put("Boards/bobs/cat.png", edited, http.StatusCreated)
 			require.EqualValues(t, 20, alice.image(img.ID).Width)
 
 			// Under another name it is no edit either.
 			alice.send(http.MethodDelete, "Boards/pets/cat.png", nil, http.StatusNoContent)
-			alice.put("Boards/pets/new.png", edited, want)
+			alice.put("Boards/pets/new.png", edited, http.StatusCreated)
 			require.EqualValues(t, 20, alice.image(img.ID).Width)
+			if score < 1 {
+				alice.send(http.MethodDelete, "Boards/pets/new.png", nil, http.StatusNoContent)
+			}
 
 			alice.put("Boards/pets/cat.png.Xy12", edited, http.StatusCreated)
 			alice.transfer("MOVE", "Boards/pets/cat.png.Xy12", "Boards/pets/cat.png", map[bool]int{true: http.StatusNoContent, false: http.StatusCreated}[score == 1])
@@ -365,4 +367,71 @@ func TestFolderDeletesBeforeSaving(t *testing.T) {
 			ctx.AssertImageCount(1)
 		})
 	}
+}
+
+func TestFolderAsksInInbox(t *testing.T) {
+	ctx, alice, bob := setupDav(t)
+	ctx.SeedTags("cat")
+	pets := alice.board("Pets", nil)
+	img := ctx.add("cat", 20, access.Public, davAlice)
+	ctx.Embeddings.SetCompareScore(0.6)
+	similar := func(unique int) []byte { return testutil.MakeUniqueTestPNG(t, 10, 10, unique) }
+	reviews := func(c davClient) []discoverapi.ReviewResponse {
+		return into[[]discoverapi.ReviewResponse](ctx, ctx.request(http.MethodGet, "/discover/review", "", c.userID), http.StatusOK)
+	}
+	decide := func(review discoverapi.ReviewResponse, decision string) *httptest.ResponseRecorder {
+		return ctx.request(http.MethodPost, fmt.Sprintf("/discover/review/%d", review.ID), `{"decision":"`+decision+`"}`, davAlice)
+	}
+	records := func() (count int64) {
+		require.NoError(t, ctx.DB.Table("discover_items").Count(&count).Error)
+		return count
+	}
+
+	alice.put("Boards/pets/Cat.png", similar(5), http.StatusCreated)
+	alice.put("Boards/pets/Cat.png", similar(5), http.StatusCreated) // Only waits once.
+	ctx.AssertImageCount(1)
+	// The client finds its file for now, and others do not.
+	require.Equal(t, similar(5), alice.send(http.MethodGet, "Boards/pets/Cat.png", nil, http.StatusOK).Body.Bytes())
+	require.Empty(t, bob.names("Boards/pets"))
+	waiting := reviews(alice)
+	require.Len(t, waiting, 1)
+	require.Empty(t, reviews(bob))
+	require.Equal(t, "Cat.png", waiting[0].Origin.Title)
+	require.Equal(t, img.ID, waiting[0].Similar[0].Image.ID)
+	raw := ctx.request(http.MethodGet, fmt.Sprintf("/discover/review/%d/raw", waiting[0].ID), "", davAlice)
+	require.Equal(t, similar(5), raw.Body.Bytes())
+
+	// It gets the board and a free name, and counts as an upload.
+	kept := into[imgapi.ImageResponse](ctx, decide(waiting[0], "keep"), http.StatusOK)
+	require.Equal(t, "cat_2", kept.Filename)
+	_, err := ctx.App.BoardService.GetImage(access.As(t.Context(), davAlice), pets.ID, kept.ID, "")
+	require.NoError(t, err)
+	var synced bool
+	require.NoError(t, ctx.DB.Table("image_metadata").Where("id = ?", kept.ID).Pluck("synced", &synced).Error)
+	require.False(t, synced)
+	require.Zero(t, records())
+
+	alice.put("Tags/cat/tagged.png", similar(6), http.StatusCreated)
+	tagged := into[imgapi.ImageResponse](ctx, decide(reviews(alice)[0], "keep"), http.StatusOK)
+	require.Equal(t, []string{"cat"}, tagged.Tags)
+
+	// A skipped file can be tried again, because somebody dropped it there.
+	for range 2 {
+		alice.put("My images/other.png", similar(7), http.StatusCreated)
+		require.Len(t, reviews(alice), 1)
+		ctx.AssertStatus(decide(reviews(alice)[0], "skip"), http.StatusNoContent)
+		require.Zero(t, records())
+	}
+	ctx.AssertImageCount(3)
+
+	alice.put("My images/better.png", similar(8), http.StatusCreated)
+	replaced := into[imgapi.ImageResponse](ctx, decide(reviews(alice)[0], "replace"), http.StatusOK)
+	require.Contains(t, []uint{img.ID, kept.ID, tagged.ID}, replaced.ID)
+	ctx.AssertImageCount(3)
+	require.Zero(t, records())
+
+	// Not without end.
+	require.NoError(t, ctx.DB.Exec(`INSERT INTO discover_items (user_id, provider, ref, item_id, status, created_at, updated_at)
+		SELECT ?, 'folder', 'folder', n::text, 'review', now(), now() FROM generate_series(1, 200) n`, davAlice).Error)
+	alice.put("My images/more.png", similar(9), http.StatusConflict)
 }

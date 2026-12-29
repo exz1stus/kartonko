@@ -32,8 +32,8 @@ const maxAsked = 3
 func pendingKey(record *Record) string { return fmt.Sprintf("review/%d", record.ID) }
 
 // askAbout puts an image into the inbox of the user.
-func (s *Service) askAbout(ctx context.Context, record *Record, target Target, format image.Format, width, height uint, data []byte, duplicates []image.Duplicate) error {
-	pending := &Pending{Format: format.String(), Width: width, Height: height, Target: target}
+func (s *Service) askAbout(ctx context.Context, record *Record, target Target, name string, format image.Format, width, height uint, data []byte, duplicates []image.Duplicate) error {
+	pending := &Pending{Format: format.String(), Width: width, Height: height, Target: target, Name: name}
 	for _, duplicate := range duplicates {
 		pending.Similar = append(pending.Similar, Similar{ImageID: duplicate.Image.ID, Score: duplicate.Score})
 	}
@@ -48,6 +48,45 @@ func (s *Service) askAbout(ctx context.Context, record *Record, target Target, f
 		return s.sources.record(ctx, record)
 	}
 	return nil
+}
+
+// folderProvider marks images that were saved in the WebDAV folder. They have no
+// source, so their record is only there until the user has decided.
+const folderProvider = "folder"
+
+// maxAskedByFolder is how many images can wait, because they do not count as
+// uploads yet.
+const maxAskedByFolder = 200
+
+// AskAboutFile puts a file from the folder of a user into the inbox. The title is
+// what the user called it, and name what the image will be called. It returns the
+// duplicate error if too many images wait already.
+func (s *Service) AskAboutFile(ctx context.Context, userID uint, title, name string, target Target, format image.Format, data []byte, similar *image.DuplicateError) error {
+	if count, err := s.sources.reviewCount(ctx, userID); err != nil {
+		return err
+	} else if count >= maxAskedByFolder {
+		return similar
+	}
+	width, height, err := image.GetDimensionsBytes(data)
+	if err != nil {
+		return fmt.Errorf("%w: %v", errors.ErrUnsupportedFormat, err)
+	}
+	// By hash, so that the same file only waits once.
+	record := &Record{UserID: userID, Origin: Origin{Provider: folderProvider, Ref: folderProvider, ItemID: image.HashBytes(data), Title: title}}
+	if err := s.askAbout(ctx, record, target, name, format, width, height, data, similar.Duplicates); err != nil {
+		return err
+	}
+	if record.Status != Review {
+		s.forgetFile(ctx, record)
+		return stderrors.New(record.Reason)
+	}
+	return nil
+}
+
+func (s *Service) forgetFile(ctx context.Context, record *Record) {
+	if err := s.sources.forget(ctx, record); err != nil {
+		log.Printf("forget file %d from a folder: %v", record.ID, err)
+	}
 }
 
 // ReviewItem is an image in the inbox with the images that it looks like.
@@ -127,6 +166,9 @@ func (s *Service) Decide(ctx context.Context, userID, id uint, decision Decision
 	if err := s.files.Delete(ctx, pendingKey(record)); err != nil {
 		log.Printf("delete the file of decided item %d: %v", id, err)
 	}
+	if record.Provider == folderProvider {
+		s.forgetFile(ctx, record)
+	}
 	return img, nil
 }
 
@@ -145,7 +187,7 @@ func (s *Service) keep(ctx context.Context, record *Record, pending *Pending) (*
 	}
 	for range maxAsked {
 		var img *image.ImageMetadata
-		img, err = s.addToLibrary(ctx, record, pending.Target, format, data, different)
+		img, err = s.addToLibrary(ctx, record, pending.Target, pending.Name, format, data, different)
 		// More similar images may have been added while this one waited.
 		var similar *image.DuplicateError
 		if !stderrors.As(err, &similar) {

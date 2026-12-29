@@ -24,10 +24,13 @@
   is 403. Moving an image out of `All images` or `My images` leaves it there.
 - An image never overwrites another one by copying or moving.
 - An image that is there already is used, instead of failing. One that only looks like
-  another fails, because a file manager cannot show both.
+  another waits in the inbox with its name, board and tag, because a file manager
+  cannot show both. Until then the user sees it in the folder as a temporary file.
+  Its record in `discover_items` is deleted after the decision, because a folder is no
+  origin. At most 200 images can wait, after that saving fails.
 - Some programs delete a file and then save the new version. If an image was just taken
   off a board, and one that looks like it is saved under the same name, it is an edit
-  of that image and goes back on. Without this, it would be refused and stay off.
+  of that image and goes back on. Without this, it would wait in the inbox or be lost.
 - Only images can be stored. Temporary files are kept in memory for 15 minutes
   (`isTemporary`), because many programs save by writing one and renaming it.
 

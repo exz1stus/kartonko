@@ -533,10 +533,10 @@ func (r *syncRun) handle(ctx context.Context, item *Item) (*Record, error) {
 	}
 
 	record := &Record{UserID: r.source.UserID, Origin: r.service.origin(r.source, item), Automatic: true}
-	_, err = r.service.addToLibrary(ctx, record, settings.Target, format, data, nil)
+	_, err = r.service.addToLibrary(ctx, record, settings.Target, "", format, data, nil)
 	var similar *image.DuplicateError
 	if stderrors.As(err, &similar) {
-		return nil, r.service.askAbout(ctx, record, settings.Target, format, width, height, data, similar.Duplicates)
+		return nil, r.service.askAbout(ctx, record, settings.Target, "", format, width, height, data, similar.Duplicates)
 	}
 	return nil, err
 }
@@ -613,13 +613,13 @@ func (s *Settings) rejectsFile(format image.Format, width, height uint) (reason 
 
 // addToLibrary uploads an image for a sync or a decision, and puts it on the
 // board. It returns an image.DuplicateError if the user has to decide.
-func (s *Service) addToLibrary(ctx context.Context, record *Record, target Target, format image.Format, data []byte, notDuplicateOf []uint) (*image.ImageMetadata, error) {
+func (s *Service) addToLibrary(ctx context.Context, record *Record, target Target, name string, format image.Format, data []byte, notDuplicateOf []uint) (*image.ImageMetadata, error) {
 	tags, err := s.sources.existingTags(ctx, target.Tags)
 	if err != nil {
 		return nil, err
 	}
 	img, _, err := s.save(ctx, record, image.UploadRequest{
-		Tags: tags, Visibility: target.Visibility, Synced: true, NotDuplicateOf: notDuplicateOf,
+		Name: name, Tags: tags, Visibility: target.Visibility, Synced: record.Automatic, NotDuplicateOf: notDuplicateOf,
 	}, format, data)
 	if err != nil {
 		return nil, err
