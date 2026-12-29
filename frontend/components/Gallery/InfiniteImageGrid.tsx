@@ -1,12 +1,15 @@
 "use client";
 
-import { MouseEvent, ReactNode, Ref } from "react";
+import { MouseEvent, ReactNode, Ref, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ImageMetadata } from "@/lib/api/generated/model";
 import GalleryImageGrid from "./GalleryImageGrid";
+import UploadPreviewCard from "./UploadPreviewCard";
 import DragDropZone from "@/components/UploadImage/DragDropZone";
 import useFastUpload from "@/hooks/useFastUpload";
 import usePreUpload from "@/hooks/usePreUpload";
+import useUploadPreviews, { discardPreviews } from "@/hooks/useUploadPreviews";
+import { useShallow } from "zustand/react/shallow";
 import { UploadIntent } from "@/lib/image/uploadIntent";
 import { imagePath } from "@/lib/image/imagePath";
 import { useTranslations } from "@/contexts/LocaleContext";
@@ -47,6 +50,13 @@ export default function InfiniteImageGrid({
     const queueFiles = usePreUpload();
     const uploadNow = useFastUpload();
     const router = useRouter();
+    const place = `${selectionScope} ${JSON.stringify(dropIntent ?? {})}`;
+    const previews = useUploadPreviews(useShallow((state) => state.previews.filter((preview) => preview.place === place)));
+    const isShown = ({ imageId, hash }: { imageId?: number; hash?: string }) => images.some((image) => image.id === imageId || image.hash === hash);
+    useEffect(() => {
+        discardPreviews(previews.filter(isShown).map(({ id }) => id));
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- isShown only depends on images.
+    }, [images, previews]);
     const openPage = (image: ImageMetadata) => router.push(imagePath(image));
     const onContextMenu = (event: MouseEvent) => {
         // The menu of the browser is still there with Shift, the menu key or a long press.
@@ -59,7 +69,7 @@ export default function InfiniteImageGrid({
     };
     return (
         <DragDropZone
-            onFilesDropped={(files, fast) => void (fast ? uploadNow : queueFiles)(files, dropIntent)}
+            onFilesDropped={(files, fast) => void (fast ? uploadNow(files, dropIntent, place) : queueFiles(files, dropIntent))}
             onImagesDropped={onImagesDropped}
             className="min-h-full"
             label={
@@ -71,6 +81,9 @@ export default function InfiniteImageGrid({
             <div onContextMenu={onContextMenu}>
                 <GalleryImageGrid
                     gridRef={gridRef}
+                    leading={previews.filter((preview) => !isShown(preview)).map((preview) => ({
+                        key: preview.id, ratio: preview.ratio, item: <UploadPreviewCard preview={preview} />,
+                    }))}
                     images={images}
                     renderAction={renderAction}
                     onImageClick={openPage}
@@ -82,7 +95,7 @@ export default function InfiniteImageGrid({
             <div role={error ? "alert" : "status"} className="flex justify-center items-center px-4 h-16 text-muted-foreground text-center">
                 {error ? <p className="text-red-500 truncate">{error} <button type="button" onClick={retry} className="underline">{t("common.retry")}</button></p>
                     : loading ? t("common.loading")
-                    : images.length === 0 && emptyMessage}
+                    : images.length === 0 && previews.length === 0 && emptyMessage}
             </div>
             {!reachedEnd && !error && <div ref={sentinelRef} className="h-1" />}
         </DragDropZone>

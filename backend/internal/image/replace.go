@@ -6,6 +6,7 @@ import (
 	"log"
 
 	"server/internal/errors"
+	"server/internal/image/thumbnail"
 
 	"gorm.io/gorm"
 )
@@ -38,11 +39,16 @@ func (s *imageService) Replace(ctx context.Context, userID, imageID uint, format
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", errors.ErrUnsupportedFormat, err)
 	}
+	thumbnailed := async(func() ([]byte, error) { return thumbnail.GenerateThumbnail(data, format.String()) })
 	perceptualHash, err := PerceptualHash(data)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", errors.ErrUnsupportedFormat, err)
 	}
-	if err := s.objects.UploadImage(ctx, hash, format, data); err != nil {
+	thumb, err := thumbnailed()
+	if err != nil {
+		return nil, fmt.Errorf("error generating thumbnail: %w", err)
+	}
+	if err := s.objects.UploadImage(ctx, hash, format, data, thumb); err != nil {
 		return nil, fmt.Errorf("error uploading image: %w", err)
 	}
 

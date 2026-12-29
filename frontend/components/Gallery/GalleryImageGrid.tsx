@@ -16,9 +16,11 @@ interface Props {
     /** For images that are not uploaded. */
     getExternalSrc?: (image: ImageMetadata) => string;
     gridRef?: Ref<HTMLDivElement>;
+    /** Shown before the images. They cannot be selected. */
+    leading?: MasonryItem[];
 }
 
-export default function GalleryImageGrid({ images, getKey, renderAction, onImageClick, dragSourceBoardId, selectionScope, getExternalSrc, gridRef }: Props) {
+export default function GalleryImageGrid({ images, getKey, renderAction, onImageClick, dragSourceBoardId, selectionScope, getExternalSrc, gridRef, leading = [] }: Props) {
     // Cards get functions that stay the same, so that they are only drawn again
     // when something about their image changed.
     const latest = useRef(onImageClick);
@@ -33,6 +35,6 @@ export default function GalleryImageGrid({ images, getKey, renderAction, onImage
     }));
 
     return <SelectionArea scope={selectionScope} gridRef={gridRef} className="flex justify-center p-4">
-        <Masonry items={masonryItems} colWidthPx={180} maxColWidthPx={320} minCols={2} />
+        <Masonry items={[...leading, ...masonryItems]} colWidthPx={180} maxColWidthPx={320} minCols={2} />
     </SelectionArea>;
 }

@@ -3,9 +3,12 @@ package embeddings
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
+	"sync"
 )
 
 // maxTextCandidates bounds how many images one text query can rank.
@@ -73,6 +76,17 @@ func (e *embeddingsService) SearchIDs(ctx context.Context, text string) ([]uint,
 }
 
 func (e *embeddingsService) NearestImages(ctx context.Context, data []byte, limit int) ([]uint, error) {
+	// The found images are compared next. Asking about the image itself lets the
+	// service prepare that while the model runs. It is only a head start.
+	var ready sync.WaitGroup
+	ready.Go(func() {
+		_, _ = e.client.Compare(ctx, data, []CompareCandidate{{
+			Hash: fmt.Sprintf("%x", sha256.Sum256(data)),
+			Load: func(context.Context) ([]byte, error) { return nil, errors.New("only prepared") },
+		}})
+	})
+	defer ready.Wait()
+
 	vector, err := e.EmbedImage(ctx, data)
 	if err != nil {
 		return nil, err

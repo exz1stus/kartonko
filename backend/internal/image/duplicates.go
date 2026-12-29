@@ -78,6 +78,9 @@ func NewDuplicateFinder(images ImageRepository, objects ObjectService, embedding
 }
 
 func (f *duplicateFinder) Find(ctx context.Context, data []byte) ([]Duplicate, error) {
+	nearest := async(func() ([]uint, error) {
+		return f.embeddings.NearestImages(ctx, data, maxVectorCandidates*foreignVectors)
+	})
 	hash, err := PerceptualHash(data)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", errors.ErrUnsupportedFormat, err)
@@ -88,7 +91,7 @@ func (f *duplicateFinder) Find(ctx context.Context, data []byte) ([]Duplicate, e
 	}
 
 	ids := slices.Concat(near, pending)
-	vectorIDs, err := f.embeddings.NearestImages(ctx, data, maxVectorCandidates*foreignVectors)
+	vectorIDs, err := nearest()
 	if err != nil {
 		// Uploads must not depend on the embedding service being up.
 		log.Printf("duplicate check without embeddings: %v", err)

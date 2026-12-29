@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { getStreamImageChangesUrl } from "@/lib/api/generated/client";
+import { imagesUploadedEvent } from "@/lib/image/uploadedImages";
 import { liveEvents } from "@/lib/liveEvents";
 
 /** Many images are often uploaded together. */
@@ -22,6 +23,12 @@ export default function useImageChanges(onChange: () => void, enabled: boolean) 
                 latest.current();
             }, WAIT_MS * (1 + Math.random()));
         };
+        const uploaded = () => {
+            clearTimeout(timer);
+            timer = undefined;
+            latest.current();
+        };
+        window.addEventListener(imagesUploadedEvent, uploaded);
         let connected = false;
         const stop = liveEvents(`/api${getStreamImageChangesUrl()}`, (events) => {
             events.addEventListener("change", changed);
@@ -33,6 +40,7 @@ export default function useImageChanges(onChange: () => void, enabled: boolean) 
         });
         return () => {
             stop();
+            window.removeEventListener(imagesUploadedEvent, uploaded);
             clearTimeout(timer);
         };
     }, [enabled]);

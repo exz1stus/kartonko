@@ -100,7 +100,7 @@ func TestUpload_Success(t *testing.T) {
 
 	objectsService := imageMocks.NewMockObjectService(t)
 	objectsService.EXPECT().
-		UploadImage(mock.Anything, hash, format, data).
+		UploadImage(mock.Anything, hash, format, data, mock.Anything).
 		Return(nil).Once()
 
 	enqueued := uint(0)

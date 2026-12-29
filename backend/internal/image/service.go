@@ -8,6 +8,7 @@ import (
 	"server/internal/api/transaction"
 	embeddingspkg "server/internal/embedding"
 	"server/internal/errors"
+	"server/internal/image/thumbnail"
 	"server/internal/log"
 	"server/internal/processing"
 	"server/internal/tag"
@@ -414,17 +415,25 @@ func (s *imageService) Upload(ctx context.Context, userID uint, req UploadReques
 		return nil, err
 	}
 
+	// Big files take long to read, so this does not wait for the search.
+	hashed := async(func() (int64, error) { return PerceptualHash(data) })
+	thumbnailed := async(func() ([]byte, error) { return thumbnail.GenerateThumbnail(data, format.String()) })
 	if err := s.rejectDuplicates(ctx, data, req.NotDuplicateOf); err != nil {
 		return nil, err
 	}
-	perceptualHash, err := PerceptualHash(data)
+	perceptualHash, err := hashed()
 	if err != nil {
 		return nil, fmt.Errorf("error hashing image: %w", err)
 	}
 	img.PerceptualHash = &perceptualHash
 	img.FileSize = int64(len(data))
 
-	if err := s.objects.UploadImage(ctx, img.Hash, format, data); err != nil {
+	thumb, err := thumbnailed()
+	if err != nil {
+		return nil, fmt.Errorf("error generating thumbnail: %w", err)
+	}
+
+	if err := s.objects.UploadImage(ctx, img.Hash, format, data, thumb); err != nil {
 		return nil, fmt.Errorf("error uploading image: %w", err)
 	}
 

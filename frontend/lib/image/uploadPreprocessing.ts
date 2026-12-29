@@ -45,7 +45,7 @@ export async function checkForHashes(
     onProgress: (completed: number) => void,
     /** Images that others share by link do not count, because the user should not learn of them. */
     userId?: number,
-): Promise<{ ready: File[]; existing: ImageMetadata[] }> {
+): Promise<{ ready: File[]; existing: ImageMetadata[]; hashes: Map<File, string> }> {
     let completed = 0;
 
     const tasks = files.map((file) =>
@@ -75,6 +75,7 @@ export async function checkForHashes(
     }).map((result) => result.file);
     return {
         ready,
+        hashes: new Map(results.map(({ file, hash }) => [file, hash])),
         existing: results.map((result) => result.existing).filter((image): image is ImageMetadata => image !== null),
     };
 }

@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { hasDialog, isTyping } from "@/lib/keys";
 import { ImageDuplicate } from "@/lib/api/generated/model";
 import { takeBatch } from "@/lib/image/uploadBatches";
+import { uploadChecksDone } from "@/lib/image/uploadChecks";
 import { ImageBatchUploadRequest, createUploadSession, uploadImageBatch } from "@/lib/image/upload";
 import VisibilitySelect from "@/components/VisibilitySelect";
 import { saveOrigin } from "@/lib/image/fileOrigins";
@@ -218,7 +219,7 @@ const UploadPage = () => {
                 )
                     continue;
                 try {
-                    await runUploadAction(action, item.uploadedImageId);
+                    await runUploadAction(action, [item.uploadedImageId]);
                     useUploadStore
                         .getState()
                         .markActionComplete(item.id, key);
@@ -258,6 +259,11 @@ const UploadPage = () => {
         setLoading(true);
         const toastId = toast.loading(t("upload.prepare"));
         try {
+            await uploadChecksDone();
+            if (useUploadStore.getState().items.length === 0) {
+                toast.dismiss(toastId);
+                return;
+            }
             // The server accepts images without a name, but people have to give one.
             const notUploaded = useUploadStore
                 .getState()

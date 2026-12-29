@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"server/internal/image/thumbnail"
 	"server/internal/storage"
 )
 
@@ -21,7 +20,7 @@ type ObjectService interface {
 	// DeleteImageObjects deletes a file, unless an image still has it. Several
 	// users can have the same one.
 	DeleteImageObjects(ctx context.Context, hash string, format string) error
-	UploadImage(ctx context.Context, hash string, format Format, data []byte) error
+	UploadImage(ctx context.Context, hash string, format Format, data, thumb []byte) error
 }
 
 type objectService struct {
@@ -112,19 +111,14 @@ func (s *objectService) DeleteImageObjects(ctx context.Context, hash string, for
 	return nil
 }
 
-func (s *objectService) UploadImage(ctx context.Context, hash string, format Format, data []byte) error {
-	thumb, err := thumbnail.GenerateThumbnail(data, format.String())
-	if err != nil {
-		return fmt.Errorf("error generating thumbnail: %w", err)
-	}
-
+func (s *objectService) UploadImage(ctx context.Context, hash string, format Format, data, thumb []byte) error {
 	imageKey := storage.ImageKey(hash, format.String())
-	if err = s.storage.Upload(ctx, imageKey, bytes.NewReader(data), format.MIMEType()); err != nil {
+	if err := s.storage.Upload(ctx, imageKey, bytes.NewReader(data), format.MIMEType()); err != nil {
 		return fmt.Errorf("error uploading image: %w", err)
 	}
 
 	thumbKey := storage.ThumbnailKey(hash, format.String())
-	if err = s.storage.Upload(ctx, thumbKey, bytes.NewReader(thumb), format.MIMEType()); err != nil {
+	if err := s.storage.Upload(ctx, thumbKey, bytes.NewReader(thumb), format.MIMEType()); err != nil {
 		_ = s.storage.Delete(ctx, imageKey)
 		return fmt.Errorf("error uploading thumbnail: %w", err)
 	}

@@ -591,16 +591,16 @@ func (_c *MockObjectService_GetRawThumbnailByHash_Call) RunAndReturn(run func(ct
 }
 
 // UploadImage provides a mock function for the type MockObjectService
-func (_mock *MockObjectService) UploadImage(ctx context.Context, hash string, format image.Format, data []byte) error {
-	ret := _mock.Called(ctx, hash, format, data)
+func (_mock *MockObjectService) UploadImage(ctx context.Context, hash string, format image.Format, data []byte, thumb []byte) error {
+	ret := _mock.Called(ctx, hash, format, data, thumb)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UploadImage")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, image.Format, []byte) error); ok {
-		r0 = returnFunc(ctx, hash, format, data)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, image.Format, []byte, []byte) error); ok {
+		r0 = returnFunc(ctx, hash, format, data, thumb)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -617,11 +617,12 @@ type MockObjectService_UploadImage_Call struct {
 //   - hash string
 //   - format image.Format
 //   - data []byte
-func (_e *MockObjectService_Expecter) UploadImage(ctx any, hash any, format any, data any) *MockObjectService_UploadImage_Call {
-	return &MockObjectService_UploadImage_Call{Call: _e.mock.On("UploadImage", ctx, hash, format, data)}
+//   - thumb []byte
+func (_e *MockObjectService_Expecter) UploadImage(ctx any, hash any, format any, data any, thumb any) *MockObjectService_UploadImage_Call {
+	return &MockObjectService_UploadImage_Call{Call: _e.mock.On("UploadImage", ctx, hash, format, data, thumb)}
 }
 
-func (_c *MockObjectService_UploadImage_Call) Run(run func(ctx context.Context, hash string, format image.Format, data []byte)) *MockObjectService_UploadImage_Call {
+func (_c *MockObjectService_UploadImage_Call) Run(run func(ctx context.Context, hash string, format image.Format, data []byte, thumb []byte)) *MockObjectService_UploadImage_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -639,11 +640,16 @@ func (_c *MockObjectService_UploadImage_Call) Run(run func(ctx context.Context, 
 		if args[3] != nil {
 			arg3 = args[3].([]byte)
 		}
+		var arg4 []byte
+		if args[4] != nil {
+			arg4 = args[4].([]byte)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
 		)
 	})
 	return _c
@@ -654,7 +660,7 @@ func (_c *MockObjectService_UploadImage_Call) Return(err error) *MockObjectServi
 	return _c
 }
 
-func (_c *MockObjectService_UploadImage_Call) RunAndReturn(run func(ctx context.Context, hash string, format image.Format, data []byte) error) *MockObjectService_UploadImage_Call {
+func (_c *MockObjectService_UploadImage_Call) RunAndReturn(run func(ctx context.Context, hash string, format image.Format, data []byte, thumb []byte) error) *MockObjectService_UploadImage_Call {
 	_c.Call.Return(run)
 	return _c
 }

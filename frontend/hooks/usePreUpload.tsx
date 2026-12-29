@@ -12,6 +12,7 @@ import { UploadIntent } from "@/lib/image/uploadIntent";
 import { runUploadAction } from "@/lib/image/runUploadAction";
 import { mergeUploadActions } from "@/lib/image/uploadIntent";
 import { findDuplicates } from "@/lib/image/duplicates";
+import { trackUploadCheck } from "@/lib/image/uploadChecks";
 import { imagePath } from "@/lib/image/imagePath";
 import { ImageDuplicate } from "@/lib/api/generated/model";
 import { useAuth } from "@/contexts/AuthContext";
@@ -58,6 +59,22 @@ const usePreUpload = () => {
             }
             return;
         }
+        // The upload page opens at once. Files that turn out to be there already are
+        // taken off the queue again.
+        const early = !intent.background && !intent.stayOnPage;
+        const from = window.location.pathname + window.location.search;
+        const leaving = early && !pathname.startsWith("/upload");
+        if (early) {
+            addFiles(unique, effectiveIntent);
+            if (leaving) router.push("/upload");
+        }
+        const queuedItem = (file: File) => useUploadStore.getState().items.find((item) => item.file === file);
+        const takeOff = (files: File[]) => {
+            if (early) useUploadStore.getState().removeItems(files.flatMap((file) => queuedItem(file)?.id ?? []));
+        };
+        let checked = () => {};
+        if (early) trackUploadCheck(new Promise<void>((resolve) => { checked = resolve; }));
+
         const toastId = toast("Checking files...", {
             description: (
                 <ProgressBarToast value={0} currentName={unique[0].name} />
@@ -81,6 +98,7 @@ const usePreUpload = () => {
 
         try {
             const { ready: newFiles, existing } = await checkForHashes(unique, updateProgressBar, user?.id);
+            takeOff(unique.filter((file) => !newFiles.includes(file)));
 
             // Comparing images is slow, so several are only compared during the upload.
             const compareNow = newFiles.length === 1;
@@ -100,35 +118,49 @@ const usePreUpload = () => {
                 }
                 if (duplicates[0]?.certain) {
                     existing.push(duplicates[0].image);
+                    takeOff([file]);
                     continue;
                 }
                 if (duplicates.length > 0) {
                     if (!(await confirmDifferent(file, duplicates))) {
                         skipped++;
+                        takeOff([file]);
                         continue;
                     }
-                    notDuplicateOf.set(file, duplicates.map(({ image }) => image.id));
+                    const different = duplicates.map(({ image }) => image.id);
+                    notDuplicateOf.set(file, different);
+                    const item = queuedItem(file);
+                    if (item) useUploadStore.getState().allowSimilar(item.id, different);
                 }
                 readyFiles.push(file);
             }
 
-            for (const image of existing) {
-                for (const action of effectiveIntent.actions ?? []) {
-                    try {
-                        await runUploadAction(action, image.id);
-                    } catch (error) {
-                        toast.error(`Could not apply ${action.kind} to ${image.filename || `image #${image.id}`}: ${error instanceof Error ? error.message : "Unknown error"}`);
-                    }
+            for (const action of existing.length > 0 ? effectiveIntent.actions : []) {
+                try {
+                    await runUploadAction(action, existing.map(({ id }) => id));
+                } catch (error) {
+                    toast.error(`Could not add images to ${action.boardName}: ${error instanceof Error ? error.message : "Unknown error"}`);
                 }
             }
 
             if (existing.length > 0) {
                 toast.error(existing.length === 1 ? t("upload.alreadyExists") : t("upload.alreadyExistCount", { count: existing.length }));
-                if (files.length === 1 && !intent.stayOnPage && !intent.background) router.push(imagePath(existing[0]));
+                if (files.length === 1 && !intent.stayOnPage && !intent.background) {
+                    // Going back should not end on an empty upload page.
+                    if (leaving) router.replace(imagePath(existing[0]));
+                    else router.push(imagePath(existing[0]));
+                }
             }
             if (readyFiles.length === 0) {
                 if (skipped > 0) toast.message(t("upload.duplicatesSkipped"), { id: toastId, description: null, duration: 3000 });
                 else toast.dismiss(toastId);
+                const isEmpty = useUploadStore.getState().items.length === 0;
+                const opened = files.length === 1 && existing.length > 0;
+                if (leaving && isEmpty && !opened && window.location.pathname.startsWith("/upload")) router.replace(from);
+                return;
+            }
+            if (early) {
+                toast.dismiss(toastId);
                 return;
             }
 
@@ -144,7 +176,13 @@ const usePreUpload = () => {
                 router.push("/upload");
             }
         } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Could not check files", { id: toastId, duration: 4000 });
+            if (early) {
+                // The files are queued, and the server checks again during the upload.
+                console.error(error);
+                toast.dismiss(toastId);
+            } else toast.error(error instanceof Error ? error.message : "Could not check files", { id: toastId, duration: 4000 });
+        } finally {
+            checked();
         }
     };
 

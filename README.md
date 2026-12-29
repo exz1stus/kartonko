@@ -131,6 +131,9 @@ mkdir -p ~/Kartonko
 rclone mount kartonko: ~/Kartonko --vfs-cache-mode full --dir-cache-time 10s
 ```
 
+On the computer that runs the server, `webdav://localhost:3000/dav/` is much faster,
+because the requests do not go through the tunnel.
+
 New images are there when the folder is opened again or refreshed.
 
 | In the folder | In Kartonko |
