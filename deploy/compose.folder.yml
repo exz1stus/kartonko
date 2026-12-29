@@ -1,0 +1,38 @@
+# Only the images as a folder (WebDAV), for the Cloudflare tunnel on this machine.
+# It has the data of the other stacks and replaces them while it runs. Run it from
+# this directory, so that the project is called "deploy" and finds its volumes:
+#   docker compose -f compose.folder.yml up -d --build --wait --remove-orphans
+#
+# There is no worker on purpose: without the embedding API, it would give up on
+# new images. They wait, and are embedded when another stack runs again.
+services:
+    backend:
+        extends:
+            file: compose.yml
+            service: backend
+        # Without nginx, the tunnel comes straight here. 3000 is the address of the
+        # folder on this machine in the development stack, so it stays the same.
+        ports:
+            - "127.0.0.1:80:8080"
+            - "127.0.0.1:3000:8080"
+        # Looking for the missing service would delay every upload by seconds.
+        extra_hosts:
+            - "embeddings:127.0.0.1"
+
+    postgresql:
+        extends:
+            file: compose.yml
+            service: postgresql
+
+    garage:
+        extends:
+            file: compose.yml
+            service: garage
+
+volumes:
+    pgdata:
+    garagedata:
+
+networks:
+    app-network:
+        driver: bridge

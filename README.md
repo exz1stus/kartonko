@@ -15,6 +15,25 @@ nginx only listens on this machine. A Cloudflare tunnel passes `kartonko.lol`,
 The development stack has the same container names and volumes, so starting one
 replaces the other, and both work on the same data.
 
+## Only the folder
+
+`compose.folder.yml` runs just what [the folder](#library) needs: the backend,
+PostgreSQL and Garage, in about 100 MB of RAM. The same tunnel and data are used:
+
+```sh
+cd deploy
+docker compose -f compose.folder.yml up -d --build --wait --remove-orphans
+```
+
+`--remove-orphans` stops the rest of the other stack, which has port 80. To go back,
+start the other stack as usual. In the meantime:
+
+- There is no website, so create the folder password before switching.
+- The API stays reachable at `api.kartonko.lol`, and syncs from Discover go on.
+- New images are not found by what they show until the other stack has embedded them.
+- Similar images are only recognised by their perceptual hash, so fewer of them wait
+  in the inbox. Identical files are still found.
+
 # Image processing
 
 Uploads save image metadata and an embedding job together in PostgreSQL. The
