@@ -12,7 +12,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Install Python dependencies
 COPY pyproject.toml .
+# Where PyTorch comes from. https://download.pytorch.org/whl/cpu leaves out CUDA.
+ARG TORCH_INDEX=https://pypi.org/simple
 RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir --index-url "$TORCH_INDEX" --extra-index-url https://pypi.org/simple \
+        $(grep -oE '"torch(vision)?==[^"]+"' pyproject.toml | tr -d '"' | \
+            case "$TORCH_INDEX" in */cpu) sed 's/$/+cpu/' ;; *) cat ;; esac) && \
     pip install --no-cache-dir .
 
 # Runtime stage

@@ -2,6 +2,10 @@
 #   docker compose -f compose.yml -f compose.gpu.yml up -d --build --wait
 services:
     embeddings:
+        image: kartonko-embeddings-gpu
+        build:
+            args:
+                TORCH_INDEX: https://pypi.org/simple
         gpus: all
         environment:
             EMBEDDING_DEVICE: cuda

@@ -12,6 +12,33 @@ docker compose -f compose.yml -f compose.gpu.yml up -d --wait
 nginx only listens on this machine. A Cloudflare tunnel passes `kartonko.lol`,
 `www.kartonko.lol` and `api.kartonko.lol` to `http://localhost:80`.
 
+## Deploying
+
+`deploy/deploy.sh` builds the images of the current commit on your computer, pushes
+them to `ghcr.io/exz1stus/kartonko-*` and starts them on the server, which only
+downloads them. `deploy/deploy.sh 1a2b3c4d5e6f` starts an earlier build again. It does
+not undo database changes.
+
+Once, on your computer: `gh auth refresh -h github.com -s write:packages`. After the
+first push, make the four packages public in their settings on GitHub, so that the
+server can download them without a password.
+
+Once, for a new server:
+
+```sh
+ssh root@SERVER 'bash -s' < deploy/server-setup.sh
+scp deploy/.env root@SERVER:/opt/kartonko/deploy/.env
+```
+
+Set `DEPLOY_SERVER=root@ADDRESS` in the `deploy/.env` on your computer. Keep the address
+out of git, because the tunnel hides it.
+`API_ORIGIN`, `FRONTEND_ORIGIN`, `API_LOCAL` and `TURNSTILE_SITE_KEY` are built into the
+frontend from the `deploy/.env` on your computer. On a server with 4 GB of RAM, set
+`EMBEDDINGS_MEMORY=2500m` in its `.env`.
+
+Never run the same data on two machines at once: Telegram ends a session that is
+used from two addresses.
+
 The development stack has the same container names and volumes, so starting one
 replaces the other, and both work on the same data.
 

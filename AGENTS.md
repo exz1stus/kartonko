@@ -68,7 +68,8 @@ with the change.
 
 ## Rules
 
-- **Pushing to `main` deploys to production.** Work on `dev` or a branch from it.
+- **`deploy/deploy.sh` deploys to production.** Run it only when asked. Pushing does
+  not deploy. Work on `dev` or a branch from it.
 - `deploy/.env` holds secrets: never commit or print it. New variables go into
   `deploy/template.env` and both `compose.yml` and `compose.dev.yml`.
 - User-facing text goes into all of `frontend/messages/{en,mk,rue}.json`.

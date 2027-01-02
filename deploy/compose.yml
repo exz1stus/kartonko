@@ -1,5 +1,6 @@
-# Production. Run it from this directory, so that the project is called "deploy"
-# and finds its volumes:
+# Production. deploy.sh builds the images on your computer and starts them on the
+# server. To run it on this machine instead, from this directory, so that the
+# project is called "deploy" and finds its volumes:
 #   docker compose -f compose.yml up -d --build --wait
 # With an NVIDIA GPU, add "-f compose.gpu.yml" after compose.yml.
 
@@ -31,8 +32,7 @@ x-backend-env: &backend-env
 services:
     backend:
         <<: *service
-        # Not the names of the development images, which would be replaced.
-        image: kartonko-backend
+        image: ghcr.io/exz1stus/kartonko-backend:${TAG:-latest}
         build: ../backend
         container_name: backend
         environment:
@@ -68,7 +68,7 @@ services:
 
     worker:
         <<: *service
-        image: kartonko-backend
+        image: ghcr.io/exz1stus/kartonko-backend:${TAG:-latest}
         container_name: worker
         command: ["./worker"]
         environment: *backend-env
@@ -78,7 +78,7 @@ services:
 
     frontend:
         <<: *service
-        image: kartonko-frontend
+        image: ghcr.io/exz1stus/kartonko-frontend:${TAG:-latest}
         build:
             context: ../frontend
             # These become part of the pages, so changing them needs a build.
@@ -106,7 +106,7 @@ services:
 
     tgbot:
         <<: *service
-        image: kartonko-tgbot
+        image: ghcr.io/exz1stus/kartonko-tgbot:${TAG:-latest}
         build: ../tgbot
         container_name: tgbot
         environment:
@@ -120,9 +120,15 @@ services:
     # Search and new images wait for it, everything else works without it.
     embeddings:
         <<: *service
-        image: kartonko-embeddings
-        build: ../embeddings
+        image: ghcr.io/exz1stus/kartonko-embeddings:${TAG:-latest}
+        build:
+            context: ../embeddings
+            # Without CUDA, which takes several GB. compose.gpu.yml adds it back.
+            args:
+                TORCH_INDEX: https://download.pytorch.org/whl/cpu
         container_name: embeddings
+        # On a small server, e.g. 2500m: it swaps instead of the other services.
+        mem_limit: ${EMBEDDINGS_MEMORY:-0}
         environment:
             EMBEDDINGS_PORT: ${EMBEDDINGS_PORT}
             EMBEDDING_DEVICE: cpu
