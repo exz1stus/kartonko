@@ -39,6 +39,10 @@ frontend from the `deploy/.env` on your computer. On a server with 4 GB of RAM, 
 Never run the same data on two machines at once: Telegram ends a session that is
 used from two addresses.
 
+The Cloudflare tunnel runs on the server as the `cloudflared` service, with its settings
+in `/etc/cloudflared`. Do not run the same tunnel anywhere else: Cloudflare would send
+some of the visitors there.
+
 The development stack has the same container names and volumes, so starting one
 replaces the other, and both work on the same data.
 
