@@ -372,8 +372,9 @@ func (s *imageService) DeleteByName(ctx context.Context, userID uint, name strin
 	return s.Delete(ctx, userID, img.ID)
 }
 
-func (s *imageService) validateNewImage(ctx context.Context, img *ImageMetadata) error {
-	exists, err := s.images.ExistsByHash(ctx, img.UserID, img.Hash)
+// validateNewImage fails if the user already has an image with this file or name.
+func validateNewImage(ctx context.Context, images ImageRepository, img *ImageMetadata) error {
+	exists, err := images.ExistsByHash(ctx, img.UserID, img.Hash)
 	if err != nil {
 		return fmt.Errorf("check duplicate hash: %w", err)
 	}
@@ -384,7 +385,7 @@ func (s *imageService) validateNewImage(ctx context.Context, img *ImageMetadata)
 	if img.Filename == "" {
 		return nil
 	}
-	exists, err = s.images.ExistsByName(ctx, img.UserID, img.Filename)
+	exists, err = images.ExistsByName(ctx, img.UserID, img.Filename)
 	if err != nil {
 		return fmt.Errorf("check duplicate name: %w", err)
 	}
@@ -411,7 +412,7 @@ func (s *imageService) Upload(ctx context.Context, userID uint, req UploadReques
 	img := ConstructImageMetadata(strings.TrimSpace(req.Name), HashBytes(data), req.Tags, format, imgWidth, imgHeight, userID, visibility)
 	img.Synced = req.Synced
 
-	if err := s.validateNewImage(ctx, img); err != nil {
+	if err := validateNewImage(ctx, s.images, img); err != nil {
 		return nil, err
 	}
 
@@ -438,12 +439,24 @@ func (s *imageService) Upload(ctx context.Context, userID uint, req UploadReques
 	}
 
 	if err := s.transactions.Within(ctx, func(tx *gorm.DB) error {
-		if tx != nil && !img.Synced {
-			if err := enforceUploadRate(tx, userID); err != nil {
+		if tx != nil {
+			uploader, err := lockUploader(tx, userID)
+			if err != nil {
 				return err
+			}
+			if !img.Synced {
+				if err := enforceUploadRate(tx, uploader); err != nil {
+					return err
+				}
 			}
 		}
 		imgRepoTx := s.images.WithTx(tx)
+
+		// The search for duplicates takes long, so the same image may have been
+		// saved by another request since the first check.
+		if err := validateNewImage(ctx, imgRepoTx, img); err != nil {
+			return err
+		}
 
 		// Save tags from upload metadata before clearing
 		tagsToAttach := img.Tags
@@ -476,17 +489,22 @@ func (s *imageService) Upload(ctx context.Context, userID uint, req UploadReques
 	return img, nil
 }
 
-func enforceUploadRate(tx *gorm.DB, userID uint) error {
+// lockUploader makes the uploads of a user save one after another.
+func lockUploader(tx *gorm.DB, userID uint) (*userpkg.User, error) {
 	var uploader userpkg.User
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&uploader, userID).Error; err != nil {
-		return err
+		return nil, err
 	}
+	return &uploader, nil
+}
+
+func enforceUploadRate(tx *gorm.DB, uploader *userpkg.User) error {
 	if uploader.IsModerator() {
 		return nil
 	}
 	var count int64
 	if err := tx.Unscoped().Model(&ImageMetadata{}).
-		Where("user_id = ? AND NOT synced AND created_at >= ?", userID, time.Now().Add(-time.Hour)).
+		Where("user_id = ? AND NOT synced AND created_at >= ?", uploader.ID, time.Now().Add(-time.Hour)).
 		Count(&count).Error; err != nil {
 		return err
 	}

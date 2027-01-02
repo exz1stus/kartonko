@@ -22,16 +22,16 @@ func TestEnforceUploadRate(t *testing.T) {
 	moderator := user.User{Username: "moderator", Privilege: user.Moderator}
 	require.NoError(t, db.Create(&regular).Error)
 	require.NoError(t, db.Create(&moderator).Error)
-	require.NoError(t, enforceUploadRate(db, regular.ID))
+	require.NoError(t, enforceUploadRate(db, &regular))
 	for i := 0; i < 49; i++ {
 		require.NoError(t, db.Exec("INSERT INTO image_metadata (user_id, created_at) VALUES (?, ?)", regular.ID, time.Now()).Error)
 	}
 	require.NoError(t, db.Exec("INSERT INTO image_metadata (user_id, created_at, deleted_at) VALUES (?, ?, ?)", regular.ID, time.Now(), time.Now()).Error)
-	require.ErrorIs(t, enforceUploadRate(db, regular.ID), apperrors.ErrUploadRateLimited)
+	require.ErrorIs(t, enforceUploadRate(db, &regular), apperrors.ErrUploadRateLimited)
 	for i := 0; i < 50; i++ {
 		require.NoError(t, db.Exec("INSERT INTO image_metadata (user_id, created_at) VALUES (?, ?)", moderator.ID, time.Now()).Error)
 	}
-	require.NoError(t, enforceUploadRate(db, moderator.ID))
+	require.NoError(t, enforceUploadRate(db, &moderator))
 	require.NoError(t, db.Exec("UPDATE image_metadata SET created_at = ? WHERE id = 1", time.Now().Add(-2*time.Hour)).Error)
-	require.NoError(t, enforceUploadRate(db, regular.ID))
+	require.NoError(t, enforceUploadRate(db, &regular))
 }

@@ -20,6 +20,9 @@ type MockEmbeddingsClient struct {
 	// Score of every candidate in Compare
 	compareScore float64
 
+	// Runs at the start of Embed
+	onEmbed func()
+
 	// Error to return on next call
 	err error
 
@@ -44,6 +47,12 @@ func (m *MockEmbeddingsClient) SetError(err error) {
 	m.err = err
 }
 
+func (m *MockEmbeddingsClient) SetOnEmbed(hook func()) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.onEmbed = hook
+}
+
 func (m *MockEmbeddingsClient) SetSearchResults(results []SearchResult) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -51,6 +60,13 @@ func (m *MockEmbeddingsClient) SetSearchResults(results []SearchResult) {
 }
 
 func (m *MockEmbeddingsClient) Embed(ctx context.Context, file io.Reader) (*EmbedResponse, error) {
+	m.mu.RLock()
+	hook := m.onEmbed
+	m.mu.RUnlock()
+	if hook != nil {
+		hook()
+	}
+
 	m.mu.Lock()
 	defer m.mu.Unlock()
 

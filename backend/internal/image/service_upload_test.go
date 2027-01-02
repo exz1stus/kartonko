@@ -82,6 +82,8 @@ func TestUpload_Success(t *testing.T) {
 		WithTx((*gorm.DB)(nil)).
 		Return(txRepo).Once()
 
+	txRepo.EXPECT().ExistsByHash(mock.Anything, uint(1), hash).Return(false, nil).Once()
+	txRepo.EXPECT().ExistsByName(mock.Anything, uint(1), name).Return(false, nil).Once()
 	txRepo.EXPECT().
 		Create(mock.Anything, mock.AnythingOfType("*image.ImageMetadata")).
 		RunAndReturn(func(ctx context.Context, actual *image.ImageMetadata) error {

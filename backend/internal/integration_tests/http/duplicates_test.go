@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	imgapi "server/internal/api/image"
@@ -53,6 +54,33 @@ func TestUploadDuplicates(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Both uploads pass the first check before either of them is saved.
+func TestUploadSameImageTwiceAtOnce(t *testing.T) {
+	ctx, cleanup := setupContext(t)
+	defer cleanup()
+
+	var searching sync.WaitGroup
+	searching.Add(2)
+	ctx.Embeddings.SetOnEmbed(func() {
+		searching.Done()
+		searching.Wait()
+	})
+
+	content := testutil.MakeUniqueTestPNG(t, 10, 10, 5)
+	codes := make([]int, 2)
+	var uploads sync.WaitGroup
+	for i := range codes {
+		uploads.Go(func() {
+			codes[i] = ctx.UploadImage(imgapi.ImagePostRequest{Name: "zesty"}, image.FormatPNG.MIMEType(), content, 1).Code
+		})
+	}
+	uploads.Wait()
+
+	require.ElementsMatch(t, []int{http.StatusCreated, http.StatusBadRequest}, codes)
+	ctx.AssertImageCount(1)
+	ctx.AssertStorageCount(2) // The rejected upload leaves the file and its thumbnail alone.
 }
 
 func TestUploadBatchReportsDuplicates(t *testing.T) {
