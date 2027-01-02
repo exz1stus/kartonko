@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"testing"
 	"time"
 
+	apperrors "server/internal/errors"
 	"server/internal/processing"
 
 	"github.com/glebarez/sqlite"
@@ -25,10 +27,19 @@ type embedder struct {
 	id   uint
 	data []byte
 	err  error
+
+	removed []uint
 }
 
 func (e *embedder) Upsert(_ context.Context, id uint, data []byte) error {
 	e.id, e.data = id, data
+	return e.err
+}
+
+func (e *embedder) Delete(_ context.Context, id uint) error {
+	if e.err == nil {
+		e.removed = append(e.removed, id)
+	}
 	return e.err
 }
 
@@ -98,15 +109,51 @@ func TestWorkerRetriesFailedJobAndRecovers(t *testing.T) {
 	require.Equal(t, processing.Ready, status)
 }
 
-func TestCancelledJobIsNotProcessed(t *testing.T) {
+func TestJobsWaitWhileEmbeddingsAreOffline(t *testing.T) {
+	db := testDB(t)
+	queue := processing.GormQueue{}
+	require.NoError(t, db.Exec("INSERT INTO image_metadata (id, embedding_status) VALUES (50, 'pending'), (51, 'pending')").Error)
+	require.NoError(t, queue.Enqueue(db, 50))
+	require.NoError(t, queue.Enqueue(db, 51))
+	require.NoError(t, queue.Remove(db, []uint{52}))
+	emb := &embedder{err: fmt.Errorf("embed: %w", apperrors.ErrEmbeddingsOffline)}
+	worker := processing.NewWorker(db, imageSource{data: []byte("image")}, emb)
+
+	for range 10 {
+		_, err := worker.RunOne(context.Background())
+		require.ErrorIs(t, err, apperrors.ErrEmbeddingsOffline)
+	}
+	var untouched int64
+	require.NoError(t, db.Model(&processing.Job{}).
+		Where("status = ? AND attempts = 0 AND available_at <= ?", processing.Pending, time.Now()).Count(&untouched).Error)
+	require.Equal(t, int64(3), untouched)
+
+	// All of them are due at once when the embeddings are back.
+	emb.err = nil
+	for range 3 {
+		worked, err := worker.RunOne(context.Background())
+		require.NoError(t, err)
+		require.True(t, worked)
+	}
+	worked, err := worker.RunOne(context.Background())
+	require.NoError(t, err)
+	require.False(t, worked)
+	require.Equal(t, []uint{52}, emb.removed)
+	var ready int64
+	require.NoError(t, db.Table("image_metadata").Where("embedding_status = ?", processing.Ready).Count(&ready).Error)
+	require.Equal(t, int64(2), ready)
+}
+
+func TestRemovedImageIsNotEmbedded(t *testing.T) {
 	db := testDB(t)
 	require.NoError(t, (processing.GormQueue{}).Enqueue(db, 44))
-	require.NoError(t, (processing.GormQueue{}).Cancel(db, []uint{44}))
+	require.NoError(t, (processing.GormQueue{}).Remove(db, []uint{44}))
 	emb := &embedder{}
 	worked, err := processing.NewWorker(db, imageSource{data: []byte("image")}, emb).RunOne(context.Background())
 	require.NoError(t, err)
-	require.False(t, worked)
+	require.True(t, worked)
 	require.Zero(t, emb.id)
+	require.Equal(t, []uint{44}, emb.removed)
 }
 
 func TestRequeueRunsFinishedJobAgain(t *testing.T) {

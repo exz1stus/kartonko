@@ -4,29 +4,63 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	stderrors "errors"
 	"fmt"
 	"io"
+	"log"
 	"maps"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"server/internal/errors"
 	"slices"
+	"sync/atomic"
 	"time"
+)
+
+const (
+	// The service is on the same network, so it answers at once or not at all.
+	connectTimeout = 2 * time.Second
+	// offlinePause is how long requests fail at once after one that could not connect.
+	offlinePause = 10 * time.Second
 )
 
 type httpEmbeddingClient struct {
 	baseURL string
 	client  *http.Client
+
+	offline      atomic.Bool
+	offlineUntil atomic.Int64 // Unix time in nanoseconds.
+}
+
+// unreachable tells whether a request never got to the service. One that takes
+// too long or breaks off did, and may be the fault of the image.
+func unreachable(err error) bool {
+	var failure *net.OpError
+	return stderrors.As(err, &failure) && failure.Op == "dial"
 }
 
 func (e *httpEmbeddingClient) do(req *http.Request, out any) error {
+	if time.Now().UnixNano() < e.offlineUntil.Load() {
+		return errors.ErrEmbeddingsOffline
+	}
 	res, err := e.client.Do(req)
 	if err != nil {
+		if unreachable(err) && req.Context().Err() == nil {
+			e.offlineUntil.Store(time.Now().Add(offlinePause).UnixNano())
+			if !e.offline.Swap(true) {
+				log.Printf("embeddings are offline: %v", err)
+			}
+			return errors.ErrEmbeddingsOffline
+		}
 		return fmt.Errorf("request failed: %w", err)
 	}
 	defer res.Body.Close()
+	if e.offline.Swap(false) {
+		log.Print("embeddings are online again")
+	}
 
 	if res.StatusCode == http.StatusNotFound {
 		return fmt.Errorf("embedding %w", errors.ErrNotFound)
@@ -330,10 +364,13 @@ func NewHTTPEmbeddingClientWithTimeout(timeout time.Duration) EmbeddingsClient {
 	if baseURL == "" {
 		baseURL = fmt.Sprintf("http://embeddings:%s/api/v1", os.Getenv("EMBEDDINGS_PORT"))
 	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DialContext = (&net.Dialer{Timeout: connectTimeout}).DialContext
 	return &httpEmbeddingClient{
 		baseURL: baseURL,
 		client: &http.Client{
-			Timeout: timeout,
+			Transport: transport,
+			Timeout:   timeout,
 		},
 	}
 }

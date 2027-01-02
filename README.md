@@ -81,6 +81,12 @@ cd deploy
 docker compose -f compose.dev.yml -f compose.cpu.yml up -d
 ```
 
+The embedding API can be switched off (`docker compose stop embeddings qdrant`).
+Embedding jobs then wait, and the worker does all of them when it is back. Names, tags
+and filters still work, `semantic:` and similar images are refused, and duplicates are
+only found by their perceptual hash. The reasons are in
+`docs/decisions/2027-01-02-embeddings-offline.md`.
+
 Both Compose files run the embedding API and Qdrant. For an embedding API outside the Compose network, set `EMBEDDINGS_URL` to its base URL
 including `/api/v1` for both the backend and worker. The default is
 `http://embeddings:${EMBEDDINGS_PORT}/api/v1`.

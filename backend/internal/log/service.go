@@ -37,9 +37,6 @@ type logService struct {
 	objects interface {
 		DeleteImageObjects(context.Context, string, string) error
 	}
-	embeddings interface {
-		Delete(context.Context, uint) error
-	}
 }
 
 func NewLogService(
@@ -48,11 +45,8 @@ func NewLogService(
 	objects interface {
 		DeleteImageObjects(context.Context, string, string) error
 	},
-	embeddings interface {
-		Delete(context.Context, uint) error
-	},
 ) LogService {
-	return &logService{logs: logs, db: db, objects: objects, embeddings: embeddings}
+	return &logService{logs: logs, db: db, objects: objects}
 }
 
 func (s *logService) Log(
@@ -191,7 +185,7 @@ func (s *logService) Revert(entryID, actorID uint) (EntryResponse, error) {
 			return apperrors.ErrBadRequest
 		}
 		if imageAction {
-			if err := (processing.GormQueue{}).Cancel(tx, []uint{entry.AffectedObjID}); err != nil {
+			if err := (processing.GormQueue{}).Remove(tx, []uint{entry.AffectedObjID}); err != nil {
 				return err
 			}
 			var err error
@@ -238,9 +232,6 @@ func (s *logService) Revert(entryID, actorID uint) (EntryResponse, error) {
 	}
 	if deletedImage != nil {
 		ctx := context.Background()
-		if err := s.embeddings.Delete(ctx, deletedImage.id); err != nil {
-			return result, fmt.Errorf("image reverted; remove embedding: %w", err)
-		}
 		if err := s.objects.DeleteImageObjects(ctx, deletedImage.hash, deletedImage.format); err != nil {
 			return result, fmt.Errorf("image reverted; remove image objects: %w", err)
 		}
@@ -249,7 +240,6 @@ func (s *logService) Revert(entryID, actorID uint) (EntryResponse, error) {
 }
 
 type imageToDelete struct {
-	id     uint
 	hash   string
 	format string
 }
@@ -276,7 +266,7 @@ func revertImageCreate(tx *gorm.DB, entry *AuditEntry) (*imageToDelete, error) {
 	if err := tx.Table("image_metadata").Where("id = ?", current.ID).Update("deleted_at", time.Now()).Error; err != nil {
 		return nil, fmt.Errorf("revert image upload: %w", err)
 	}
-	return &imageToDelete{id: current.ID, hash: current.Hash, format: current.Format}, nil
+	return &imageToDelete{hash: current.Hash, format: current.Format}, nil
 }
 
 func revertTag(tx *gorm.DB, entry *AuditEntry) error {

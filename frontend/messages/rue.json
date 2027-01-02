@@ -137,6 +137,7 @@
   "search.dropImage": "Пустьте, жебы найти подобны образкы",
   "search.similar": "Подобны образкы",
   "search.similarFailed": "Не годен глядати з тым образком.",
+  "search.offline": "Гляданя за змістом образків є теперь выпнуте. Назвы і ознакы дале фунґують.",
   "search.clear": "Очистити гляданя",
   "search.removeFilter": "Одстранити філтер {filter}",
   "search.suggestions": "Підказкы гляданя",

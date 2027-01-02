@@ -137,6 +137,7 @@
   "search.dropImage": "Drop to find similar images",
   "search.similar": "Similar images",
   "search.similarFailed": "Could not search with this image.",
+  "search.offline": "Search by image content is switched off for now. Names and tags still work.",
   "search.clear": "Clear search",
   "search.removeFilter": "Remove filter {filter}",
   "search.suggestions": "Search suggestions",

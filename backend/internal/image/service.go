@@ -247,7 +247,7 @@ func (s *imageService) Delete(ctx context.Context, userID, id uint) error {
 	}
 
 	if err := s.transactions.Within(ctx, func(tx *gorm.DB) error {
-		if err := s.jobs.Cancel(tx, []uint{id}); err != nil {
+		if err := s.jobs.Remove(tx, []uint{id}); err != nil {
 			return err
 		}
 		imagesRepoTx := s.images.WithTx(tx)
@@ -266,10 +266,6 @@ func (s *imageService) Delete(ctx context.Context, userID, id uint) error {
 	format, err := ParseFormat(img.Format)
 	if err != nil {
 		return fmt.Errorf("failed to parse image format: %w", err)
-	}
-
-	if err := s.embeddings.Delete(ctx, img.ID); err != nil {
-		return err
 	}
 
 	if err := s.objects.DeleteImageObjects(ctx, img.Hash, format.String()); err != nil {
@@ -322,7 +318,7 @@ func (s *imageService) DeleteByQuery(ctx context.Context, userID uint, query *Qu
 	}
 
 	if err = s.transactions.Within(ctx, func(tx *gorm.DB) error {
-		if err := s.jobs.Cancel(tx, ids); err != nil {
+		if err := s.jobs.Remove(tx, ids); err != nil {
 			return err
 		}
 		imagesRepoTx := s.images.WithTx(tx)
@@ -350,9 +346,6 @@ func (s *imageService) DeleteByQuery(ctx context.Context, userID uint, query *Qu
 		}
 		if err := s.objects.DeleteImageObjects(ctx, img.Hash, format.String()); err != nil {
 			errs = append(errs, fmt.Errorf("failed deleting image: %w", err))
-		}
-		if err := s.embeddings.Delete(ctx, img.ID); err != nil {
-			errs = append(errs, fmt.Errorf("failed deleting embedding for image %d: %w", img.ID, err))
 		}
 	}
 
@@ -481,7 +474,6 @@ func (s *imageService) Upload(ctx context.Context, userID uint, req UploadReques
 
 		return nil
 	}); err != nil {
-		// _ = s.embeddings.Delete(ctx, img.ID)
 		_ = s.objects.DeleteImageObjects(ctx, img.Hash, format.String())
 		return nil, err
 	}

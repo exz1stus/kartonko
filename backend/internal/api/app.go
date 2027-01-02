@@ -94,7 +94,7 @@ func NewApp(
 		objectService,
 		embClient,
 	)
-	logService := log.NewLogService(logRepo, db, objectService, embeddingsService)
+	logService := log.NewLogService(logRepo, db, objectService)
 	imageChanges := image.NewChanges()
 	imageService := image.Announce(image.NewImageService(
 		imageRepo,

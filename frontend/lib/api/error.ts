@@ -29,3 +29,6 @@ export default class ApiError extends Error {
         this.name = "ApiError";
     }
 }
+
+/** What the API says while the embeddings are offline, see ErrEmbeddingsOffline in the backend. */
+export const SEARCH_OFFLINE = "search by image content is offline";

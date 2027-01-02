@@ -9,11 +9,14 @@ import (
 
 const (
 	EmbeddingJob = "embed_image"
-	Pending      = "pending"
-	Running      = "running"
-	Ready        = "ready"
-	Failed       = "failed"
-	Cancelled    = "cancelled"
+	// RemovalJob deletes the embedding of a deleted image.
+	RemovalJob = "remove_embedding"
+
+	Pending   = "pending"
+	Running   = "running"
+	Ready     = "ready"
+	Failed    = "failed"
+	Cancelled = "cancelled"
 )
 
 // Job is stored with the image transaction so committed images always have work queued.
@@ -34,7 +37,9 @@ type Queue interface {
 	// Requeue processes an image again. It waits for a job that is running, so
 	// whatever tx changes afterwards is what the next run sees.
 	Requeue(tx *gorm.DB, imageID uint) error
-	Cancel(tx *gorm.DB, imageIDs []uint) error
+	// Remove cancels the jobs of deleted images and queues the removal of their
+	// embeddings. It waits for a job that is running.
+	Remove(tx *gorm.DB, imageIDs []uint) error
 }
 
 type GormQueue struct{}
@@ -44,15 +49,27 @@ func (GormQueue) Enqueue(tx *gorm.DB, imageID uint) error {
 }
 
 func (GormQueue) Requeue(tx *gorm.DB, imageID uint) error {
+	return restart(tx, []Job{{ImageID: imageID, Kind: EmbeddingJob, Status: Pending, AvailableAt: time.Now()}})
+}
+
+// restart queues jobs, also those that have run before.
+func restart(tx *gorm.DB, jobs []Job) error {
 	return tx.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "image_id"}, {Name: "kind"}},
 		DoUpdates: clause.AssignmentColumns([]string{"status", "attempts", "available_at", "last_error", "updated_at"}),
-	}).Create(&Job{ImageID: imageID, Kind: EmbeddingJob, Status: Pending, AvailableAt: time.Now()}).Error
+	}).CreateInBatches(jobs, 1000).Error
 }
 
-func (GormQueue) Cancel(tx *gorm.DB, imageIDs []uint) error {
+func (GormQueue) Remove(tx *gorm.DB, imageIDs []uint) error {
 	if len(imageIDs) == 0 {
 		return nil
 	}
-	return tx.Model(&Job{}).Where("image_id IN ?", imageIDs).Update("status", Cancelled).Error
+	if err := tx.Model(&Job{}).Where("image_id IN ? AND kind = ?", imageIDs, EmbeddingJob).Update("status", Cancelled).Error; err != nil {
+		return err
+	}
+	jobs := make([]Job, len(imageIDs))
+	for i, id := range imageIDs {
+		jobs[i] = Job{ImageID: id, Kind: RemovalJob, Status: Pending, AvailableAt: time.Now()}
+	}
+	return restart(tx, jobs)
 }

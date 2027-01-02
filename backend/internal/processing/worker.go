@@ -8,6 +8,8 @@ import (
 	"log"
 	"time"
 
+	apperrors "server/internal/errors"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -18,7 +20,11 @@ type ImageSource interface {
 
 type Embedder interface {
 	Upsert(context.Context, uint, []byte) error
+	Delete(context.Context, uint) error
 }
+
+// offlineWait is how often the worker looks whether the embeddings are back.
+const offlineWait = 15 * time.Second
 
 type Worker struct {
 	db       *gorm.DB
@@ -32,12 +38,14 @@ func NewWorker(db *gorm.DB, images ImageSource, embedder Embedder) *Worker {
 
 // RunOne locks only one job while the external embedding call runs. Deletion
 // takes the same lock before removing the image, so it cannot race an upsert.
+// While the embeddings are offline it fails with errors.ErrEmbeddingsOffline and
+// leaves the job as it was, without counting an attempt.
 func (w *Worker) RunOne(ctx context.Context) (bool, error) {
 	worked := false
 	err := w.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var jobs []Job
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
-			Where("kind = ? AND status IN ? AND available_at <= ?", EmbeddingJob, []string{Pending, Failed}, time.Now()).
+			Where("kind IN ? AND status IN ? AND available_at <= ?", []string{EmbeddingJob, RemovalJob}, []string{Pending, Failed}, time.Now()).
 			Order("available_at, id").Limit(1).Find(&jobs).Error; err != nil {
 			return err
 		}
@@ -51,7 +59,10 @@ func (w *Worker) RunOne(ctx context.Context) (bool, error) {
 			return err
 		}
 
-		if err := w.process(ctx, job.ImageID); err != nil {
+		if err := w.process(ctx, job); err != nil {
+			if errors.Is(err, apperrors.ErrEmbeddingsOffline) {
+				return err
+			}
 			status := Pending
 			if attempts >= 5 {
 				status = Failed
@@ -75,7 +86,7 @@ func (w *Worker) RunOne(ctx context.Context) (bool, error) {
 			}).Error; err != nil {
 				return err
 			}
-			log.Printf("embedding image %d failed (attempt %d): %s", job.ImageID, attempts, message)
+			log.Printf("%s %d failed (attempt %d): %s", job.Kind, job.ImageID, attempts, message)
 			if status == Failed {
 				return tx.Table("image_metadata").Where("id = ? AND deleted_at IS NULL", job.ImageID).
 					Update("embedding_status", Failed).Error
@@ -91,7 +102,14 @@ func (w *Worker) RunOne(ctx context.Context) (bool, error) {
 	return worked, err
 }
 
-func (w *Worker) process(ctx context.Context, imageID uint) error {
+func (w *Worker) process(ctx context.Context, job Job) error {
+	imageID := job.ImageID
+	if job.Kind == RemovalJob {
+		if err := w.embedder.Delete(ctx, imageID); err != nil && !errors.Is(err, apperrors.ErrNotFound) {
+			return fmt.Errorf("remove embedding: %w", err)
+		}
+		return nil
+	}
 	reader, err := w.images.GetRawImageData(ctx, imageID)
 	if err != nil {
 		return fmt.Errorf("read image: %w", err)
@@ -111,21 +129,33 @@ func (w *Worker) process(ctx context.Context, imageID uint) error {
 }
 
 func (w *Worker) Run(ctx context.Context) error {
+	offline := false
 	for {
 		if err := ctx.Err(); err != nil {
 			return nil
 		}
 		worked, err := w.RunOne(ctx)
-		if err != nil && !errors.Is(err, context.Canceled) {
+		wait := time.Second
+		switch {
+		case errors.Is(err, apperrors.ErrEmbeddingsOffline):
+			if !offline {
+				log.Print("embedding worker: jobs wait until the embeddings are online")
+			}
+			offline = true
+			wait = offlineWait
+		case err != nil && !errors.Is(err, context.Canceled):
 			log.Printf("embedding worker: %v", err)
-		}
-		if worked && err == nil {
+		case worked && err == nil:
+			if offline {
+				log.Print("embedding worker: continuing with the jobs that waited")
+			}
+			offline = false
 			continue
 		}
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-time.After(time.Second):
+		case <-time.After(wait):
 		}
 	}
 }

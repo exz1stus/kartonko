@@ -1,5 +1,6 @@
 "use client";
 
+import { SEARCH_OFFLINE } from "@/lib/api/error";
 import { MouseEvent, ReactNode, Ref, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ImageMetadata } from "@/lib/api/generated/model";
@@ -93,7 +94,7 @@ export default function InfiniteImageGrid({
             </div>
             {/* One row that is always there, so that nothing moves when its text changes. */}
             <div role={error ? "alert" : "status"} className="flex justify-center items-center px-4 h-16 text-muted-foreground text-center">
-                {error ? <p className="text-red-500 truncate">{error} <button type="button" onClick={retry} className="underline">{t("common.retry")}</button></p>
+                {error ? <p className="text-red-500 truncate">{error === SEARCH_OFFLINE ? t("search.offline") : error} <button type="button" onClick={retry} className="underline">{t("common.retry")}</button></p>
                     : loading ? t("common.loading")
                     : images.length === 0 && previews.length === 0 && emptyMessage}
             </div>

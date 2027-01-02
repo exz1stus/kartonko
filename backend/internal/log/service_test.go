@@ -16,7 +16,7 @@ import (
 )
 
 func TestLogRequiresActionData(t *testing.T) {
-	service := log.NewLogService(nil, nil, nil, nil)
+	service := log.NewLogService(nil, nil, nil)
 	require.ErrorIs(t, service.Log(nil, "delete", "image", 1, 1, nil), apperrors.ErrBadRequest)
 }
 
@@ -30,7 +30,7 @@ func TestRevertTagChanges(t *testing.T) {
 			require.NoError(t, db.Create(&actor).Error)
 			entryTag := tag.Tag{Name: "original", UserID: actor.ID}
 			require.NoError(t, db.Create(&entryTag).Error)
-			service := log.NewLogService(log.NewLogRepository(db), db, nil, nil)
+			service := log.NewLogService(log.NewLogRepository(db), db, nil)
 			var data any = map[string]string{"name": "original"}
 			switch action {
 			case "delete":
@@ -79,7 +79,7 @@ func TestRevertRejectsChangedTag(t *testing.T) {
 	require.NoError(t, db.Create(&actor).Error)
 	entryTag := tag.Tag{Name: "newer", UserID: actor.ID}
 	require.NoError(t, db.Create(&entryTag).Error)
-	service := log.NewLogService(log.NewLogRepository(db), db, nil, nil)
+	service := log.NewLogService(log.NewLogRepository(db), db, nil)
 	require.NoError(t, service.Log(db, "update", "tag", actor.ID, entryTag.ID, map[string]string{"before": "old", "after": "intermediate"}))
 	entries, err := service.GetEntries(actor.ID, 0, 10)
 	require.NoError(t, err)
@@ -110,7 +110,7 @@ func TestRevertBoardMembership(t *testing.T) {
 			}
 			actor := user.User{Username: "moderator"}
 			require.NoError(t, db.Create(&actor).Error)
-			service := log.NewLogService(log.NewLogRepository(db), db, nil, nil)
+			service := log.NewLogService(log.NewLogRepository(db), db, nil)
 			require.NoError(t, service.Log(db, action, "board", actor.ID, 4, map[string]any{"image_id": 7, "board_name": "Example"}))
 			entries, err := service.GetEntries(actor.ID, 0, 10)
 			require.NoError(t, err)
@@ -136,15 +136,6 @@ func (c *imageObjectCleaner) DeleteImageObjects(_ context.Context, hash, format 
 	return nil
 }
 
-type imageEmbeddingCleaner struct {
-	id uint
-}
-
-func (c *imageEmbeddingCleaner) Delete(_ context.Context, id uint) error {
-	c.id = id
-	return nil
-}
-
 func TestRevertImageUpload(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
@@ -154,8 +145,7 @@ func TestRevertImageUpload(t *testing.T) {
 	actor := user.User{Username: "moderator", Privilege: user.Moderator}
 	require.NoError(t, db.Create(&actor).Error)
 	objects := &imageObjectCleaner{}
-	embeddings := &imageEmbeddingCleaner{}
-	service := log.NewLogService(log.NewLogRepository(db), db, objects, embeddings)
+	service := log.NewLogService(log.NewLogRepository(db), db, objects)
 	require.NoError(t, service.Log(db, "create", "image", actor.ID, 7, map[string]string{"name": "photo.jpg"}))
 	entries, err := service.GetEntries(actor.ID, 0, 10)
 	require.NoError(t, err)
@@ -165,7 +155,9 @@ func TestRevertImageUpload(t *testing.T) {
 	var deletedAt *string
 	require.NoError(t, db.Table("image_metadata").Select("deleted_at").Where("id = 7").Scan(&deletedAt).Error)
 	require.NotNil(t, deletedAt)
-	require.Equal(t, uint(7), embeddings.id)
+	var removals int64
+	require.NoError(t, db.Model(&processing.Job{}).Where("image_id = 7 AND kind = ? AND status = ?", processing.RemovalJob, processing.Pending).Count(&removals).Error)
+	require.Equal(t, int64(1), removals)
 	require.Equal(t, "hash-value", objects.hash)
 	require.Equal(t, "jpeg", objects.format)
 	_, err = service.Revert(entries[0].ID, actor.ID)
@@ -181,13 +173,14 @@ func TestRevertImageUploadAfterRename(t *testing.T) {
 	actor := user.User{Username: "moderator"}
 	require.NoError(t, db.Create(&actor).Error)
 	objects := &imageObjectCleaner{}
-	embeddings := &imageEmbeddingCleaner{}
-	service := log.NewLogService(log.NewLogRepository(db), db, objects, embeddings)
+	service := log.NewLogService(log.NewLogRepository(db), db, objects)
 	require.NoError(t, service.Log(db, "create", "image", actor.ID, 7, map[string]string{"name": "photo.jpg"}))
 	entries, err := service.GetEntries(actor.ID, 0, 10)
 	require.NoError(t, err)
 	_, err = service.Revert(entries[0].ID, actor.ID)
 	require.NoError(t, err)
-	require.Equal(t, uint(7), embeddings.id)
+	var removals int64
+	require.NoError(t, db.Model(&processing.Job{}).Where("image_id = 7 AND kind = ? AND status = ?", processing.RemovalJob, processing.Pending).Count(&removals).Error)
+	require.Equal(t, int64(1), removals)
 	require.Equal(t, "hash-value", objects.hash)
 }

@@ -6,6 +6,7 @@ import { useTranslations } from "@/contexts/LocaleContext";
 import ProfileImage from "@/components/ProfileImage";
 import useFilterValues, { FilterValue, isListed, ListedKey } from "@/hooks/useFilterValues";
 import { canDropImage, prepareDroppedImage, SimilarImage } from "@/lib/image/similar";
+import { SEARCH_OFFLINE } from "@/lib/api/error";
 import { SearchQuery } from "@/lib/query";
 import {
     activeTerm,
@@ -49,7 +50,7 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
     const [draft, setDraft] = useState<Draft>(initial.draft);
     const [open, setOpen] = useState(false);
     const [similar, setSimilar] = useState<SimilarImage | null>(initialSimilar && initialSimilar !== "failed" ? initialSimilar : null);
-    const [drop, setDrop] = useState<"over" | "loading" | "failed" | null>(initialSimilar === "failed" ? "failed" : null);
+    const [drop, setDrop] = useState<"over" | "loading" | "failed" | "offline" | null>(initialSimilar === "failed" ? "failed" : null);
     const dropId = useRef(0);
     // Index picked with the arrow keys; null leaves the default choice.
     const [picked, setPicked] = useState<number | null>(null);
@@ -169,7 +170,7 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
             setDrop(null);
         } catch (error) {
             console.error("Could not search by image:", error);
-            if (id === dropId.current) setDrop("failed");
+            if (id === dropId.current) setDrop(error instanceof Error && error.message === SEARCH_OFFLINE ? "offline" : "failed");
         }
     };
 
@@ -187,7 +188,7 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
         const { value, selectionStart } = event.target;
         const pasted = (event.nativeEvent as InputEvent).inputType === "insertFromPaste";
         setOpen(true);
-        if (drop === "failed") setDrop(null);
+        if (drop === "failed" || drop === "offline") setDrop(null);
         const last = filters.at(-1);
         if (last && draft.value === "" && continuesFilter(last, value)) {
             // The filter became a chip too early: `tag:cat` and then `|dog`.
@@ -330,7 +331,7 @@ const ImageSearch: React.FC<Props> = ({ initialQuery = {}, initialSimilar, onQue
                             onFocus={() => setOpen(true)}
                             onClick={() => setOpen(true)}
                             onBlur={() => { setOpen(false); setPicked(null); }}
-                            placeholder={drop === "over" ? t("search.dropImage") : drop === "failed" ? t("search.similarFailed") : filters.length || similar ? "" : t("search.images")}
+                            placeholder={drop === "over" ? t("search.dropImage") : drop === "failed" ? t("search.similarFailed") : drop === "offline" ? t("search.offline") : filters.length || similar ? "" : t("search.images")}
                             aria-label={t("search.images")}
                             aria-autocomplete="list"
                             aria-expanded={showList}

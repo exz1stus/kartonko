@@ -54,7 +54,7 @@ func (q testQueue) Enqueue(_ *gorm.DB, imageID uint) error {
 
 func (testQueue) Requeue(_ *gorm.DB, _ uint) error { return nil }
 
-func (testQueue) Cancel(_ *gorm.DB, _ []uint) error { return nil }
+func (testQueue) Remove(_ *gorm.DB, _ []uint) error { return nil }
 
 func TestUpload_Success(t *testing.T) {
 	data := testutil.MakeTestPNG(t, 10, 10)

@@ -26,6 +26,8 @@ var (
 	ErrUploadRateLimited = errors.New("upload limit reached: 50 images per hour")
 	ErrUnavailable       = errors.New("the source is not available")
 	ErrDatabaseDown      = errors.New("the server cannot reach its database, try again later")
+	// The frontend looks for this text, see lib/api/error.ts.
+	ErrEmbeddingsOffline = errors.New("search by image content is offline")
 	ErrInvalidVisibility = fmt.Errorf("%w: visibility has to be private, unlisted or public", ErrBadRequest)
 )
 
@@ -62,6 +64,10 @@ func RespondError(c *gin.Context, err error) {
 
 	case errors.Is(err, ErrUploadRateLimited):
 		status = http.StatusTooManyRequests
+
+	case errors.Is(err, ErrEmbeddingsOffline):
+		status = http.StatusServiceUnavailable
+		msg = ErrEmbeddingsOffline.Error()
 
 	case errors.Is(err, ErrUnavailable), errors.Is(err, ErrDatabaseDown):
 		status = http.StatusServiceUnavailable
